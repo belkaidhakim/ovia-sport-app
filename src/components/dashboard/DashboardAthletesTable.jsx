@@ -71,30 +71,29 @@ export default function DashboardAthletesTable({ athletes = [], groupStats = [] 
             Listing officiel des adhérents, catégories fédérales et expiration
           </span>
         </div>
-        <div className="flex flex-wrap gap-2 items-center">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 items-center w-full sm:w-auto">
           <input
             type="text"
             placeholder="🔍 Nom ou prénom..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white outline-none focus:border-blue-600 transition"
-            style={{ width: '180px' }}
+            className="col-span-2 sm:w-44 px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white outline-none focus:border-blue-600 transition"
           />
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
-            className="px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white outline-none focus:border-blue-600 transition cursor-pointer"
+            className="px-2.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white outline-none focus:border-blue-600 transition cursor-pointer"
           >
             <option value="ALL">Tous statuts</option>
             <option value="ACTIVE">✅ À jour</option>
-            <option value="SUSPENDED">❌ Suspendu / Bloqué</option>
+            <option value="SUSPENDED">❌ Bloqué</option>
           </select>
           <select
             value={filterGroup}
             onChange={(e) => setFilterGroup(e.target.value)}
-            className="px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white outline-none focus:border-blue-600 transition cursor-pointer"
+            className="px-2.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white outline-none focus:border-blue-600 transition cursor-pointer"
           >
-            <option value="ALL">Tous les groupes</option>
+            <option value="ALL">Tous groupes</option>
             {groupStats.map((g) => (
               <option key={g.nom} value={g.nom}>
                 {g.nom}
@@ -104,7 +103,75 @@ export default function DashboardAthletesTable({ athletes = [], groupStats = [] 
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      {/* Vue Cartes Mobile / Android (< md) */}
+      <div className="md:hidden space-y-2.5">
+        {filteredAthletes.length === 0 ? (
+          <div className="text-center text-slate-500 dark:text-slate-400 py-8 text-xs">
+            Aucun athlète ne correspond aux filtres.
+          </div>
+        ) : (
+          filteredAthletes.slice(0, 15).map((athlete) => {
+            const card = Array.isArray(athlete.cartes_acces) ? athlete.cartes_acces[0] : athlete.cartes_acces;
+            const statut = card?.statut || 'SUSPENDUE';
+            const grp = Array.isArray(athlete.groupes) ? athlete.groupes[0] : athlete.groupes;
+            const swimmingCat = getSwimmingCategory(athlete);
+            const validCotisDates = Array.isArray(athlete.cotisations)
+              ? athlete.cotisations
+                  .map(c => (c?.periode_couverte_fin ? new Date(c.periode_couverte_fin).getTime() : NaN))
+                  .filter(t => !isNaN(t))
+              : [];
+            let expirationDisplay = statut === 'ACTIVE' ? 'À jour' : 'Non réglé';
+            let isExpired = statut !== 'ACTIVE';
+            if (validCotisDates.length > 0) {
+              const maxDate = new Date(Math.max(...validCotisDates));
+              expirationDisplay = maxDate.toLocaleDateString('fr-FR');
+              isExpired = maxDate < new Date();
+            }
+            const isBlocked = statut !== 'ACTIVE' || isExpired;
+
+            return (
+              <div
+                key={`dash-mob-${athlete.id}`}
+                onClick={() => handleOpenDrawer(athlete)}
+                className={`p-3 rounded-xl border cursor-pointer flex items-center justify-between gap-2 transition ${
+                  isBlocked
+                    ? 'bg-rose-50/40 dark:bg-rose-950/15 border-rose-200/80 dark:border-rose-900/40'
+                    : 'bg-slate-50/60 dark:bg-slate-950/40 border-slate-200 dark:border-slate-800'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-black text-slate-900 dark:text-white truncate">
+                    {athlete.nom?.toUpperCase()} {athlete.prenom}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    {grp?.nom || athlete.groupe || '-'} · {swimmingCat.simpleName || 'ÉCOLE'} · {expirationDisplay}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    isBlocked
+                      ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-400'
+                      : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400'
+                  }`}>
+                    {isBlocked ? 'BLOQUÉ' : 'À JOUR'}
+                  </span>
+                  <Link
+                    to={`/finances?search=${encodeURIComponent(athlete.nom)}`}
+                    onClick={(e) => e.stopPropagation()}
+                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300"
+                    title="Cotisations"
+                  >
+                    <CreditCard size={13} />
+                  </Link>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Vue Tableau Desktop (>= md) */}
+      <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-left border-collapse" style={{ minWidth: '800px' }}>
           <thead>
             <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold">

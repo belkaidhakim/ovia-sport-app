@@ -25,6 +25,7 @@ import PendingInscriptions from './PendingInscriptions';
 import AthletesKPIs from '../components/athletes/AthletesKPIs';
 import AthletesFilterBar from '../components/athletes/AthletesFilterBar';
 import AthleteTableRow from '../components/athletes/AthleteTableRow';
+import AthleteMobileCard from '../components/athletes/AthleteMobileCard';
 import SmartAccessModal from '../components/athletes/SmartAccessModal';
 import { 
   BulkGroupModal, 
@@ -447,7 +448,7 @@ export default function AthletesList() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 p-6 lg:p-8 space-y-6 font-sans text-slate-900 dark:text-slate-100 transition-colors">
+    <div className="p-3.5 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-4 sm:space-y-6 font-sans text-slate-900 dark:text-slate-100 transition-colors">
       
       {/* Input fichier caché pour import CSV */}
       <input 
@@ -806,9 +807,58 @@ export default function AthletesList() {
             )}
 
             {/* =========================================================
-                4. TABLEAU DES ATHLÈTES
+                4. VUE CARTES NATIVES MOBILE / ANDROID (< md)
             ========================================================= */}
-            <div className="overflow-x-auto">
+            <div className="md:hidden p-3 space-y-3 bg-slate-50/50 dark:bg-slate-950/30">
+              {loading ? (
+                <div className="py-10 text-center text-sm text-slate-400">
+                  Chargement des nageurs...
+                </div>
+              ) : filteredAthletes.length === 0 ? (
+                <div className="py-10 text-center text-sm text-slate-400">
+                  Aucun membre trouvé correspondant aux filtres.
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between px-1 text-xs text-slate-500">
+                    <label className="inline-flex items-center gap-2 font-semibold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={paginatedAthletes.length > 0 && selectedAthletes.length === paginatedAthletes.length}
+                        onChange={toggleSelectAll}
+                        className="w-4 h-4 rounded border-slate-300 text-blue-600"
+                      />
+                      <span>Tout sélectionner ({paginatedAthletes.length})</span>
+                    </label>
+                    <span className="font-bold text-slate-700 dark:text-slate-300">
+                      {filteredAthletes.length} résultat{filteredAthletes.length > 1 ? 's' : ''}
+                    </span>
+                  </div>
+                  {paginatedAthletes.map((athlete) => (
+                    <AthleteMobileCard
+                      key={`mob-${athlete.id}`}
+                      athlete={athlete}
+                      isSelected={selectedAthletes.includes(athlete.id)}
+                      onToggleSelect={toggleSelectAthlete}
+                      siblingInfo={siblingMap.get(athlete.id)}
+                      onToggleMedicalCert={toggleMedicalCert}
+                      onOpenSmartAccess={(a) => setSmartAccessModalAthlete(a)}
+                      onOpenChronos={(a) => setPerformanceAthlete(a)}
+                      onOpenBadge={(a) => setSelectedAthleteForBadge(a)}
+                      onArchive={(a) => setAthleteToArchive(a)}
+                      onDownloadPdfForm={handleDownloadPdfForm}
+                      onResetPresences={(a) => setAthleteToResetPresences(a)}
+                      isEntraineur={isEntraineur}
+                    />
+                  ))}
+                </>
+              )}
+            </div>
+
+            {/* =========================================================
+                4B. TABLEAU DES ATHLÈTES (DESKTOP >= md)
+            ========================================================= */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">

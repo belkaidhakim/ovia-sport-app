@@ -4,7 +4,7 @@ import { StatCard } from '../ui';
 
 export default function InsuranceKPIs({ stats }) {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
       <StatCard 
         icon={
           <div className="relative w-8 h-8 flex items-center justify-center">

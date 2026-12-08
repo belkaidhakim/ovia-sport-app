@@ -18,7 +18,70 @@ export default function ImpayesTable({
   }
 
   return (
-    <div className="table-responsive overflow-x-auto">
+    <>
+      {/* Vue Cartes Mobile / Android (< md) */}
+      <div className="md:hidden space-y-2.5">
+        {expiredList.map((cotis) => {
+          const athleteName = cotis.athletes
+            ? `${cotis.athletes.nom} ${cotis.athletes.prenom}`
+            : 'Inconnu';
+          const wpPhone = cotis.athletes
+            ? formatWhatsAppPhone(
+                cotis.athletes.telephone ||
+                  cotis.athletes.contact_urgence ||
+                  cotis.athletes.telephone_tuteur
+              )
+            : null;
+          const tarif = cotisationAdhesion || 3000;
+          const retardDays = Math.max(
+            0,
+            Math.floor((new Date() - new Date(cotis.periode_couverte_fin)) / (1000 * 60 * 60 * 24))
+          );
+          return (
+            <div
+              key={`mob-imp-${cotis.id}`}
+              className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-3.5 space-y-2.5"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                    {athleteName}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {cotis.athletes?.groupes?.nom || cotis.athletes?.groupe || '-'} · Expiré le {cotis.endDateStr}
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500/15 text-rose-500">
+                    +{retardDays}j retard
+                  </span>
+                  <div className="text-xs font-extrabold text-rose-500 mt-0.5">
+                    {formatDA(tarif)}
+                  </div>
+                </div>
+              </div>
+
+              {wpPhone && (
+                <a
+                  href={`https://wa.me/${wpPhone}?text=${encodeURIComponent(
+                    `Bonjour ${cotis.athletes?.prenom}, sauf erreur de notre part, votre cotisation Ovia Sport de ${formatDA(
+                      tarif
+                    )} a expiré le ${cotis.endDateStr}. Merci de régulariser la situation à la réception. Sportivement.`
+                  )}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="w-full py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 no-underline"
+                >
+                  <MessageCircle size={14} /> Relancer sur WhatsApp
+                </a>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Vue Tableau Desktop (>= md) */}
+      <div className="hidden md:block table-responsive overflow-x-auto">
       <table style={{ minWidth: '700px' }}>
         <thead>
           <tr>
@@ -96,6 +159,7 @@ export default function ImpayesTable({
           })}
         </tbody>
       </table>
-    </div>
+      </div>
+    </>
   );
 }

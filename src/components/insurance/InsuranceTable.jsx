@@ -122,8 +122,128 @@ export default function InsuranceTable({
         </div>
       )}
 
-      {/* TABLEAU DES ASSURANCES */}
-      <div className="table-responsive">
+      {/* VUE CARTES MOBILE / ANDROID (< md) */}
+      <div className="md:hidden p-3 space-y-3">
+        {loadingAthletes || loadingAssurances ? (
+          <div className="flex flex-col gap-3 p-2">
+            <Skeleton height="72px" />
+            <Skeleton height="72px" />
+            <Skeleton height="72px" />
+          </div>
+        ) : filteredAthletes.length === 0 ? (
+          <div className="p-10 text-center text-sm text-[var(--text-muted)]">
+            <Shield size={32} className="mx-auto mb-2 opacity-30" />
+            Aucun athlète ne correspond aux filtres actuels.
+          </div>
+        ) : (
+          filteredAthletes.map(ath => {
+            const isSelected = selectedAthleteIds.includes(ath.id);
+            const st = ath.insuranceStatus;
+            const ass = ath.assurance;
+            const isCovered = st.code === 'A_JOUR' || st.code === 'EXPIRE_BIENTOT';
+
+            return (
+              <div
+                key={`ins-mob-${ath.id}`}
+                className={`rounded-2xl border p-3.5 space-y-2.5 ${
+                  isSelected
+                    ? 'bg-indigo-500/10 border-indigo-400'
+                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => onToggleSelectAthlete(ath.id)}
+                      className="bg-transparent border-0 p-0 cursor-pointer shrink-0"
+                    >
+                      {isSelected ? <CheckSquare size={18} color="#818cf8" /> : <Square size={18} color="var(--text-muted)" />}
+                    </button>
+                    <div className="min-w-0">
+                      <div className="text-sm font-black text-slate-900 dark:text-white truncate">
+                        {ath.nom?.toUpperCase()} {ath.prenom}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {ath.groupes?.nom || ath.groupe || 'Sans groupe'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <span
+                    className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase shrink-0"
+                    style={{ backgroundColor: st.bg, color: st.color, border: `1px solid ${st.border}` }}
+                  >
+                    {st.label}
+                  </span>
+                </div>
+
+                {ass ? (
+                  <div className="text-[11px] text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-950/60 rounded-xl p-2.5 border border-slate-200/60 dark:border-slate-800">
+                    <div className="font-bold truncate">{ass.compagnie || 'Compagnie non renseignée'}</div>
+                    <div className="text-slate-500 mt-0.5">
+                      Police : <span className="font-mono font-semibold">{ass.numero_police || 'N/A'}</span> · Fin : <strong>{ass.date_fin || '-'}</strong>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-[11px] text-rose-500 font-semibold">
+                    Aucune police active enregistrée
+                  </div>
+                )}
+
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-1.5">
+                  {!isCovered && (
+                    <button
+                      type="button"
+                      onClick={() => onQuickAddAthlete(ath)}
+                      className="flex-1 py-2 px-2.5 rounded-xl bg-emerald-600 text-white text-[11px] font-bold flex items-center justify-center gap-1 border-0 cursor-pointer"
+                    >
+                      <UserPlus size={13} /> Assurer
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onOpenSingleModal(ath)}
+                    className="flex-1 py-2 px-2.5 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 text-[11px] font-bold flex items-center justify-center gap-1 border-0 cursor-pointer"
+                  >
+                    <Edit size={13} /> {ass ? 'Modifier' : 'Police'}
+                  </button>
+                  {ass && (
+                    <button
+                      type="button"
+                      onClick={() => onDownloadAttestation(ath)}
+                      className="py-2 px-2.5 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-300 text-[11px] font-bold flex items-center justify-center gap-1 border-0 cursor-pointer"
+                    >
+                      <FileText size={13} /> PDF
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onWhatsAppReminder(ath)}
+                    className="py-2 px-2.5 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold flex items-center justify-center gap-1 border-0 cursor-pointer"
+                    title="Relancer WhatsApp"
+                  >
+                    <MessageSquare size={13} /> WA
+                  </button>
+                  {ass && (
+                    <button
+                      type="button"
+                      onClick={() => onRemoveAthleteFromInsurance(ath)}
+                      className="p-2 rounded-xl bg-rose-500/10 text-rose-500 border-0 cursor-pointer"
+                      title="Retirer de la liste"
+                    >
+                      <UserMinus size={14} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* TABLEAU DES ASSURANCES (DESKTOP >= md) */}
+      <div className="hidden md:block table-responsive">
         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
           <thead>
             <tr style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-muted)', fontSize: '0.8rem', borderBottom: '1px solid var(--border-color)' }}>

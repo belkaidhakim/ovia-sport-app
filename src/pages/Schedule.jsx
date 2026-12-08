@@ -228,7 +228,100 @@ export default function Schedule() {
       </div>
 
       {viewMode === 'weekly' ? (
-        <div className="overflow-x-auto pb-4">
+        <>
+          {/* VUE PLANNING MOBILE / ANDROID (< md) : Sélecteur de jour + cartes pleines largeur */}
+          <div className="md:hidden space-y-4">
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1">
+              {DAYS.map((d) => {
+                const isSelected = d.id === selectedPoolDay;
+                const count = scheduleByDay.find(s => s.id === d.id)?.sessions.length || 0;
+                return (
+                  <button
+                    key={`mob-day-${d.id}`}
+                    type="button"
+                    onClick={() => setSelectedPoolDay(d.id)}
+                    className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition cursor-pointer border-0 ${
+                      isSelected
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
+                    }`}
+                  >
+                    <span>{d.short}</span>
+                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                      isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                    }`}>
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {(() => {
+              const currentDayObj = scheduleByDay.find(d => d.id === selectedPoolDay) || scheduleByDay[0];
+              if (!currentDayObj || currentDayObj.sessions.length === 0) {
+                return (
+                  <div className="text-center p-8 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl text-slate-500 text-sm">
+                    Aucun créneau programmé pour {currentDayObj?.label}.
+                  </div>
+                );
+              }
+              return (
+                <div className="space-y-3">
+                  {currentDayObj.sessions.map(session => (
+                    <div
+                      key={`mob-sess-${session.id}`}
+                      className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs"
+                      style={{ borderLeftWidth: '6px', borderLeftColor: session.color || '#38bdf8' }}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="font-extrabold text-sm text-slate-900 dark:text-white">
+                          {session.groupName || session.groupId || 'Séance'}
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenModal(session)}
+                            className="p-1.5 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 border-0 cursor-pointer"
+                            title="Modifier"
+                          >
+                            <Edit2 size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(session.id)}
+                            className="p-1.5 rounded-lg bg-rose-500/10 text-rose-500 border-0 cursor-pointer"
+                            title="Supprimer"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-slate-600 dark:text-slate-400">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-sky-600 dark:text-sky-400">
+                          <Clock size={13} /> {session.startTime} - {session.endTime}
+                        </span>
+                        {session.coachName && (
+                          <span className="inline-flex items-center gap-1.5">
+                            <User size={13} className="text-emerald-500" /> {session.coachName}
+                          </span>
+                        )}
+                        {session.poolLanes && (
+                          <span className="inline-flex items-center gap-1.5">
+                            <MapPin size={13} className="text-rose-500" /> {session.poolLanes}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+          </div>
+
+          {/* VUE GRILLE 7 JOURS DESKTOP (>= md) */}
+          <div className="hidden md:block overflow-x-auto pb-4">
           <div className="flex gap-4 min-w-[1200px]">
             {scheduleByDay.map((day) => (
               <div key={day.id} className="flex-1 min-w-[200px] flex flex-col gap-4">
@@ -300,6 +393,7 @@ export default function Schedule() {
             ))}
           </div>
         </div>
+        </>
       ) : (
         /* VUE INTERACTIVE PLAN DE BASSIN & COULOIRS 1 À 6 */
         <div className="space-y-5">
