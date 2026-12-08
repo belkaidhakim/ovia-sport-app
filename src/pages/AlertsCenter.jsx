@@ -50,13 +50,15 @@ export default function AlertsCenter() {
   }, []);
 
   // Analyser et classifier les alertes
-  const { cotisationsAlerts, medicalAlerts, inscriptionsAlerts } = useMemo(() => {
+  const { cotisationsAlerts, medicalAlerts, inscriptionsAlerts, dropoutAlerts } = useMemo(() => {
     const cotis = [];
     const medical = [];
+    const dropouts = [];
     const now = new Date();
     const in7Days = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
 
-    // 1. Athlètes : cotisations & certificats médicaux
+    // 1. Athlètes : cotisations, certificats médicaux & décrochage (>14j sans scan)
     (athletes || []).forEach(athlete => {
       const rawCard = athlete.cartes_acces;
       const card = Array.isArray(rawCard) ? rawCard[0] : rawCard;
@@ -75,7 +77,7 @@ export default function AlertsCenter() {
             athleteId: athlete.id,
             nom: athlete.nom,
             prenom: athlete.prenom,
-            telephone: athlete.telephone,
+            telephone: athlete.telephone || athlete.contact_urgence || athlete.telephone_tuteur,
             groupe: athlete.groupes?.nom || athlete.groupe || 'Sans groupe',
             type: 'cotisation_expired',
             priority: 'danger',
@@ -90,7 +92,7 @@ export default function AlertsCenter() {
             athleteId: athlete.id,
             nom: athlete.nom,
             prenom: athlete.prenom,
-            telephone: athlete.telephone,
+            telephone: athlete.telephone || athlete.contact_urgence || athlete.telephone_tuteur,
             groupe: athlete.groupes?.nom || athlete.groupe || 'Sans groupe',
             type: 'cotisation_expiring_soon',
             priority: 'warning',
@@ -105,7 +107,7 @@ export default function AlertsCenter() {
           athleteId: athlete.id,
           nom: athlete.nom,
           prenom: athlete.prenom,
-          telephone: athlete.telephone,
+          telephone: athlete.telephone || athlete.contact_urgence || athlete.telephone_tuteur,
           groupe: athlete.groupes?.nom || athlete.groupe || 'Sans groupe',
           type: 'cotisation_missing',
           priority: 'danger',
@@ -122,7 +124,7 @@ export default function AlertsCenter() {
           athleteId: athlete.id,
           nom: athlete.nom,
           prenom: athlete.prenom,
-          telephone: athlete.telephone,
+          telephone: athlete.telephone || athlete.contact_urgence || athlete.telephone_tuteur,
           groupe: athlete.groupes?.nom || athlete.groupe || 'Sans groupe',
           type: 'medical_invalid',
           priority: 'warning',
@@ -131,9 +133,52 @@ export default function AlertsCenter() {
           date: new Date()
         });
       }
+
+      // 3. Détection proactive de décrochage (> 14 jours sans scan)
+      const presList = Array.isArray(athlete.presences) ? athlete.presences.filter(p => p && p.date_scan) : [];
+      if (presList.length > 0) {
+        const sortedPres = [...presList].sort((a, b) => new Date(b.date_scan) - new Date(a.date_scan));
+        const lastScanDate = new Date(sortedPres[0].date_scan);
+        if (!isNaN(lastScanDate.getTime()) && lastScanDate < fourteenDaysAgo) {
+          const daysAbsent = Math.floor((now - lastScanDate) / (1000 * 60 * 60 * 24));
+          dropouts.push({
+            id: `drop-${athlete.id}`,
+            athleteId: athlete.id,
+            nom: athlete.nom,
+            prenom: athlete.prenom,
+            telephone: athlete.telephone || athlete.contact_urgence || athlete.telephone_tuteur,
+            groupe: athlete.groupes?.nom || athlete.groupe || 'Sans groupe',
+            type: 'dropout_risk',
+            priority: 'warning',
+            daysAbsent,
+            title: `Risque de décrochage (${daysAbsent} jours d'absence)`,
+            details: `Dernière présence au bassin le ${lastScanDate.toLocaleDateString('fr-FR')}`,
+            date: lastScanDate
+          });
+        }
+      } else if (athlete.date_inscription) {
+        const inscDate = new Date(athlete.date_inscription);
+        if (!isNaN(inscDate.getTime()) && inscDate < fourteenDaysAgo) {
+          const daysAbsent = Math.floor((now - inscDate) / (1000 * 60 * 60 * 24));
+          dropouts.push({
+            id: `drop-${athlete.id}`,
+            athleteId: athlete.id,
+            nom: athlete.nom,
+            prenom: athlete.prenom,
+            telephone: athlete.telephone || athlete.contact_urgence || athlete.telephone_tuteur,
+            groupe: athlete.groupes?.nom || athlete.groupe || 'Sans groupe',
+            type: 'dropout_risk',
+            priority: 'warning',
+            daysAbsent,
+            title: `Aucune présence depuis l'inscription (${daysAbsent} j.)`,
+            details: `Inscrit le ${inscDate.toLocaleDateString('fr-FR')} sans pointage au bassin`,
+            date: inscDate
+          });
+        }
+      }
     });
 
-    // 3. Inscriptions en attente
+    // 4. Inscriptions en attente
     const insc = (inscriptions || []).map(ins => {
       const rawDate = ins.date_demande || ins.created_at || new Date().toISOString();
       const parsedDate = new Date(rawDate);
@@ -156,7 +201,8 @@ export default function AlertsCenter() {
     return {
       cotisationsAlerts: cotis,
       medicalAlerts: medical,
-      inscriptionsAlerts: insc
+      inscriptionsAlerts: insc,
+      dropoutAlerts: dropouts.sort((a, b) => (b.daysAbsent || 0) - (a.daysAbsent || 0))
     };
   }, [athletes, inscriptions]);
 
@@ -169,13 +215,15 @@ export default function AlertsCenter() {
         return medicalAlerts;
       case 'inscriptions':
         return inscriptionsAlerts;
+      case 'decrochage':
+        return dropoutAlerts;
       default:
-        return [...cotisationsAlerts, ...medicalAlerts, ...inscriptionsAlerts].sort((a, b) => {
+        return [...cotisationsAlerts, ...dropoutAlerts, ...medicalAlerts, ...inscriptionsAlerts].sort((a, b) => {
           const pOrder = { danger: 0, warning: 1, info: 2 };
           return pOrder[a.priority] - pOrder[b.priority];
         });
     }
-  }, [activeTab, cotisationsAlerts, medicalAlerts, inscriptionsAlerts]);
+  }, [activeTab, cotisationsAlerts, medicalAlerts, inscriptionsAlerts, dropoutAlerts]);
 
   // Relance WhatsApp
   const handleWhatsApp = (item) => {
@@ -189,12 +237,14 @@ export default function AlertsCenter() {
       msg = `Bonjour ${item.prenom}, le secrétariat du club vous informe que votre cotisation est arrivée à échéance. Merci de régulariser la situation à l'accueil du club.`;
     } else if (item.type.includes('medical')) {
       msg = `Bonjour ${item.prenom}, merci de fournir un certificat médical d'aptitude sportive à jour au secrétariat du club.`;
+    } else if (item.type === 'dropout_risk') {
+      msg = `Bonjour ${item.prenom}, nous avons remarqué que vous n'êtes pas venu(e) au bassin depuis ${item.daysAbsent || 14} jours. Tout va bien ? Toute l'équipe Ovia Sport espère vous revoir très prochainement ! 🏊‍♂️`;
     }
     const url = `https://wa.me/${cleanPhone.replace('+', '')}?text=${encodeURIComponent(msg)}`;
     window.open(url, '_blank');
   };
 
-  const totalCount = cotisationsAlerts.length + medicalAlerts.length + inscriptionsAlerts.length;
+  const totalCount = cotisationsAlerts.length + medicalAlerts.length + inscriptionsAlerts.length + dropoutAlerts.length;
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
@@ -224,7 +274,7 @@ export default function AlertsCenter() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
@@ -245,6 +295,17 @@ export default function AlertsCenter() {
           </div>
           <div className="text-2xl font-black text-rose-600 dark:text-rose-400">{cotisationsAlerts.length}</div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Expirées ou imminentes</p>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-900/50 rounded-2xl p-4 shadow-sm">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">
+              Décrochage 14j+
+            </span>
+            <Clock className="w-4 h-4 text-indigo-500" />
+          </div>
+          <div className="text-2xl font-black text-indigo-600 dark:text-indigo-400">{dropoutAlerts.length}</div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Sans séance &gt; 14 jours</p>
         </div>
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
@@ -292,6 +353,17 @@ export default function AlertsCenter() {
           }`}
         >
           Cotisations ({cotisationsAlerts.length})
+        </button>
+
+        <button
+          onClick={() => setActiveTab('decrochage')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+            activeTab === 'decrochage'
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+          }`}
+        >
+          🏃 Décrochage 14j+ ({dropoutAlerts.length})
         </button>
 
         <button

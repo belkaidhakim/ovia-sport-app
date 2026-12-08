@@ -24,10 +24,10 @@ const parseHoraires = (horairesText) => {
  */
 export async function getDashboardOverview() {
   try {
-    // 1. Récupération des athlètes actifs avec cartes, cotisations et groupes
+    // 1. Récupération des athlètes actifs avec cartes, cotisations, présences et groupes
     const { data: athletesData, error: athletesError } = await supabase
       .from('athletes')
-      .select(`*, cartes_acces(statut, date_dernier_paiement), cotisations(montant_paye, date_paiement, periode_couverte_fin), groupes(id, nom, horaires)`)
+      .select(`*, cartes_acces(statut, date_dernier_paiement), cotisations(montant_paye, date_paiement, periode_couverte_fin), presences(date_scan), groupes(id, nom, horaires)`)
       .eq('est_actif', true)
       .order('date_inscription', { ascending: false });
 
@@ -47,6 +47,8 @@ export async function getDashboardOverview() {
     const expiringSoon = [];
     const expiredList = [];
     const incompleteFiles = [];
+    const dropoutList = [];
+    const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
 
     (athletesData || []).forEach(athlete => {
       const rawCards = athlete.cartes_acces;
@@ -56,6 +58,31 @@ export async function getDashboardOverview() {
         active++;
       } else {
         suspended++;
+      }
+
+      // Détection proactive de décrochage (> 14 jours sans scan de présence)
+      const presList = Array.isArray(athlete.presences) ? athlete.presences.filter(p => p && p.date_scan) : [];
+      if (presList.length > 0) {
+        const sortedPres = [...presList].sort((a, b) => new Date(b.date_scan) - new Date(a.date_scan));
+        const lastScanDate = new Date(sortedPres[0].date_scan);
+        if (!isNaN(lastScanDate.getTime()) && lastScanDate < fourteenDaysAgo) {
+          const daysAbsent = Math.floor((now - lastScanDate) / (1000 * 60 * 60 * 24));
+          dropoutList.push({
+            ...athlete,
+            lastScanDateStr: lastScanDate.toLocaleDateString('fr-FR'),
+            daysAbsent
+          });
+        }
+      } else if (athlete.date_inscription) {
+        const inscDate = new Date(athlete.date_inscription);
+        if (!isNaN(inscDate.getTime()) && inscDate < fourteenDaysAgo) {
+          const daysAbsent = Math.floor((now - inscDate) / (1000 * 60 * 60 * 24));
+          dropoutList.push({
+            ...athlete,
+            lastScanDateStr: 'Jamais scanné',
+            daysAbsent
+          });
+        }
       }
 
       // Dossiers incomplets (certificat médical ou photo)
@@ -263,6 +290,7 @@ export async function getDashboardOverview() {
       expiringSoon,
       expiredList,
       incompleteFiles,
+      dropoutList: dropoutList.sort((a, b) => b.daysAbsent - a.daysAbsent),
       groupCapacityStats,
       totalCapacity,
       totalEnrolled,

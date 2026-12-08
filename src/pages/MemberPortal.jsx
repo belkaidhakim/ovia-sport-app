@@ -54,6 +54,7 @@ export default function MemberPortal() {
   const [activeTab, setActiveTab] = useState('card');
   const [performances, setPerformances] = useState([]);
   const [presences, setPresences] = useState([]);
+  const [familySiblings, setFamilySiblings] = useState([]);
   const [showFullscreenQR, setShowFullscreenQR] = useState(false);
   const [selectedPerfEvent, setSelectedPerfEvent] = useState('');
   const [copiedMatricule, setCopiedMatricule] = useState(false);
@@ -67,6 +68,56 @@ export default function MemberPortal() {
       fetchPresences(session.id);
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const fetchFamilySiblings = async (athleteObj) => {
+    if (!athleteObj?.id) return;
+    try {
+      const targetNom = (athleteObj.nom || '').trim();
+      const targetPhone = (athleteObj.contact_urgence || athleteObj.telephone_tuteur || athleteObj.telephone || '').replace(/\D/g, '');
+      if (!targetNom && !athleteObj.famille_id) {
+        setFamilySiblings([]);
+        return;
+      }
+
+      let query = supabase
+        .from('athletes')
+        .select(`*, cotisations (*), cartes_acces (*), groupes (*)`)
+        .eq('est_actif', true);
+
+      if (athleteObj.famille_id) {
+        query = query.eq('famille_id', athleteObj.famille_id);
+      } else {
+        query = query.ilike('nom', targetNom);
+      }
+
+      const { data } = await query;
+      if (Array.isArray(data) && data.length > 1) {
+        const matchedSiblings = data.filter((a) => {
+          if (a.id === athleteObj.id) return true;
+          if (athleteObj.famille_id && a.famille_id === athleteObj.famille_id) return true;
+          const sibPhone = (a.contact_urgence || a.telephone_tuteur || a.telephone || '').replace(/\D/g, '');
+          if (targetPhone && targetPhone.length >= 8 && sibPhone && sibPhone.length >= 8) {
+            return sibPhone.slice(-8) === targetPhone.slice(-8);
+          }
+          return false;
+        });
+        setFamilySiblings(matchedSiblings.length > 1 ? matchedSiblings : []);
+      } else {
+        setFamilySiblings([]);
+      }
+    } catch {
+      setFamilySiblings([]);
+    }
+  };
+
+  const handleSwitchSibling = (sibling) => {
+    if (!sibling?.id || sibling.id === session?.id) return;
+    setSession(sibling);
+    localStorage.setItem('member_session', JSON.stringify(sibling));
+    loadPerformances(sibling.id);
+    fetchPresences(sibling.id);
+    toast.success(`Profil basculé sur ${sibling.prenom} ${sibling.nom?.toUpperCase()}`, { icon: '👨‍👩‍👧‍👦' });
+  };
 
   const fetchAthleteData = async (athleteId) => {
     try {
@@ -85,6 +136,7 @@ export default function MemberPortal() {
       if (!error && data) {
         setSession(data);
         localStorage.setItem('member_session', JSON.stringify(data));
+        fetchFamilySiblings(data);
       } else if (error && error.code === 'PGRST116') {
         handleLogout();
       }
@@ -163,6 +215,7 @@ export default function MemberPortal() {
           localStorage.setItem('member_session', JSON.stringify(matched));
           loadPerformances(matched.id);
           fetchPresences(matched.id);
+          fetchFamilySiblings(matched);
           toast.success(`${t.welcome} ${matched.prenom} !`);
         } else {
           toast.error(t.loginError);
@@ -693,6 +746,58 @@ export default function MemberPortal() {
           </div>
         </div>
       </header>
+
+      {/* SÉLECTEUR COMPTE FAMILLE / FRATRIE (MULTI-ENFANTS EN 1 CLIC) */}
+      {familySiblings.length > 1 && (
+        <div className="relative z-10 max-w-6xl mx-auto px-4 pt-5">
+          <div className="p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-400/25 backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center text-sm shrink-0">
+                👨‍👩‍👧‍👦
+              </div>
+              <div>
+                <div className="text-xs font-extrabold text-white">
+                  Compte Famille · {familySiblings.length} enfants inscrits
+                </div>
+                <div className="text-[11px] text-indigo-300/80">
+                  Basculez d'un profil à l'autre en un clic (Remise fratrie active)
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {familySiblings.map((sib, idx) => {
+                const isCurrent = sib.id === session.id;
+                const discountLabel = idx === 1 ? '-10%' : idx >= 2 ? '-20%' : null;
+                return (
+                  <button
+                    key={sib.id}
+                    type="button"
+                    onClick={() => handleSwitchSibling(sib)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+                      isCurrent
+                        ? 'bg-sky-500 text-white shadow-md shadow-sky-500/30 border border-sky-400'
+                        : 'bg-slate-900/80 text-slate-300 hover:text-white border border-white/10 hover:border-sky-400/40'
+                    }`}
+                  >
+                    <span className="w-5 h-5 rounded-full bg-white/15 flex items-center justify-center text-[10px] font-black">
+                      {sib.prenom?.[0] || 'N'}
+                    </span>
+                    <span>{sib.prenom}</span>
+                    {discountLabel && (
+                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-black ${
+                        isCurrent ? 'bg-white/20 text-white' : 'bg-emerald-500/20 text-emerald-400'
+                      }`}>
+                        {discountLabel}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* HERO BANNER DE BIENVENUE */}
       <div className="relative z-10 max-w-6xl mx-auto px-4 pt-6">

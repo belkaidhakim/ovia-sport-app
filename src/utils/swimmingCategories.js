@@ -359,8 +359,8 @@ export const getAthleteStoredPerformances = (athleteId) => {
 };
 
 /**
- * Enregistre les performances d'un athlète dans le localStorage, synchronise avec Supabase (club_settings)
- * et émet l'événement de mise à jour.
+ * Enregistre les performances d'un athlète dans le localStorage, synchronise avec la table
+ * relationnelle `public.performances` (et miroir `club_settings`) puis émet l'événement de mise à jour.
  */
 export const saveAthleteStoredPerformances = (athleteId, performancesList) => {
   if (!athleteId) return;
@@ -372,7 +372,7 @@ export const saveAthleteStoredPerformances = (athleteId, performancesList) => {
       window.dispatchEvent(new CustomEvent('ovia_performances_updated', { detail: { athleteId } }));
     }
 
-    // Synchronisation asynchrone vers Supabase pour partage multi-appareils & Portail Adhérent
+    // 1. Miroir JSON sur `club_settings` (compatibilité totale avant/après migration v2)
     supabase
       .from('club_settings')
       .upsert({
@@ -382,6 +382,27 @@ export const saveAthleteStoredPerformances = (athleteId, performancesList) => {
       })
       .then(() => {})
       .catch(() => {});
+
+    // 2. Synchronisation vers la table relationnelle `public.performances` (si provisionnée)
+    if (Array.isArray(performancesList) && performancesList.length > 0) {
+      const latest = performancesList[0];
+      if (latest && latest.event_id && Number(latest.seconds) > 0 && !latest._syncedToSql) {
+        supabase
+          .from('performances')
+          .insert([{
+            athlete_id: athleteId,
+            event_id: latest.event_id,
+            event_label: latest.event_label || latest.event_id,
+            bassin: latest.bassin === '50m' ? '50m' : '25m',
+            seconds: Number(latest.seconds),
+            chrono_str: latest.chrono_str || formatSecondsToChrono(Number(latest.seconds)),
+            date_perf: latest.date_perf || new Date().toISOString().split('T')[0],
+            notes: latest.notes || null
+          }])
+          .then(() => {})
+          .catch(() => {});
+      }
+    }
   } catch (e) {
     console.warn('Erreur sauvegarde localStorage performances:', e);
   }
@@ -394,7 +415,7 @@ const mergePerformancesLists = (localList = [], remoteList = []) => {
   const map = new Map();
   [...remoteList, ...localList].forEach((p) => {
     if (!p || typeof p !== 'object') return;
-    const key = p.id || `${p.event_id}_${p.seconds}_${p.date_perf}`;
+    const key = p.id || `${p.event_id}_${Number(p.seconds || 0).toFixed(2)}_${p.date_perf}`;
     if (!map.has(key)) {
       const display = p.chrono_str || p.time_str || (p.seconds ? formatSecondsToChrono(p.seconds) : '-');
       map.set(key, {
@@ -410,12 +431,29 @@ const mergePerformancesLists = (localList = [], remoteList = []) => {
 };
 
 /**
- * Récupère et synchronise les performances d'un athlète depuis Supabase vers localStorage
+ * Récupère et synchronise les performances d'un athlète depuis Supabase
+ * (Table relationnelle `public.performances` prioritaire + fallback `club_settings`)
  */
 export const fetchAthleteCloudPerformances = async (athleteId) => {
   if (!athleteId) return [];
   const localPerfs = getAthleteStoredPerformances(athleteId);
+  let remotePerfs = [];
+
   try {
+    // 1. Lecture table relationnelle `public.performances`
+    const { data: sqlRows, error: sqlErr } = await supabase
+      .from('performances')
+      .select('*')
+      .eq('athlete_id', athleteId)
+      .order('date_perf', { ascending: false });
+
+    if (!sqlErr && Array.isArray(sqlRows) && sqlRows.length > 0) {
+      remotePerfs = sqlRows.map(r => ({ ...r, _syncedToSql: true }));
+    }
+  } catch {}
+
+  try {
+    // 2. Complément depuis `club_settings`
     const { data, error } = await supabase
       .from('club_settings')
       .select('value')
@@ -423,15 +461,18 @@ export const fetchAthleteCloudPerformances = async (athleteId) => {
       .maybeSingle();
 
     if (!error && data && Array.isArray(data.value)) {
-      const merged = mergePerformancesLists(localPerfs, data.value);
-      const serialized = JSON.stringify(merged);
-      localStorage.setItem(`${PERFORMANCES_STORAGE_PREFIX}${athleteId}`, serialized);
-      localStorage.setItem(`${LEGACY_STORAGE_PREFIX}${athleteId}`, serialized);
-      return merged;
+      remotePerfs = mergePerformancesLists(remotePerfs, data.value);
     }
-  } catch {
-    // Fallback local silencieux
+  } catch {}
+
+  if (remotePerfs.length > 0) {
+    const merged = mergePerformancesLists(localPerfs, remotePerfs);
+    const serialized = JSON.stringify(merged);
+    localStorage.setItem(`${PERFORMANCES_STORAGE_PREFIX}${athleteId}`, serialized);
+    localStorage.setItem(`${LEGACY_STORAGE_PREFIX}${athleteId}`, serialized);
+    return merged;
   }
+
   return localPerfs;
 };
 
@@ -439,31 +480,54 @@ export const fetchAthleteCloudPerformances = async (athleteId) => {
  * Synchronise l'ensemble des performances de tous les athlètes depuis Supabase vers localStorage
  */
 export const syncAllPerformancesFromCloud = async () => {
+  const byAthlete = new Map();
+
+  // 1. Table relationnelle `public.performances`
+  try {
+    const { data: sqlRows, error: sqlErr } = await supabase
+      .from('performances')
+      .select('*')
+      .order('date_perf', { ascending: false });
+
+    if (!sqlErr && Array.isArray(sqlRows)) {
+      sqlRows.forEach(r => {
+        if (!r.athlete_id) return;
+        if (!byAthlete.has(r.athlete_id)) byAthlete.set(r.athlete_id, []);
+        byAthlete.get(r.athlete_id).push({ ...r, _syncedToSql: true });
+      });
+    }
+  } catch {}
+
+  // 2. Fallback / historique `club_settings`
   try {
     const { data, error } = await supabase
       .from('club_settings')
       .select('key, value')
       .like('key', 'athlete_perfs_%');
 
-    if (!error && Array.isArray(data) && data.length > 0) {
-      let updatedAny = false;
+    if (!error && Array.isArray(data)) {
       data.forEach((row) => {
         const athleteId = row.key.replace('athlete_perfs_', '');
         if (athleteId && Array.isArray(row.value)) {
-          const localPerfs = getAthleteStoredPerformances(athleteId);
-          const merged = mergePerformancesLists(localPerfs, row.value);
-          const serialized = JSON.stringify(merged);
-          localStorage.setItem(`${PERFORMANCES_STORAGE_PREFIX}${athleteId}`, serialized);
-          localStorage.setItem(`${LEGACY_STORAGE_PREFIX}${athleteId}`, serialized);
-          updatedAny = true;
+          const existing = byAthlete.get(athleteId) || [];
+          byAthlete.set(athleteId, mergePerformancesLists(existing, row.value));
         }
       });
-      if (updatedAny && typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('ovia_performances_updated'));
-      }
     }
-  } catch {
-    // Ignorer hors-ligne
+  } catch {}
+
+  let updatedAny = false;
+  byAthlete.forEach((remoteList, athleteId) => {
+    const localPerfs = getAthleteStoredPerformances(athleteId);
+    const merged = mergePerformancesLists(localPerfs, remoteList);
+    const serialized = JSON.stringify(merged);
+    localStorage.setItem(`${PERFORMANCES_STORAGE_PREFIX}${athleteId}`, serialized);
+    localStorage.setItem(`${LEGACY_STORAGE_PREFIX}${athleteId}`, serialized);
+    updatedAny = true;
+  });
+
+  if (updatedAny && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('ovia_performances_updated'));
   }
 };
 

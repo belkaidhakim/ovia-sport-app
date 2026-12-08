@@ -13,6 +13,7 @@ import {
 import { useGroupes } from "../hooks/useGroupes";
 import { compressImageFile } from "../utils/imageCompressor";
 import { getSwimmingCategory } from "../utils/swimmingCategories";
+import { uploadAthleteMedia } from "../utils/storageHelper";
 
 export default function AthleteForm() {
   const navigate = useNavigate();
@@ -164,16 +165,20 @@ export default function AthleteForm() {
     }
   };
 
-  const openDocument = (base64Data) => {
-    if (!base64Data) return;
+  const openDocument = (docData) => {
+    if (!docData) return;
+    if (/^https?:\/\//i.test(docData)) {
+      window.open(docData, "_blank", "noopener,noreferrer");
+      return;
+    }
     const newWindow = window.open();
     if (newWindow) {
-      if (base64Data.startsWith("data:application/pdf")) {
+      if (docData.startsWith("data:application/pdf")) {
         newWindow.document.write(
-          `<iframe src="${base64Data}" frameborder="0" style="border:0; top:0px; left:0px; bottom:0px; right:0px; width:100%; height:100%;" allowfullscreen></iframe>`
+          `<iframe src="${docData}" frameborder="0" style="border:0; top:0px; left:0px; bottom:0px; right:0px; width:100%; height:100%;" allowfullscreen></iframe>`
         );
       } else {
-        newWindow.document.write(`<img src="${base64Data}" style="max-width:100%; height:auto;" />`);
+        newWindow.document.write(`<img src="${docData}" style="max-width:100%; height:auto;" />`);
       }
     }
   };
@@ -205,6 +210,14 @@ export default function AthleteForm() {
         obs = `Tuteur: ${formData.nom_parent.trim()}${obs ? ` | ${obs}` : ""}`;
       }
 
+      // Optimisation Base de Données : Téléversement sur Supabase Storage (athlete-media) avec fallback Base64 si bucket absent
+      const [photoUrl, certifUrl, authUrl, extraitUrl] = await Promise.all([
+        formData.photo ? uploadAthleteMedia(formData.photo, "photos", formData.photo) : null,
+        formData.certificat_medical ? uploadAthleteMedia(formData.certificat_medical, "certificats", formData.certificat_medical) : null,
+        formData.autorisation_parentale ? uploadAthleteMedia(formData.autorisation_parentale, "autorisations", formData.autorisation_parentale) : null,
+        formData.extrait_naissance ? uploadAthleteMedia(formData.extrait_naissance, "identite", formData.extrait_naissance) : null
+      ]);
+
       const payload = {
         nom: formData.nom.trim().toUpperCase(),
         prenom: formData.prenom.trim().charAt(0).toUpperCase() + formData.prenom.trim().slice(1),
@@ -218,10 +231,10 @@ export default function AthleteForm() {
         groupe_id: formData.groupe_id || null,
         sexe: formData.sexe || null,
         certificat_medical_valide: Boolean(formData.certificat_medical_valide),
-        photo: formData.photo || null,
-        certificat_medical: formData.certificat_medical || null,
-        autorisation_parentale: formData.autorisation_parentale || null,
-        extrait_naissance: formData.extrait_naissance || null
+        photo: photoUrl || null,
+        certificat_medical: certifUrl || null,
+        autorisation_parentale: authUrl || null,
+        extrait_naissance: extraitUrl || null
       };
 
       if (id) {

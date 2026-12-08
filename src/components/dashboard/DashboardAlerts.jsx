@@ -15,7 +15,8 @@ export default function DashboardAlerts({ stats }) {
   const hasAlerts =
     (stats.expiredList && stats.expiredList.length > 0) ||
     (stats.expiringSoon && stats.expiringSoon.length > 0) ||
-    (stats.incompleteFiles && stats.incompleteFiles.length > 0);
+    (stats.incompleteFiles && stats.incompleteFiles.length > 0) ||
+    (stats.dropoutList && stats.dropoutList.length > 0);
 
   if (!hasAlerts) return null;
 
@@ -94,7 +95,7 @@ export default function DashboardAlerts({ stats }) {
         )}
       </AnimatePresence>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* ALERTE 1 : COTISATIONS EXPIRÉES */}
         <div className="p-4 rounded-xl flex flex-col justify-between bg-slate-50 dark:bg-slate-950/40 border border-rose-200 dark:border-rose-900/40">
           <div>
@@ -181,6 +182,64 @@ export default function DashboardAlerts({ stats }) {
                   </div>
                 );
               })}
+            </div>
+          </div>
+        </div>
+
+        {/* ALERTE 3 : DÉTECTION PROACTIVE DE DÉCROCHAGE (> 14 JOURS SANS PRÉSENCE) */}
+        <div className="p-4 rounded-xl flex flex-col justify-between bg-slate-50 dark:bg-slate-950/40 border border-indigo-200 dark:border-indigo-900/40">
+          <div>
+            <div className="flex justify-between items-center mb-3">
+              <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                🏃 Décrochage ({stats.dropoutList?.length || 0})
+              </span>
+              <span className="text-xs font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-100 dark:bg-indigo-500/20 px-2 py-0.5 rounded-full">
+                +14j absent
+              </span>
+            </div>
+            <div className="flex flex-col gap-2 max-h-44 overflow-y-auto pr-1">
+              {(stats.dropoutList || []).length === 0 ? (
+                <div className="text-xs text-slate-400 text-center py-6">
+                  Aucun risque de décrochage détecté
+                </div>
+              ) : (
+                (stats.dropoutList || []).slice(0, 6).map(athlete => {
+                  const wpPhone = formatWhatsAppPhone(
+                    athlete.telephone || athlete.contact_urgence || athlete.telephone_tuteur
+                  );
+                  return (
+                    <div
+                      key={`drop-${athlete.id}`}
+                      className="flex justify-between items-center p-2 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+                    >
+                      <div className="min-w-0 pr-2">
+                        <span className="font-semibold uppercase text-slate-900 dark:text-white">
+                          {athlete.nom}
+                        </span>{' '}
+                        <span className="capitalize text-slate-700 dark:text-slate-300">
+                          {athlete.prenom?.toLowerCase()}
+                        </span>
+                        <div className="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium truncate">
+                          Absent depuis {athlete.daysAbsent}j ({athlete.lastScanDateStr})
+                        </div>
+                      </div>
+                      {wpPhone && (
+                        <a
+                          href={`https://wa.me/${wpPhone}?text=${encodeURIComponent(
+                            `Bonjour ${athlete.prenom || ''}, nous avons remarqué votre absence au bassin depuis ${athlete.daysAbsent} jours. Tout va bien ? Toute l'équipe Ovia Sport espère vous revoir très vite à l'entraînement ! 🏊‍♂️`
+                          )}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition shrink-0"
+                          title="Prendre des nouvelles sur WhatsApp"
+                        >
+                          <MessageCircle size={14} />
+                        </a>
+                      )}
+                    </div>
+                  );
+                })
+              )}
             </div>
           </div>
         </div>

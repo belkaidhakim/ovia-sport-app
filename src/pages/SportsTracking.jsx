@@ -3,6 +3,7 @@ import {
   Timer, Trophy, Users, Award, CheckCircle2, Waves, Search, ArrowUpRight, History, Calendar
 } from 'lucide-react';
 import { Card, Button, Badge, Skeleton, PageHeader } from '../components/ui';
+import PoolsideCoachMode from '../components/sports/PoolsideCoachMode';
 import { useAthletes } from '../hooks/useAthletes';
 import { useGroupes } from '../hooks/useGroupes';
 import { 
@@ -282,6 +283,19 @@ export default function SportsTracking() {
       {/* SYSTÈME D'ONGLETS DU MODULE SPORTIF */}
       <div className="flex items-center gap-2 mb-6 border-b border-[var(--border-color)] pb-3 overflow-x-auto">
         <button
+          onClick={() => setActiveTab('coach_bassin')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${
+            activeTab === 'coach_bassin'
+              ? 'bg-emerald-600 text-white shadow-md'
+              : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20'
+          }`}
+          style={{ border: 'none' }}
+        >
+          <Waves size={16} />
+          <span>Mode Coach Bassin (Tablette & Chrono Live)</span>
+        </button>
+
+        <button
           onClick={() => setActiveTab('feuille_match')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
             activeTab === 'feuille_match'
@@ -333,6 +347,17 @@ export default function SportsTracking() {
           <span>Passage de Paliers & Niveaux</span>
         </button>
       </div>
+
+      {/* CONTENU ONGLET 0 : MODE COACH BORD DE BASSIN (APPEL TACTILE & CHRONO LIVE) */}
+      {activeTab === 'coach_bassin' && (
+        <PoolsideCoachMode
+          groupes={groupes}
+          athletes={athletes}
+          selectedGroupId={selectedGroupId}
+          setSelectedGroupId={setSelectedGroupId}
+          onPerformancesSaved={() => setRefreshTrigger(t => t + 1)}
+        />
+      )}
 
       {/* CONTENU ONGLET 1 : FEUILLE DE MATCH COLLECTIVE */}
       {activeTab === 'feuille_match' && (

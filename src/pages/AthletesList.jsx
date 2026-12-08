@@ -67,6 +67,7 @@ export default function AthletesList() {
   const [cotisationFilter, setCotisationFilter] = useState('');
   const [accessFilter, setAccessFilter] = useState('');
   const [genderFilter, setGenderFilter] = useState('');
+  const [quickView, setQuickView] = useState('all'); // 'all' | 'impayes' | 'medical' | 'fratries' | 'decrochage'
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
@@ -114,7 +115,7 @@ export default function AthletesList() {
   // Réinitialiser la pagination lors d'un changement de filtre
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, groupFilter, accessFilter, cotisationFilter, genderFilter]);
+  }, [search, groupFilter, accessFilter, cotisationFilter, genderFilter, quickView]);
 
   // Récupération du compteur d'inscriptions en attente
   useEffect(() => {
@@ -345,9 +346,54 @@ export default function AthletesList() {
       const sexe = (athlete.sexe || '').trim().toUpperCase();
       const matchesGender = !genderFilter || sexe === genderFilter;
 
-      return matchesSearch && matchesGroup && matchesAccess && matchesCotisation && matchesGender;
+      // Vues rapides combinables (Fratries, Décrochage 14j+, Médical manquant, Impayés)
+      let matchesQuickView = true;
+      if (quickView === 'impayes') {
+        matchesQuickView = cotisInfo.type !== 'paid';
+      } else if (quickView === 'medical') {
+        matchesQuickView = !athlete.certificat_medical_valide;
+      } else if (quickView === 'fratries') {
+        matchesQuickView = siblingMap.has(athlete.id);
+      } else if (quickView === 'decrochage') {
+        const fourteenDaysAgo = Date.now() - 14 * 24 * 60 * 60 * 1000;
+        const presList = Array.isArray(athlete.presences) ? athlete.presences.filter(p => p && p.date_scan) : [];
+        if (presList.length > 0) {
+          const latestTs = Math.max(...presList.map(p => new Date(p.date_scan).getTime()));
+          matchesQuickView = !isNaN(latestTs) && latestTs < fourteenDaysAgo;
+        } else if (athlete.date_inscription) {
+          const inscTs = new Date(athlete.date_inscription).getTime();
+          matchesQuickView = !isNaN(inscTs) && inscTs < fourteenDaysAgo;
+        } else {
+          matchesQuickView = false;
+        }
+      }
+
+      return matchesSearch && matchesGroup && matchesAccess && matchesCotisation && matchesGender && matchesQuickView;
     });
-  }, [athletes, search, groupFilter, accessFilter, cotisationFilter, genderFilter]);
+  }, [athletes, search, groupFilter, accessFilter, cotisationFilter, genderFilter, quickView, siblingMap]);
+
+  // Compteurs des vues rapides
+  const quickViewCounts = useMemo(() => {
+    const fourteenDaysAgo = Date.now() - 14 * 24 * 60 * 60 * 1000;
+    let medicalMissing = 0;
+    let dropoutCount = 0;
+    athletes.forEach(a => {
+      if (!a.certificat_medical_valide) medicalMissing++;
+      const presList = Array.isArray(a.presences) ? a.presences.filter(p => p && p.date_scan) : [];
+      if (presList.length > 0) {
+        const latestTs = Math.max(...presList.map(p => new Date(p.date_scan).getTime()));
+        if (!isNaN(latestTs) && latestTs < fourteenDaysAgo) dropoutCount++;
+      } else if (a.date_inscription) {
+        const inscTs = new Date(a.date_inscription).getTime();
+        if (!isNaN(inscTs) && inscTs < fourteenDaysAgo) dropoutCount++;
+      }
+    });
+    return {
+      fratries: siblingMap.size,
+      medicalMissing,
+      dropoutCount
+    };
+  }, [athletes, siblingMap]);
 
   // Pagination & Découpage
   const totalPages = itemsPerPage === -1 ? 1 : Math.max(1, Math.ceil(filteredAthletes.length / itemsPerPage));
@@ -659,6 +705,38 @@ export default function AthletesList() {
           </div>
         ) : (
           <>
+            {/* Vues Rapides Métiers (Filtres 1-clic combinables) */}
+            <div className="px-4 py-2.5 bg-slate-50/80 dark:bg-slate-950/40 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+                Vues rapides :
+              </span>
+              {[
+                { id: 'all', label: 'Tous', count: totalActifs, activeCls: 'bg-slate-900 dark:bg-blue-600 text-white' },
+                ...(!isEntraineur ? [{ id: 'impayes', label: 'Impayés / Expirés', count: enAttenteCount, activeCls: 'bg-rose-600 text-white' }] : []),
+                { id: 'medical', label: 'Certificat manquant', count: quickViewCounts.medicalMissing, activeCls: 'bg-amber-600 text-white' },
+                { id: 'fratries', label: '👨‍👩‍👧‍👦 Fratries (Remise)', count: quickViewCounts.fratries, activeCls: 'bg-emerald-600 text-white' },
+                { id: 'decrochage', label: '🏃 Décrochage 14j+', count: quickViewCounts.dropoutCount, activeCls: 'bg-indigo-600 text-white' },
+              ].map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => setQuickView(v.id)}
+                  className={`px-3 py-1 rounded-full text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
+                    quickView === v.id
+                      ? `${v.activeCls} border-transparent shadow-xs`
+                      : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-sky-500/40'
+                  }`}
+                >
+                  <span>{v.label}</span>
+                  <span className={`px-1.5 py-0.2 text-[10px] rounded-full ${
+                    quickView === v.id ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                  }`}>
+                    {v.count}
+                  </span>
+                </button>
+              ))}
+            </div>
+
             {/* Barre de Recherche & Filtres */}
             <AthletesFilterBar 
               search={search}

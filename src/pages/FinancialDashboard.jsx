@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { supabase } from '../supabaseClient';
 import toast from 'react-hot-toast';
-import { TrendingUp, Search, Download, TrendingDown, Settings, FileOutput } from 'lucide-react';
+import { TrendingUp, Search, Download, TrendingDown, Settings, FileOutput, History, ShieldCheck } from 'lucide-react';
 import { z } from 'zod';
 import { useCotisations } from '../hooks/useCotisations';
 import { useDepenses } from '../hooks/useDepenses';
@@ -11,6 +11,7 @@ import { Card, Button, PageHeader } from '../components/ui';
 import { generateMonthlyReportPDF } from '../utils/pdfHelpers';
 import { generatePDFReceipt } from '../utils/receiptGenerator';
 import { detectSiblingGroups } from '../utils/swimmingCategories';
+import { logFinancialAudit, fetchFinancialAuditLogs } from '../services/audit.service';
 import { useTheme } from '../contexts/ThemeContext';
 
 // Sous-composants modulaires finances
@@ -95,6 +96,16 @@ export default function FinancialDashboard() {
       if (deleteModal.type === 'cotisation') {
         const success = await deleteCotisation(deleteModal.item.id);
         if (success) {
+          await logFinancialAudit({
+            userId: user?.id,
+            userEmail: user?.email,
+            action: 'SUPPRESSION_ENCAISSEMENT',
+            entityId: deleteModal.item.id,
+            entityLabel: `${deleteModal.item.athletes?.nom || ''} ${deleteModal.item.athletes?.prenom || ''}`.trim() || 'Cotisation',
+            amount: deleteModal.item.montant_paye,
+            paymentMode: deleteModal.item.mode_paiement
+          });
+          loadAuditLogs();
           setDeleteModal({ isOpen: false, type: null, item: null, isSubmitting: false });
         } else {
           setDeleteModal(prev => ({ ...prev, isSubmitting: false }));
@@ -102,6 +113,15 @@ export default function FinancialDashboard() {
       } else if (deleteModal.type === 'depense') {
         const success = await deleteDepense(deleteModal.item.id);
         if (success) {
+          await logFinancialAudit({
+            userId: user?.id,
+            userEmail: user?.email,
+            action: 'SUPPRESSION_DEPENSE',
+            entityId: deleteModal.item.id,
+            entityLabel: deleteModal.item.description || deleteModal.item.categorie || 'Dépense',
+            amount: deleteModal.item.montant
+          });
+          loadAuditLogs();
           setDeleteModal({ isOpen: false, type: null, item: null, isSubmitting: false });
         } else {
           setDeleteModal(prev => ({ ...prev, isSubmitting: false }));
@@ -158,14 +178,36 @@ export default function FinancialDashboard() {
     }
     try {
       setLoading(true);
+      const targetAth = athletes.find(a => String(a.id) === String(formData.athlete_id));
+      const athLabel = targetAth ? `${targetAth.nom} ${targetAth.prenom}` : 'Athlète';
+
       if (editingPaymentId) {
         const { error } = await supabase.from('cotisations').update(formData).eq('id', editingPaymentId);
         if (error) throw error;
         toast.success('Paiement modifié avec succès !');
+        await logFinancialAudit({
+          userId: user?.id,
+          userEmail: user?.email,
+          action: 'MODIFICATION_ENCAISSEMENT',
+          entityId: editingPaymentId,
+          entityLabel: athLabel,
+          amount: formData.montant_paye,
+          paymentMode: formData.mode_paiement
+        });
         await fetchCotisations();
       } else {
         await addCotisation(formData);
+        await logFinancialAudit({
+          userId: user?.id,
+          userEmail: user?.email,
+          action: 'NOUVEL_ENCAISSEMENT',
+          entityId: formData.athlete_id,
+          entityLabel: athLabel,
+          amount: formData.montant_paye,
+          paymentMode: formData.mode_paiement
+        });
       }
+      loadAuditLogs();
       setShowPaymentForm(false);
       setEditingPaymentId(null);
       setFormData(initialFormState);
@@ -192,13 +234,29 @@ export default function FinancialDashboard() {
         const { error } = await supabase.from('depenses').update(depenseData).eq('id', editingDepenseId);
         if (error) throw error;
         toast.success('Dépense modifiée avec succès !');
+        await logFinancialAudit({
+          userId: user?.id,
+          userEmail: user?.email,
+          action: 'MODIFICATION_DEPENSE',
+          entityId: editingDepenseId,
+          entityLabel: `${depenseData.categorie} — ${depenseData.description}`,
+          amount: depenseData.montant
+        });
         await fetchDepenses();
       } else {
         await addDepense({
           ...depenseData,
           created_by: user?.id
         });
+        await logFinancialAudit({
+          userId: user?.id,
+          userEmail: user?.email,
+          action: 'NOUVELLE_DEPENSE',
+          entityLabel: `${depenseData.categorie} — ${depenseData.description}`,
+          amount: depenseData.montant
+        });
       }
+      loadAuditLogs();
       setShowDepenseForm(false);
       setEditingDepenseId(null);
       setDepenseData(initialDepenseState);
@@ -208,6 +266,44 @@ export default function FinancialDashboard() {
       setLoading(false);
     }
   };
+
+  // Journal d'audit financier & Clôture journalière
+  const [auditLogs, setAuditLogs] = useState([]);
+  const loadAuditLogs = useCallback(async () => {
+    const logs = await fetchFinancialAuditLogs(100);
+    setAuditLogs(logs);
+  }, []);
+
+  useEffect(() => {
+    loadAuditLogs();
+  }, [loadAuditLogs]);
+
+  // Synthèse Caisse Journalière (Aujourd'hui) ventilée par mode de paiement
+  const dailyCashSummary = useMemo(() => {
+    const todayKey = new Date().toISOString().split('T')[0];
+    const todayCotis = cotisations.filter(c => c.date_paiement && c.date_paiement.startsWith(todayKey));
+    const todayDeps = depenses.filter(d => d.date_depense && d.date_depense.startsWith(todayKey));
+
+    const byMode = {};
+    let totalIn = 0;
+    todayCotis.forEach(c => {
+      const mode = c.mode_paiement || 'Espèces';
+      const amt = Number(c.montant_paye) || 0;
+      byMode[mode] = (byMode[mode] || 0) + amt;
+      totalIn += amt;
+    });
+    const totalOut = todayDeps.reduce((sum, d) => sum + (Number(d.montant) || 0), 0);
+
+    return {
+      todayKey,
+      countIn: todayCotis.length,
+      countOut: todayDeps.length,
+      totalIn,
+      totalOut,
+      netToday: totalIn - totalOut,
+      byMode
+    };
+  }, [cotisations, depenses]);
   
   // Filtres temporels & recherche
   const [searchName, setSearchName] = useState('');
@@ -451,6 +547,9 @@ export default function FinancialDashboard() {
           <button className={`flex-1 py-4 text-sm font-bold text-center border-b-2 transition-colors cursor-pointer ${activeTab === 'impayes' ? 'border-[#f59e0b] text-[#f59e0b]' : 'border-transparent text-muted hover:bg-[var(--bg-tertiary)]'}`} onClick={() => setActiveTab('impayes')}>
             Impayés / Retards ({expiredList.length})
           </button>
+          <button className={`flex-1 py-4 text-sm font-bold text-center border-b-2 transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${activeTab === 'audit' ? 'border-sky-500 text-sky-500' : 'border-transparent text-muted hover:bg-[var(--bg-tertiary)]'}`} onClick={() => setActiveTab('audit')}>
+            <History size={15} /> Audit & Clôture Caisse ({auditLogs.length})
+          </button>
         </div>
 
         <div className="p-5">
@@ -487,8 +586,121 @@ export default function FinancialDashboard() {
             />
           )}
 
+          {activeTab === 'audit' && (
+            <div className="space-y-6">
+              {/* Clôture Journalière de Caisse */}
+              <div className="rounded-2xl border border-sky-500/25 bg-sky-500/5 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-500 flex items-center justify-center">
+                      <ShieldCheck size={18} />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-extrabold text-slate-900 dark:text-white mb-0">
+                        Clôture Journalière de Caisse — {new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mb-0">
+                        Contrôle instantané des encaissements par canal de paiement et solde net du jour
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+                  <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                    <div className="text-[11px] font-bold uppercase text-slate-500">Entrées du jour ({dailyCashSummary.countIn})</div>
+                    <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
+                      +{dailyCashSummary.totalIn.toLocaleString('fr-FR')} DA
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                    <div className="text-[11px] font-bold uppercase text-slate-500">Sorties du jour ({dailyCashSummary.countOut})</div>
+                    <div className="text-xl font-black text-rose-600 dark:text-rose-400 mt-0.5">
+                      -{dailyCashSummary.totalOut.toLocaleString('fr-FR')} DA
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                    <div className="text-[11px] font-bold uppercase text-slate-500">Solde Net Caisse Jour</div>
+                    <div className={`text-xl font-black mt-0.5 ${dailyCashSummary.netToday >= 0 ? 'text-sky-600 dark:text-sky-400' : 'text-rose-500'}`}>
+                      {dailyCashSummary.netToday.toLocaleString('fr-FR')} DA
+                    </div>
+                  </div>
+                </div>
+
+                {Object.keys(dailyCashSummary.byMode).length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {Object.entries(dailyCashSummary.byMode).map(([mode, val]) => (
+                      <span key={mode} className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200">
+                        {mode} : <span className="text-emerald-600 dark:text-emerald-400">{val.toLocaleString('fr-FR')} DA</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Journal d'Audit Immuable */}
+              <div>
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
+                  Historique de Traçabilité Financière (Immuable)
+                </h4>
+                {auditLogs.length === 0 ? (
+                  <div className="p-8 text-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
+                    Aucune opération financière tracée pour le moment. Les prochains encaissements, modifications et suppressions apparaîtront ici automatiquement.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase">
+                          <th className="py-2.5 px-3">Date & Heure</th>
+                          <th className="py-2.5 px-3">Opérateur</th>
+                          <th className="py-2.5 px-3">Action</th>
+                          <th className="py-2.5 px-3">Libellé / Membre</th>
+                          <th className="py-2.5 px-3 text-right">Montant</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                        {auditLogs.map((log) => {
+                          const isDelete = String(log.action || '').includes('SUPPRESSION');
+                          const isDepense = String(log.action || '').includes('DEPENSE');
+                          return (
+                            <tr key={log.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                              <td className="py-2.5 px-3 font-mono text-slate-500 whitespace-nowrap">
+                                {log.created_at ? new Date(log.created_at).toLocaleString('fr-FR') : '-'}
+                              </td>
+                              <td className="py-2.5 px-3 font-semibold text-slate-700 dark:text-slate-300">
+                                {log.user_email || 'Staff Club'}
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  isDelete
+                                    ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                                    : isDepense
+                                    ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                                    : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                }`}>
+                                  {String(log.action || '').replace(/_/g, ' ')}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-white">
+                                {log.entity_label || '-'} {log.payment_mode ? `(${log.payment_mode})` : ''}
+                              </td>
+                              <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                                {log.amount !== null && log.amount !== undefined ? `${Number(log.amount).toLocaleString('fr-FR')} DA` : '-'}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Pagination */}
-          {totalPages > 1 && (
+          {activeTab !== 'audit' && totalPages > 1 && (
             <div className="flex justify-between items-center mt-6 pt-4 border-t border-[var(--border-color)]">
               <span className="text-xs text-muted">Page {currentPage} sur {totalPages}</span>
               <div className="flex gap-2">
