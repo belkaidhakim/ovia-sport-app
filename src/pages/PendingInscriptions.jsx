@@ -32,6 +32,7 @@ import { calculateAge, formatWhatsAppPhone } from '../utils/formatters';
 import { generateOfficialRegistrationFormPdf } from '../utils/registrationFormPdfGenerator';
 import { compressImageFile } from '../utils/imageCompressor';
 import BadgeGenerator from '../components/BadgeGenerator';
+import { generateBadgeSheetPDF } from '../utils/badgeSheetPdfGenerator';
 import RegistrationStatusToggle from '../components/RegistrationStatusToggle';
 
 export default function PendingInscriptions({ embedded = false }) {
@@ -568,7 +569,7 @@ CREATE POLICY "Admins can delete inscriptions" ON public.inscriptions FOR DELETE
       <Card className="mb-6">
         <div className="p-3 px-4 flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3 border-b border-[rgba(255,255,255,0.06)]">
           {/* Tabs */}
-          <div className="flex gap-2">
+          <div className="flex gap-2 overflow-x-auto scrollbar-none pb-0.5 whitespace-nowrap">
             <button 
               className={`tab-btn ${activeTab === 'EN_ATTENTE' ? 'active' : ''}`}
               onClick={() => { setActiveTab('EN_ATTENTE'); setSelectedIds([]); }}
@@ -657,7 +658,177 @@ CREATE POLICY "Admins can delete inscriptions" ON public.inscriptions FOR DELETE
             </div>
           </div>
         ) : (
-          <div className="table-responsive">
+          <>
+          {/* VUE CARTES NATIVES MOBILE / ANDROID (< md) */}
+          <div className="md:hidden p-3 space-y-3">
+            <div className="flex items-center justify-between px-1 text-xs text-slate-400">
+              <label className="inline-flex items-center gap-2 font-semibold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={selectedIds.length === filteredInscriptions.length && filteredInscriptions.length > 0}
+                  onChange={handleToggleSelectAll}
+                  style={{ cursor: 'pointer', accentColor: '#6366f1', width: '16px', height: '16px' }}
+                />
+                <span>Tout sélectionner ({filteredInscriptions.length})</span>
+              </label>
+              <span className="font-bold text-slate-200">{filteredInscriptions.length} dossier(s)</span>
+            </div>
+
+            {filteredInscriptions.map((item) => {
+              const age = calculateAge(item.date_naissance);
+              const isMinor = age !== null && age < 18;
+              const waNumber = formatWhatsAppPhone(item.telephone_parent || item.telephone);
+              const isSelected = selectedIds.includes(item.id);
+
+              return (
+                <div
+                  key={`ins-mob-${item.id}`}
+                  className="p-3.5 rounded-2xl border space-y-3"
+                  style={{
+                    backgroundColor: isSelected ? 'rgba(99, 102, 241, 0.1)' : 'rgba(255,255,255,0.03)',
+                    borderColor: isSelected ? 'rgba(99, 102, 241, 0.5)' : 'var(--border-color)',
+                  }}
+                >
+                  {/* Header: Checkbox + Avatar + Nom + Statut */}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => handleToggleSelect(item.id)}
+                        style={{ cursor: 'pointer', accentColor: '#6366f1', width: '16px', height: '16px', flexShrink: 0 }}
+                      />
+                      <div className="w-10 h-10 rounded-full overflow-hidden bg-white/10 shrink-0 flex items-center justify-center">
+                        {item.photo ? (
+                          <img src={item.photo} alt={item.nom} className="w-full h-full object-cover" />
+                        ) : (
+                          <Camera size={16} color="var(--text-muted)" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-bold text-sm text-[var(--text-primary)] truncate">
+                          {item.nom?.toUpperCase()} {item.prenom}
+                        </div>
+                        <div className="text-[11px] text-[var(--text-muted)]">
+                          <span className="font-bold text-indigo-400">{item.numero_dossier}</span> • {new Date(item.date_demande).toLocaleDateString('fr-FR')}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="shrink-0">
+                      {item.statut === 'EN_ATTENTE' && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-400">En Attente</span>
+                      )}
+                      {item.statut === 'VALIDE' && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400">Validée</span>
+                      )}
+                      {item.statut === 'REJETE' && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-400">Rejetée</span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Infos Section, Âge & Contact */}
+                  <div className="grid grid-cols-2 gap-2 text-xs p-2.5 rounded-xl bg-black/20">
+                    <div className="min-w-0">
+                      <div className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Section &amp; Âge</div>
+                      <div className="font-semibold text-[var(--text-primary)] truncate">
+                        {item.groupes?.nom || item.groupe_nom || 'Non spécifié'}
+                      </div>
+                      <div className="text-[11px] text-emerald-400 font-semibold">
+                        {age !== null ? `${age} ans` : '-'} ({item.sexe || '-'})
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Contact</div>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <a href={`tel:${item.telephone}`} className="font-semibold text-[var(--text-primary)] truncate no-underline">
+                          {item.telephone || '-'}
+                        </a>
+                        {waNumber && (
+                          <a
+                            href={`https://wa.me/${waNumber}?text=Bonjour%20${encodeURIComponent(item.prenom || '')},%20concernant%20votre%20pré-inscription%20à%20Ovia%20Sport...`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center justify-center p-1 rounded bg-emerald-500/15 text-emerald-400 shrink-0"
+                            title="WhatsApp"
+                          >
+                            <MessageCircle size={13} />
+                          </a>
+                        )}
+                      </div>
+                      <div className="text-[10px] font-bold mt-0.5" style={{ color: item.statut === 'VALIDE' ? '#10b981' : '#f59e0b' }}>
+                        {item.statut === 'VALIDE' ? 'Frais : Payé' : 'Frais : À encaisser'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Pièces jointes */}
+                  <div className="flex flex-wrap gap-1.5">
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold" style={{ backgroundColor: item.photo ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)', color: item.photo ? '#10b981' : '#ef4444' }}>
+                      Photo {item.photo ? '✔' : '❌'}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold" style={{ backgroundColor: item.certificat_medical ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)', color: item.certificat_medical ? '#10b981' : '#ef4444' }}>
+                      Médical {item.certificat_medical ? '✔' : '❌'}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold" style={{ backgroundColor: item.extrait_naissance ? 'rgba(2, 132, 199, 0.15)' : 'rgba(239, 68, 68, 0.15)', color: item.extrait_naissance ? '#0284c7' : '#ef4444' }}>
+                      Extrait {item.extrait_naissance ? '✔' : '❌'}
+                    </span>
+                    {isMinor && (
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold" style={{ backgroundColor: item.autorisation_parentale ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)', color: item.autorisation_parentale ? '#10b981' : '#ef4444' }}>
+                        Parent {item.autorisation_parentale ? '✔' : '❌'}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10">
+                    <Button
+                      variant="secondary"
+                      style={{ flex: 1, padding: '0.45rem 0.65rem', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
+                      onClick={() => setSelectedInscription(item)}
+                    >
+                      <Eye size={14} /> Examiner
+                    </Button>
+                    {item.statut === 'EN_ATTENTE' && (
+                      <>
+                        <Button
+                          variant="primary"
+                          style={{ flex: 1, padding: '0.45rem 0.65rem', fontSize: '0.75rem', backgroundColor: 'var(--accent-success)', borderColor: 'var(--accent-success)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
+                          onClick={() => handleSingleValidate(item)}
+                        >
+                          <CheckCircle size={14} /> Valider
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          style={{ padding: '0.45rem 0.65rem', fontSize: '0.75rem', color: '#ef4444', borderColor: 'rgba(239, 68, 68, 0.25)' }}
+                          onClick={() => setRejectionModal({ isOpen: true, inscriptionIds: [item.id], athleteName: `${item.nom?.toUpperCase()} ${item.prenom}`, motif: 'Certificat médical non conforme ou illisible' })}
+                          title="Rejeter"
+                        >
+                          <XCircle size={14} />
+                        </Button>
+                      </>
+                    )}
+                    <Button
+                      variant="secondary"
+                      style={{ padding: '0.45rem 0.65rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}
+                      onClick={() => {
+                        if (window.confirm("Supprimer définitivement ce dossier d'inscription ?")) {
+                          deleteInscription(item.id);
+                        }
+                      }}
+                      title="Supprimer"
+                    >
+                      <Trash2 size={14} />
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* VUE TABLEAU DESKTOP (>= md) */}
+          <div className="hidden md:block table-responsive">
             <table className="w-full text-left border-collapse" style={{ minWidth: '920px' }}>
               <thead>
                 <tr style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
@@ -929,6 +1100,7 @@ CREATE POLICY "Admins can delete inscriptions" ON public.inscriptions FOR DELETE
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
 
@@ -1352,42 +1524,49 @@ CREATE POLICY "Admins can delete inscriptions" ON public.inscriptions FOR DELETE
 
       {/* MODALE DU BADGE QR APRÈS VALIDATION */}
       {validatedAthleteBadge && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.85)',
-          zIndex: 130,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1rem',
-          backdropFilter: 'blur(6px)'
-        }}>
-          <Card className="p-6 text-center" style={{ maxWidth: '560px', width: '100%', border: '1px solid rgba(16, 185, 129, 0.4)' }}>
-            <div style={{ width: '54px', height: '54px', borderRadius: '50%', backgroundColor: 'rgba(16, 185, 129, 0.15)', color: 'var(--accent-success)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1rem' }}>
-              <CheckCircle size={32} />
+        <div
+          className="fixed inset-0 z-[130] flex items-center justify-center p-3 sm:p-4 backdrop-blur-sm"
+          style={{ backgroundColor: 'rgba(0, 0, 0, 0.85)' }}
+        >
+          <Card
+            className="p-4 sm:p-6 text-center max-h-[92vh] overflow-y-auto"
+            style={{ maxWidth: '560px', width: '100%', border: '1px solid rgba(16, 185, 129, 0.4)' }}
+          >
+            <div style={{ width: '48px', height: '48px', borderRadius: '50%', backgroundColor: 'rgba(16, 185, 129, 0.15)', color: 'var(--accent-success)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: '0.75rem' }}>
+              <CheckCircle size={28} />
             </div>
-            <h3 style={{ margin: '0 0 4px', fontSize: '1.2rem', fontWeight: 800, color: '#fff' }}>
-              Athlète Validé & Carte d'Accès Créée !
+            <h3 className="text-base sm:text-lg font-extrabold text-white m-0 mb-1">
+              Athlète Validé &amp; Carte d&apos;Accès Créée !
             </h3>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '1.5rem' }}>
-              {validatedAthleteBadge.nom?.toUpperCase()} {validatedAthleteBadge.prenom} a été intégré. Voici son Badge QR officiel prêt à être imprimé.
+            <p className="text-xs sm:text-sm text-[var(--text-muted)] mb-4">
+              {validatedAthleteBadge.nom?.toUpperCase()} {validatedAthleteBadge.prenom} a été intégré. Voici son Badge QR officiel.
             </p>
 
-            <div style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'center' }}>
+            <div className="mb-5 flex justify-center">
               <BadgeGenerator athlete={validatedAthleteBadge} showEndDate={true} />
             </div>
 
-            <div className="flex justify-center gap-3">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap justify-center gap-2.5">
+              <Button
+                variant="primary"
+                onClick={async () => {
+                  const safeName = `${validatedAthleteBadge.nom || 'Membre'}_${validatedAthleteBadge.prenom || ''}`.replace(/\s+/g, '_');
+                  await generateBadgeSheetPDF([validatedAthleteBadge], `Badge_${safeName}.pdf`);
+                }}
+                style={{ gridColumn: 'span 2 / span 2', backgroundColor: '#059669', borderColor: '#059669', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                className="sm:!col-span-1"
+              >
+                <Download size={16} /> Télécharger PDF
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => window.print()}
+                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+              >
+                <Printer size={16} /> Imprimer
+              </Button>
               <Button variant="secondary" onClick={() => setValidatedAthleteBadge(null)}>
                 Fermer
-              </Button>
-              <Button 
-                variant="primary" 
-                onClick={() => window.print()}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-              >
-                <Printer size={16} /> Imprimer le Badge
               </Button>
             </div>
           </Card>

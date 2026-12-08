@@ -650,7 +650,7 @@ export default function MemberPortal() {
   // ==========================================
   return (
     <div 
-      className="min-h-screen font-sans pb-24"
+      className="min-h-screen font-sans pb-24 overflow-x-hidden"
       style={{
         background: '#070d17',
         color: '#f8fafc'
@@ -924,7 +924,7 @@ export default function MemberPortal() {
               
               {/* LA CARTE VIP STYLE PHYSIQUE (Format CR80) */}
               <div 
-                className="rounded-3xl p-6 relative overflow-hidden border border-white/20 shadow-2xl transition-all"
+                className="rounded-3xl p-4 sm:p-6 relative overflow-hidden border border-white/20 shadow-2xl transition-all"
                 style={{
                   background: 'linear-gradient(135deg, #09152b 0%, #0f2b59 50%, #1e1b4b 100%)',
                   boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.8), 0 0 30px rgba(14, 165, 233, 0.2)'
@@ -934,20 +934,20 @@ export default function MemberPortal() {
                 <div style={{ position: 'absolute', top: '-20%', right: '-20%', width: '220px', height: '220px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(56, 189, 248, 0.25) 0%, transparent 70%)', filter: 'blur(30px)', pointerEvents: 'none' }} />
                 
                 {/* Header de la carte */}
-                <div className="flex justify-between items-start mb-6">
-                  <div className="flex items-center gap-3">
+                <div className="flex justify-between items-center gap-2 mb-5">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <img 
                       src="/logo.jpg" 
                       alt="Logo Ovia Sport" 
-                      className="w-10 h-10 rounded-full border-2 border-white/40 object-cover shadow-md"
+                      className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border-2 border-white/40 object-cover shadow-md shrink-0"
                     />
-                    <div>
-                      <span className="text-xs font-black text-white tracking-widest block">OVIA SPORT</span>
-                      <span className="text-[9px] text-sky-400 font-bold uppercase tracking-wider block">Club Sportif Professionnel</span>
+                    <div className="min-w-0">
+                      <span className="text-xs font-black text-white tracking-widest block truncate">OVIA SPORT</span>
+                      <span className="text-[9px] text-sky-400 font-bold uppercase tracking-wider block truncate">Club Sportif Professionnel</span>
                     </div>
                   </div>
 
-                  <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-sky-500/20 text-sky-300 border border-sky-500/30">
+                  <span className="px-2 py-1 sm:px-2.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-sky-500/20 text-sky-300 border border-sky-500/30 whitespace-nowrap shrink-0">
                     SECTION NATATION
                   </span>
                 </div>
@@ -1013,9 +1013,9 @@ export default function MemberPortal() {
                 </div>
 
                 {/* Footer Carte */}
-                <div className="mt-4 pt-3 border-t border-white/10 flex justify-between items-center text-[10px] text-slate-400">
-                  <span className="font-bold text-slate-300">CARTE OFFICIELLE DU CLUB OVIA SPORT</span>
-                  <span>{latestCotis ? `Valide : ${new Date(latestCotis.periode_couverte_fin).toLocaleDateString('fr-FR')}` : 'Saison 2026/2027'}</span>
+                <div className="mt-4 pt-3 border-t border-white/10 flex flex-wrap justify-between items-center gap-1.5 text-[10px] text-slate-400">
+                  <span className="font-bold text-slate-300">CARTE OFFICIELLE OVIA SPORT</span>
+                  <span className="whitespace-nowrap">{latestCotis ? `Valide : ${new Date(latestCotis.periode_couverte_fin).toLocaleDateString('fr-FR')}` : 'Saison 2026/2027'}</span>
                 </div>
               </div>
 

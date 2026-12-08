@@ -318,34 +318,23 @@ export default function Scanner() {
     // CAS 1 : ERREUR SCAN
     if (athleteData.error) {
       return (
-        <div style={{
-          backgroundColor: 'rgba(220, 38, 38, 0.97)',
-          position: 'fixed',
-          inset: 0,
-          zIndex: 100,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: 'white',
-          padding: '2rem',
-          backdropFilter: 'blur(12px)',
-          animation: 'pulse 1.5s infinite'
-        }}>
-          <XCircle size={90} className="mb-4 text-white" />
-          <h2 style={{ fontSize: '2.5rem', fontWeight: 900, marginBottom: '0.5rem', letterSpacing: '1px' }}>
-            ACCÈS REFUSÉ
-          </h2>
-          <p style={{ fontSize: '1.25rem', textAlign: 'center', maxWidth: '500px', opacity: 0.95 }}>
-            {athleteData.error}
-          </p>
-          <button 
-            className="btn mt-8" 
-            style={{ backgroundColor: 'white', color: '#dc2626', fontWeight: 800, padding: '1rem 2.5rem', fontSize: '1.1rem', borderRadius: '12px' }} 
-            onClick={handleReset}
-          >
-            Scanner un autre badge
-          </button>
+        <div className="fixed inset-0 z-[100] overflow-y-auto px-4 py-6 text-white backdrop-blur-md flex flex-col items-center" style={{ backgroundColor: 'rgba(220, 38, 38, 0.97)' }}>
+          <div className="my-auto w-full max-w-md flex flex-col items-center text-center">
+            <XCircle size={72} className="mb-3 text-white" />
+            <h2 className="font-black tracking-wide mb-2" style={{ fontSize: 'clamp(1.65rem, 6.5vw, 2.5rem)' }}>
+              ACCÈS REFUSÉ
+            </h2>
+            <p className="text-base sm:text-xl opacity-95 mb-6">
+              {athleteData.error}
+            </p>
+            <button
+              className="btn w-full sm:w-auto"
+              style={{ backgroundColor: 'white', color: '#dc2626', fontWeight: 800, padding: '0.9rem 2rem', fontSize: '1rem', borderRadius: '12px' }}
+              onClick={handleReset}
+            >
+              Scanner un autre badge
+            </button>
+          </div>
         </div>
       );
     }
@@ -355,62 +344,52 @@ export default function Scanner() {
     // CAS 2 : 🔴 QUOTA ÉPUISÉ (8/8 SÉANCES TERMINÉES)
     if (accessState === 'QUOTA_EXCEDE') {
       return (
-        <div style={{
-          backgroundColor: 'rgba(225, 29, 72, 0.97)',
-          position: 'fixed',
-          inset: 0,
-          zIndex: 100,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: 'white',
-          padding: '1.5rem',
-          backdropFilter: 'blur(12px)'
-        }}>
-          <AlertTriangle size={85} className="mb-2 text-white animate-bounce" />
-          <h2 style={{ fontSize: '2.3rem', fontWeight: 900, marginBottom: '0.4rem', letterSpacing: '1px', textAlign: 'center' }}>
-            FORFAIT 8/8 ÉPUISÉ
-          </h2>
-          
-          <div style={{ backgroundColor: 'rgba(0,0,0,0.4)', padding: '0.5rem 1.5rem', borderRadius: '9999px', fontSize: '1rem', fontWeight: 800, marginBottom: '1.25rem', color: '#fecdd3' }}>
-            ⚠️ 8 séances sur 8 effectuées — Renouvellement requis
-          </div>
+        <div className="fixed inset-0 z-[100] overflow-y-auto px-3.5 sm:px-6 py-5 text-white backdrop-blur-md flex flex-col items-center" style={{ backgroundColor: 'rgba(225, 29, 72, 0.97)' }}>
+          <div className="my-auto w-full max-w-lg flex flex-col items-center text-center">
+            <AlertTriangle size={64} className="mb-2 text-white animate-bounce" />
+            <h2 className="font-black tracking-wide mb-2" style={{ fontSize: 'clamp(1.5rem, 6vw, 2.3rem)' }}>
+              FORFAIT 8/8 ÉPUISÉ
+            </h2>
 
-          <div style={{ transform: 'scale(0.85)', margin: '-1rem 0' }}>
-            <BadgeGenerator athlete={athleteData} showEndDate={true} />
-          </div>
+            <div className="px-4 py-1.5 rounded-full text-xs sm:text-sm font-extrabold mb-3.5 text-rose-100" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}>
+              ⚠️ 8 séances sur 8 effectuées — Renouvellement requis
+            </div>
 
-          <p style={{ maxWidth: '420px', textAlign: 'center', fontSize: '1rem', marginTop: '1rem', opacity: 0.95 }}>
-            Le quota mensuel de ce membre est atteint. Merci de régulariser la nouvelle cotisation au secrétariat.
-          </p>
-          
-          <div className="flex flex-wrap gap-3 justify-center mt-5">
-            <button 
-              className="btn" 
-              style={{ backgroundColor: 'white', color: '#e11d48', fontWeight: 800, padding: '0.85rem 2rem', fontSize: '1.05rem', borderRadius: '12px' }} 
-              onClick={handleReset}
-            >
-              Scanner Suivant ({autoResetSeconds > 0 ? `${autoResetSeconds}s` : 'Manuel'})
-            </button>
-            <button 
-              className="btn" 
-              style={{ backgroundColor: 'rgba(255, 255, 255, 0.2)', color: 'white', border: '1px solid rgba(255,255,255,0.4)', fontWeight: 800, padding: '0.85rem 1.5rem', fontSize: '1rem', borderRadius: '12px' }} 
-              onClick={async () => {
-                try {
-                  toast.loading("Validation d'accès exceptionnelle...", { id: 'renew-scan' });
-                  await supabase.from('cartes_acces').update({ statut: 'ACTIVE' }).eq('athlete_id', athleteData.id);
-                  await supabase.from('presences').insert([{ athlete_id: athleteData.id }]);
-                  if (soundEnabled) soundController.playSuccess();
-                  toast.success("Séance exceptionnelle accordée !", { id: 'renew-scan' });
-                  handleReset();
-                } catch (e) {
-                  toast.error("Erreur: " + e.message, { id: 'renew-scan' });
-                }
-              }}
-            >
-              ⚡ Accorder 1 séance exceptionnelle
-            </button>
+            <div className="w-full max-w-[460px] my-1.5">
+              <BadgeGenerator athlete={athleteData} showEndDate={true} />
+            </div>
+
+            <p className="max-w-md text-xs sm:text-sm mt-3 opacity-95">
+              Le quota mensuel de ce membre est atteint. Merci de régulariser la nouvelle cotisation au secrétariat.
+            </p>
+
+            <div className="flex flex-col sm:flex-row flex-wrap gap-2.5 justify-center w-full mt-4">
+              <button
+                className="btn w-full sm:w-auto"
+                style={{ backgroundColor: 'white', color: '#e11d48', fontWeight: 800, padding: '0.85rem 1.75rem', fontSize: '0.95rem', borderRadius: '12px' }}
+                onClick={handleReset}
+              >
+                Scanner Suivant ({autoResetSeconds > 0 ? `${autoResetSeconds}s` : 'Manuel'})
+              </button>
+              <button
+                className="btn w-full sm:w-auto"
+                style={{ backgroundColor: 'rgba(255, 255, 255, 0.2)', color: 'white', border: '1px solid rgba(255,255,255,0.4)', fontWeight: 800, padding: '0.85rem 1.4rem', fontSize: '0.92rem', borderRadius: '12px' }}
+                onClick={async () => {
+                  try {
+                    toast.loading("Validation d'accès exceptionnelle...", { id: 'renew-scan' });
+                    await supabase.from('cartes_acces').update({ statut: 'ACTIVE' }).eq('athlete_id', athleteData.id);
+                    await supabase.from('presences').insert([{ athlete_id: athleteData.id }]);
+                    if (soundEnabled) soundController.playSuccess();
+                    toast.success("Séance exceptionnelle accordée !", { id: 'renew-scan' });
+                    handleReset();
+                  } catch (e) {
+                    toast.error("Erreur: " + e.message, { id: 'renew-scan' });
+                  }
+                }}
+              >
+                ⚡ Accorder 1 séance exceptionnelle
+              </button>
+            </div>
           </div>
         </div>
       );
@@ -419,75 +398,59 @@ export default function Scanner() {
     // CAS 3 : 🟢 ACCÈS AUTORISÉ (COTISATION OK + SÉANCES RESTANTES)
     if (accessState === 'AUTORISE') {
       return (
-        <div style={{
-          backgroundColor: 'rgba(16, 185, 129, 0.97)',
-          position: 'fixed',
-          inset: 0,
-          zIndex: 100,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: 'white',
-          padding: '1.5rem',
-          backdropFilter: 'blur(12px)'
-        }}>
-          <CheckCircle2 size={85} className="mb-2 text-white" />
-          <h2 style={{ fontSize: '2.4rem', fontWeight: 900, marginBottom: alreadyScanned ? '0.4rem' : '0.75rem', letterSpacing: '1px' }}>
-            ACCÈS AUTORISÉ
-          </h2>
-          
-          {alreadyScanned ? (
-            <div style={{ backgroundColor: 'rgba(245, 158, 11, 0.95)', padding: '0.35rem 1.25rem', borderRadius: '9999px', fontSize: '0.9rem', fontWeight: 800, marginBottom: '0.75rem', color: 'white' }}>
-              ⚠️ DÉJÀ POINTÉ AUJOURD'HUI
-            </div>
-          ) : (
-            <div style={{ backgroundColor: 'rgba(0,0,0,0.3)', padding: '0.35rem 1.25rem', borderRadius: '9999px', fontSize: '0.9rem', fontWeight: 800, marginBottom: '0.75rem', color: 'white' }}>
-              🏊 Séances restantes : {Math.max(0, remainingSessions - 1)}/8
-            </div>
-          )}
+        <div className="fixed inset-0 z-[100] overflow-y-auto px-3.5 sm:px-6 py-5 text-white backdrop-blur-md flex flex-col items-center" style={{ backgroundColor: 'rgba(16, 185, 129, 0.97)' }}>
+          <div className="my-auto w-full max-w-lg flex flex-col items-center text-center">
+            <CheckCircle2 size={64} className="mb-1.5 text-white" />
+            <h2 className="font-black tracking-wide mb-2" style={{ fontSize: 'clamp(1.55rem, 6vw, 2.35rem)' }}>
+              ACCÈS AUTORISÉ
+            </h2>
 
-          {!isOnline && (
-            <div style={{ backgroundColor: 'rgba(59, 130, 246, 0.9)', padding: '0.25rem 1rem', borderRadius: '9999px', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.75rem', color: 'white' }}>
-              📶 Enregistré hors-ligne (en attente de sync)
+            {alreadyScanned ? (
+              <div className="px-4 py-1 rounded-full text-xs sm:text-sm font-extrabold mb-2 text-white" style={{ backgroundColor: 'rgba(245, 158, 11, 0.95)' }}>
+                ⚠️ DÉJÀ POINTÉ AUJOURD'HUI
+              </div>
+            ) : (
+              <div className="px-4 py-1 rounded-full text-xs sm:text-sm font-extrabold mb-2 text-white" style={{ backgroundColor: 'rgba(0,0,0,0.3)' }}>
+                🏊 Séances restantes : {Math.max(0, remainingSessions - 1)}/8
+              </div>
+            )}
+
+            {!isOnline && (
+              <div className="px-3.5 py-1 rounded-full text-xs font-bold mb-2 text-white" style={{ backgroundColor: 'rgba(59, 130, 246, 0.9)' }}>
+                📶 Enregistré hors-ligne (en attente de sync)
+              </div>
+            )}
+
+            {/* Badge Statut Assurance */}
+            {athleteData.insuranceStatus && (
+              <div
+                className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-extrabold mb-3 text-white"
+                style={{
+                  backgroundColor: athleteData.insuranceStatus.isCovered ? 'rgba(16, 185, 129, 0.25)' : 'rgba(239, 68, 68, 0.35)',
+                  border: `1px solid ${athleteData.insuranceStatus.isCovered ? 'rgba(16, 185, 129, 0.5)' : 'rgba(239, 68, 68, 0.6)'}`,
+                }}
+              >
+                {athleteData.insuranceStatus.isCovered ? <ShieldCheck size={14} /> : <ShieldAlert size={14} />}
+                <span>
+                  {athleteData.insuranceStatus.isCovered
+                    ? `Assurance : ${athleteData.athleteAssurance?.compagnie?.split('(')[0].trim() || 'À jour'} (${athleteData.insuranceStatus.daysLeft}j)`
+                    : '⚠️ Assurance : Non couverte / Expirée'}
+                </span>
+              </div>
+            )}
+
+            <div className="w-full max-w-[460px] my-1.5">
+              <BadgeGenerator athlete={athleteData} showEndDate={true} />
             </div>
-          )}
-          
-          {/* Badge Statut Assurance */}
-          {athleteData.insuranceStatus && (
-            <div style={{ 
-              display: 'inline-flex', 
-              alignItems: 'center', 
-              gap: '6px', 
-              backgroundColor: athleteData.insuranceStatus.isCovered ? 'rgba(16, 185, 129, 0.25)' : 'rgba(239, 68, 68, 0.35)', 
-              border: `1px solid ${athleteData.insuranceStatus.isCovered ? 'rgba(16, 185, 129, 0.5)' : 'rgba(239, 68, 68, 0.6)'}`,
-              padding: '0.35rem 1rem', 
-              borderRadius: '9999px', 
-              fontSize: '0.82rem', 
-              fontWeight: 800, 
-              marginBottom: '0.75rem', 
-              color: 'white' 
-            }}>
-              {athleteData.insuranceStatus.isCovered ? <ShieldCheck size={15} /> : <ShieldAlert size={15} />}
-              <span>
-                {athleteData.insuranceStatus.isCovered 
-                  ? `Assurance : ${athleteData.athleteAssurance?.compagnie?.split('(')[0].trim() || 'À jour'} (${athleteData.insuranceStatus.daysLeft}j)` 
-                  : '⚠️ Assurance : Non couverte / Expirée'}
-              </span>
-            </div>
-          )}
-          
-          <div style={{ transform: 'scale(0.85)', margin: '-1rem 0' }}>
-            <BadgeGenerator athlete={athleteData} showEndDate={true} />
+
+            <button
+              className="btn w-full sm:w-auto mt-4"
+              style={{ backgroundColor: 'white', color: '#10b981', fontWeight: 800, padding: '0.85rem 2.25rem', fontSize: '1rem', borderRadius: '12px' }}
+              onClick={handleReset}
+            >
+              Scanner Suivant ({autoResetSeconds > 0 ? `${autoResetSeconds}s` : 'Manuel'})
+            </button>
           </div>
-          
-          <button 
-            className="btn mt-4" 
-            style={{ backgroundColor: 'white', color: '#10b981', fontWeight: 800, padding: '0.85rem 2.5rem', fontSize: '1.1rem', borderRadius: '12px' }} 
-            onClick={handleReset}
-          >
-            Scanner Suivant ({autoResetSeconds > 0 ? `${autoResetSeconds}s` : 'Manuel'})
-          </button>
         </div>
       );
     }
@@ -495,129 +458,103 @@ export default function Scanner() {
     // CAS 4 : 🟠 TOLÉRANCE / ESSAI (COTISATION EN ATTENTE MAIS <= 2 SÉANCES)
     if (accessState === 'TOLERANCE') {
       return (
-        <div style={{
-          backgroundColor: 'rgba(217, 119, 6, 0.97)',
-          position: 'fixed',
-          inset: 0,
-          zIndex: 100,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: 'white',
-          padding: '1.5rem',
-          backdropFilter: 'blur(12px)'
-        }}>
-          <AlertTriangle size={85} className="mb-2 text-white" />
-          <h2 style={{ fontSize: '2.2rem', fontWeight: 900, marginBottom: '0.4rem', letterSpacing: '1px' }}>
-            ACCÈS TOLÉRÉ (ESSAI)
-          </h2>
-          
-          <div style={{ backgroundColor: 'rgba(0,0,0,0.3)', padding: '0.35rem 1.25rem', borderRadius: '9999px', fontSize: '0.9rem', fontWeight: 800, marginBottom: '0.75rem', color: 'white' }}>
-            🟠 Séance d'essai {presencesCount + 1}/2 • Cotisation en attente
-          </div>
+        <div className="fixed inset-0 z-[100] overflow-y-auto px-3.5 sm:px-6 py-5 text-white backdrop-blur-md flex flex-col items-center" style={{ backgroundColor: 'rgba(217, 119, 6, 0.97)' }}>
+          <div className="my-auto w-full max-w-lg flex flex-col items-center text-center">
+            <AlertTriangle size={64} className="mb-1.5 text-white" />
+            <h2 className="font-black tracking-wide mb-2" style={{ fontSize: 'clamp(1.45rem, 5.8vw, 2.2rem)' }}>
+              ACCÈS TOLÉRÉ (ESSAI)
+            </h2>
 
-          {/* Badge Statut Assurance */}
-          {athleteData.insuranceStatus && (
-            <div style={{ 
-              display: 'inline-flex', 
-              alignItems: 'center', 
-              gap: '6px', 
-              backgroundColor: athleteData.insuranceStatus.isCovered ? 'rgba(16, 185, 129, 0.25)' : 'rgba(239, 68, 68, 0.35)', 
-              border: `1px solid ${athleteData.insuranceStatus.isCovered ? 'rgba(16, 185, 129, 0.5)' : 'rgba(239, 68, 68, 0.6)'}`,
-              padding: '0.35rem 1rem', 
-              borderRadius: '9999px', 
-              fontSize: '0.82rem', 
-              fontWeight: 800, 
-              marginBottom: '0.75rem', 
-              color: 'white' 
-            }}>
-              {athleteData.insuranceStatus.isCovered ? <ShieldCheck size={15} /> : <ShieldAlert size={15} />}
-              <span>
-                {athleteData.insuranceStatus.isCovered 
-                  ? `Assurance : ${athleteData.athleteAssurance?.compagnie?.split('(')[0].trim() || 'À jour'} (${athleteData.insuranceStatus.daysLeft}j)` 
-                  : '⚠️ Assurance : Non couverte / Expirée'}
-              </span>
+            <div className="px-4 py-1 rounded-full text-xs sm:text-sm font-extrabold mb-2 text-white" style={{ backgroundColor: 'rgba(0,0,0,0.3)' }}>
+              🟠 Séance d'essai {presencesCount + 1}/2 • Cotisation en attente
             </div>
-          )}
 
-          <div style={{ transform: 'scale(0.85)', margin: '-1rem 0' }}>
-            <BadgeGenerator athlete={athleteData} showEndDate={true} />
+            {/* Badge Statut Assurance */}
+            {athleteData.insuranceStatus && (
+              <div
+                className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-extrabold mb-3 text-white"
+                style={{
+                  backgroundColor: athleteData.insuranceStatus.isCovered ? 'rgba(16, 185, 129, 0.25)' : 'rgba(239, 68, 68, 0.35)',
+                  border: `1px solid ${athleteData.insuranceStatus.isCovered ? 'rgba(16, 185, 129, 0.5)' : 'rgba(239, 68, 68, 0.6)'}`,
+                }}
+              >
+                {athleteData.insuranceStatus.isCovered ? <ShieldCheck size={14} /> : <ShieldAlert size={14} />}
+                <span>
+                  {athleteData.insuranceStatus.isCovered
+                    ? `Assurance : ${athleteData.athleteAssurance?.compagnie?.split('(')[0].trim() || 'À jour'} (${athleteData.insuranceStatus.daysLeft}j)`
+                    : '⚠️ Assurance : Non couverte / Expirée'}
+                </span>
+              </div>
+            )}
+
+            <div className="w-full max-w-[460px] my-1.5">
+              <BadgeGenerator athlete={athleteData} showEndDate={true} />
+            </div>
+
+            <div className="px-4 py-2.5 rounded-xl text-center max-w-md mt-3" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}>
+              <p className="m-0 text-xs sm:text-sm font-bold text-amber-100">
+                Rappel : Merci d'inviter l'adhérent à régulariser sa situation à l'accueil avant la 3ème séance.
+              </p>
+            </div>
+
+            <button
+              className="btn w-full sm:w-auto mt-4"
+              style={{ backgroundColor: 'white', color: '#d97706', fontWeight: 800, padding: '0.85rem 2.25rem', fontSize: '1rem', borderRadius: '12px' }}
+              onClick={handleReset}
+            >
+              Scanner Suivant ({autoResetSeconds > 0 ? `${autoResetSeconds}s` : 'Manuel'})
+            </button>
           </div>
-          
-          <div style={{ backgroundColor: 'rgba(0,0,0,0.4)', padding: '0.65rem 1.25rem', borderRadius: '12px', textAlign: 'center', maxWidth: '420px', marginTop: '0.75rem' }}>
-            <p style={{ margin: 0, fontSize: '0.9rem', fontWeight: 700, color: '#fef3c7' }}>
-              Rappel : Merci d'inviter l'adhérent à régulariser sa situation à l'accueil avant la 3ème séance.
-            </p>
-          </div>
-          
-          <button 
-            className="btn mt-4" 
-            style={{ backgroundColor: 'white', color: '#d97706', fontWeight: 800, padding: '0.85rem 2.5rem', fontSize: '1.1rem', borderRadius: '12px' }} 
-            onClick={handleReset}
-          >
-            Scanner Suivant ({autoResetSeconds > 0 ? `${autoResetSeconds}s` : 'Manuel'})
-          </button>
         </div>
       );
     }
 
     // CAS 5 : 🔴 ACCÈS BLOQUÉ (SUSPENDU, IMPAYÉ DÉPASSÉ OU SANS CERTIFICAT)
     return (
-      <div style={{
-        backgroundColor: 'rgba(220, 38, 38, 0.97)',
-        position: 'fixed',
-        inset: 0,
-        zIndex: 100,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        color: 'white',
-        padding: '1.5rem',
-        backdropFilter: 'blur(12px)'
-      }}>
-        <XCircle size={85} className="mb-2 text-white" />
-        <h2 style={{ fontSize: '2.4rem', fontWeight: 900, marginBottom: '0.5rem', letterSpacing: '1px' }}>
-          ACCÈS BLOQUÉ
-        </h2>
-        
-        <div style={{ backgroundColor: 'rgba(0,0,0,0.4)', padding: '0.65rem 1.5rem', borderRadius: '12px', textAlign: 'center', width: '100%', maxWidth: '420px', marginBottom: '1rem', border: '1px solid rgba(255,255,255,0.2)' }}>
-          <p style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#fecaca' }}>
-            MOTIF : {blockReason.toUpperCase()}
-          </p>
-        </div>
+      <div className="fixed inset-0 z-[100] overflow-y-auto px-3.5 sm:px-6 py-5 text-white backdrop-blur-md flex flex-col items-center" style={{ backgroundColor: 'rgba(220, 38, 38, 0.97)' }}>
+        <div className="my-auto w-full max-w-lg flex flex-col items-center text-center">
+          <XCircle size={64} className="mb-1.5 text-white" />
+          <h2 className="font-black tracking-wide mb-2" style={{ fontSize: 'clamp(1.55rem, 6vw, 2.35rem)' }}>
+            ACCÈS BLOQUÉ
+          </h2>
 
-        <div style={{ transform: 'scale(0.85)', margin: '-1rem 0' }}>
-          <BadgeGenerator athlete={athleteData} showEndDate={true} />
-        </div>
-        
-        <div className="flex flex-wrap gap-3 justify-center mt-5">
-          <button 
-            className="btn" 
-            style={{ backgroundColor: 'white', color: '#dc2626', fontWeight: 800, padding: '0.85rem 2rem', fontSize: '1.05rem', borderRadius: '12px' }} 
-            onClick={handleReset}
-          >
-            Scanner Suivant
-          </button>
-          <button 
-            className="btn" 
-            style={{ backgroundColor: 'rgba(255, 255, 255, 0.2)', color: 'white', border: '1px solid rgba(255,255,255,0.4)', fontWeight: 800, padding: '0.85rem 1.5rem', fontSize: '1rem', borderRadius: '12px' }} 
-            onClick={async () => {
-              try {
-                toast.loading("Déblocage d'accès en cours...", { id: 'unblock-scan' });
-                await supabase.from('cartes_acces').update({ statut: 'ACTIVE' }).eq('athlete_id', athleteData.id);
-                await supabase.from('presences').insert([{ athlete_id: athleteData.id }]);
-                if (soundEnabled) soundController.playSuccess();
-                toast.success("Passage exceptionnel accordé !", { id: 'unblock-scan' });
-                handleReset();
-              } catch (e) {
-                toast.error("Erreur déblocage: " + e.message, { id: 'unblock-scan' });
-              }
-            }}
-          >
-            ⚡ Forcer le passage exceptionnel
-          </button>
+          <div className="px-4 py-2.5 rounded-xl text-center w-full max-w-md mb-3 border border-white/20" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}>
+            <p className="m-0 text-xs sm:text-base font-extrabold text-red-200">
+              MOTIF : {blockReason.toUpperCase()}
+            </p>
+          </div>
+
+          <div className="w-full max-w-[460px] my-1.5">
+            <BadgeGenerator athlete={athleteData} showEndDate={true} />
+          </div>
+
+          <div className="flex flex-col sm:flex-row flex-wrap gap-2.5 justify-center w-full mt-4">
+            <button
+              className="btn w-full sm:w-auto"
+              style={{ backgroundColor: 'white', color: '#dc2626', fontWeight: 800, padding: '0.85rem 1.75rem', fontSize: '0.95rem', borderRadius: '12px' }}
+              onClick={handleReset}
+            >
+              Scanner Suivant
+            </button>
+            <button
+              className="btn w-full sm:w-auto"
+              style={{ backgroundColor: 'rgba(255, 255, 255, 0.2)', color: 'white', border: '1px solid rgba(255,255,255,0.4)', fontWeight: 800, padding: '0.85rem 1.4rem', fontSize: '0.92rem', borderRadius: '12px' }}
+              onClick={async () => {
+                try {
+                  toast.loading("Déblocage d'accès en cours...", { id: 'unblock-scan' });
+                  await supabase.from('cartes_acces').update({ statut: 'ACTIVE' }).eq('athlete_id', athleteData.id);
+                  await supabase.from('presences').insert([{ athlete_id: athleteData.id }]);
+                  if (soundEnabled) soundController.playSuccess();
+                  toast.success("Passage exceptionnel accordé !", { id: 'unblock-scan' });
+                  handleReset();
+                } catch (e) {
+                  toast.error("Erreur déblocage: " + e.message, { id: 'unblock-scan' });
+                }
+              }}
+            >
+              ⚡ Forcer le passage exceptionnel
+            </button>
+          </div>
         </div>
       </div>
     );

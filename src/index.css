@@ -814,5 +814,9 @@ table tbody td {
     transform: scale(0.677) !important; transform-origin: top left !important;
     position: absolute !important; top: 0 !important; left: 0 !important;
   }
+  .badge-card {
+    width: 480px !important;
+    min-height: 285px !important;
+  }
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
 }

@@ -267,7 +267,7 @@ export default function ArchivesManagement() {
       />
 
       {/* STATS CARDS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatCard
           icon={<Archive size={22} />}
           iconBg="rgba(245, 158, 11, 0.15)"
@@ -523,7 +523,146 @@ export default function ArchivesManagement() {
             </p>
           </div>
         ) : (
-          <div className="table-responsive">
+          <>
+          {/* VUE CARTES NATIVES MOBILE / ANDROID (< md) */}
+          <div className="md:hidden p-3 space-y-3">
+            <div className="flex items-center justify-between px-1 text-xs text-[var(--text-muted)]">
+              <button
+                type="button"
+                onClick={toggleSelectAll}
+                className="inline-flex items-center gap-2 font-semibold cursor-pointer bg-transparent border-none text-inherit p-0"
+              >
+                {isAllSelected ? <CheckSquare size={16} className="text-indigo-400" /> : <Square size={16} />}
+                <span>Tout sélectionner ({filteredAthletes.length})</span>
+              </button>
+              <span className="font-bold text-[var(--text-primary)]">{filteredAthletes.length} archivé(s)</span>
+            </div>
+
+            {filteredAthletes.map((athlete) => {
+              const isSelected = selectedIds.includes(athlete.id);
+              const nomComplet = formatName(athlete.nom, athlete.prenom);
+              const initials = `${(athlete.prenom || '')[0] || ''}${(athlete.nom || '')[0] || ''}`.toUpperCase();
+              const age = calculateAge(athlete.date_naissance);
+              const whatsappPhone = formatWhatsAppPhone(athlete.telephone);
+
+              return (
+                <div
+                  key={`arch-card-${athlete.id}`}
+                  className="p-3.5 rounded-2xl border space-y-3"
+                  style={{
+                    backgroundColor: isSelected ? 'rgba(99, 102, 241, 0.08)' : 'rgba(255,255,255,0.02)',
+                    borderColor: isSelected ? 'rgba(99, 102, 241, 0.45)' : 'var(--border-color)',
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => toggleSelectOne(athlete.id)}
+                        className="bg-transparent border-none cursor-pointer text-[var(--text-muted)] p-0 shrink-0"
+                      >
+                        {isSelected ? <CheckSquare size={18} className="text-indigo-400" /> : <Square size={18} />}
+                      </button>
+                      {athlete.photo_url ? (
+                        <img
+                          src={athlete.photo_url}
+                          alt={nomComplet}
+                          className="w-10 h-10 rounded-full object-cover border border-[var(--border-color)] shrink-0"
+                        />
+                      ) : (
+                        <div
+                          className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs shrink-0"
+                          style={{
+                            backgroundColor: 'rgba(245, 158, 11, 0.15)',
+                            color: '#f59e0b',
+                            border: '1px solid rgba(245, 158, 11, 0.3)',
+                          }}
+                        >
+                          {initials}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="font-bold text-sm text-[var(--text-primary)] truncate">
+                          {nomComplet}
+                        </div>
+                        <div className="text-[11px] text-[var(--text-muted)] flex flex-wrap items-center gap-1.5 mt-0.5">
+                          {age !== null && <span>{age} ans</span>}
+                          {athlete.sexe && <span>• {athlete.sexe}</span>}
+                          {athlete.numero_licence && <span>• Lic: {athlete.numero_licence}</span>}
+                        </div>
+                      </div>
+                    </div>
+
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-400 shrink-0">
+                      <Archive size={11} /> Archivé
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-xs p-2.5 rounded-xl bg-black/15">
+                    <div className="min-w-0">
+                      <div className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Ancien Groupe</div>
+                      <div className="font-semibold text-[var(--text-primary)] truncate">
+                        {athlete.groupes?.nom || athlete.groupe || 'Non assigné'}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Contact</div>
+                      {athlete.telephone ? (
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <a href={`tel:${athlete.telephone}`} className="font-semibold text-[var(--text-primary)] truncate no-underline">
+                            {athlete.telephone}
+                          </a>
+                          {whatsappPhone && (
+                            <a
+                              href={`https://wa.me/${whatsappPhone}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-emerald-500/15 text-emerald-400 shrink-0"
+                            >
+                              <MessageCircle size={13} />
+                            </a>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-[11px] text-[var(--text-muted)]">Non renseigné</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleRestoreOne(athlete)}
+                      disabled={isProcessing}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 cursor-pointer"
+                    >
+                      <RotateCcw size={14} /> Réactiver
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setInspectAthlete(athlete)}
+                      className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-white/5 border border-[var(--border-color)] text-[var(--text-muted)] cursor-pointer"
+                      title="Consulter le dossier"
+                    >
+                      <Eye size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteConfirmTarget(athlete)}
+                      disabled={isProcessing}
+                      className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-400 cursor-pointer"
+                      title="Supprimer définitivement"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* VUE TABLEAU DESKTOP (>= md) */}
+          <div className="hidden md:block table-responsive">
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
               <thead>
                 <tr style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-muted)', borderBottom: '1px solid var(--border-color)' }}>
@@ -786,6 +925,7 @@ export default function ArchivesManagement() {
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         {/* FOOTER AVEC COMPTEUR */}

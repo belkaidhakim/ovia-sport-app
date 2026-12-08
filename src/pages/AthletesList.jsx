@@ -655,13 +655,13 @@ export default function AthletesList() {
             <PendingInscriptions embedded={true} />
           </div>
         ) : activeTab === 'archives' ? (
-          <div className="p-4">
-            <div className="flex justify-between items-center mb-4">
+          <div className="p-3 sm:p-4">
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 mb-4">
               <div>
                 <h3 className="font-bold text-sm text-slate-900 dark:text-white">Membres Archivés</h3>
                 <p className="text-xs text-slate-500">Ces athlètes n'ont plus accès au pointage. Vous pouvez les restaurer d'un simple clic.</p>
               </div>
-              <Link to="/archives" className="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1">
+              <Link to="/archives" className="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1 shrink-0">
                 Module complet Archives <ExternalLink className="w-3 h-3" />
               </Link>
             </div>
@@ -671,37 +671,68 @@ export default function AthletesList() {
             ) : archivedAthletes.length === 0 ? (
               <div className="p-8 text-center text-sm text-slate-500">Aucun athlète dans les archives.</div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-500 uppercase">
-                      <th className="py-2.5 px-4">Membre</th>
-                      <th className="py-2.5 px-4">Groupe</th>
-                      <th className="py-2.5 px-4">Date Inscription</th>
-                      <th className="py-2.5 px-4 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                    {archivedAthletes.map(arch => (
-                      <tr key={arch.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                        <td className="py-3 px-4 font-bold">{arch.nom} {arch.prenom}</td>
-                        <td className="py-3 px-4">{arch.groupes?.nom || arch.groupe || '-'}</td>
-                        <td className="py-3 px-4 text-xs text-slate-500">
-                          {arch.date_inscription ? new Date(arch.date_inscription).toLocaleDateString('fr-FR') : '-'}
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <button
-                            onClick={() => setAthleteToRestore(arch)}
-                            className="px-2.5 py-1 text-xs font-bold rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition cursor-pointer"
-                          >
-                            Réactiver le membre
-                          </button>
-                        </td>
+              <>
+                {/* Vue Cartes Mobile / Android */}
+                <div className="md:hidden space-y-2.5">
+                  {archivedAthletes.map(arch => (
+                    <div key={`arch-mob-${arch.id}`} className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 flex flex-col gap-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-bold text-sm text-slate-900 dark:text-white truncate">
+                            {arch.nom} {arch.prenom}
+                          </div>
+                          <div className="text-xs text-slate-500 mt-0.5">
+                            {arch.groupes?.nom || arch.groupe || 'Sans groupe'} • Inscrit le{' '}
+                            {arch.date_inscription ? new Date(arch.date_inscription).toLocaleDateString('fr-FR') : '-'}
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 shrink-0">
+                          Archivé
+                        </span>
+                      </div>
+                      <button
+                        onClick={() => setAthleteToRestore(arch)}
+                        className="w-full py-2 text-xs font-bold rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition cursor-pointer"
+                      >
+                        Réactiver le membre
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Vue Tableau Desktop */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-500 uppercase">
+                        <th className="py-2.5 px-4">Membre</th>
+                        <th className="py-2.5 px-4">Groupe</th>
+                        <th className="py-2.5 px-4">Date Inscription</th>
+                        <th className="py-2.5 px-4 text-right">Action</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                      {archivedAthletes.map(arch => (
+                        <tr key={arch.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                          <td className="py-3 px-4 font-bold">{arch.nom} {arch.prenom}</td>
+                          <td className="py-3 px-4">{arch.groupes?.nom || arch.groupe || '-'}</td>
+                          <td className="py-3 px-4 text-xs text-slate-500">
+                            {arch.date_inscription ? new Date(arch.date_inscription).toLocaleDateString('fr-FR') : '-'}
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <button
+                              onClick={() => setAthleteToRestore(arch)}
+                              className="px-2.5 py-1 text-xs font-bold rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition cursor-pointer"
+                            >
+                              Réactiver le membre
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         ) : (
@@ -994,29 +1025,45 @@ export default function AthletesList() {
 
       {/* MODALE BADGE INDIVIDUEL */}
       {selectedAthleteForBadge && (
-        <div className="fixed inset-0 bg-slate-950/80 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-lg w-full relative shadow-2xl">
+        <div className="fixed inset-0 bg-slate-950/85 z-50 flex items-center justify-center p-3 sm:p-4 backdrop-blur-sm">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl p-4 sm:p-6 max-w-lg w-full max-h-[92vh] overflow-y-auto relative shadow-2xl">
             <button 
               onClick={() => setSelectedAthleteForBadge(null)} 
-              className="absolute top-4 right-4 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+              className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer"
               aria-label="Fermer"
             >
               <X className="w-5 h-5" />
             </button>
-            <h2 className="text-lg font-bold text-white mb-4 text-center">Badge d'Accès Officiel</h2>
+            <h2 className="text-base sm:text-lg font-bold text-white mb-4 pr-8 text-center">
+              Badge d'Accès Officiel
+            </h2>
             <BadgeGenerator athlete={selectedAthleteForBadge} />
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <div className="mt-5 grid grid-cols-2 sm:flex sm:flex-wrap sm:justify-center gap-2.5">
               <button 
-                onClick={() => setSelectedAthleteForBadge(null)}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 font-semibold text-xs hover:bg-slate-700 transition cursor-pointer"
+                onClick={async () => {
+                  try {
+                    const safeName = `${selectedAthleteForBadge.nom || 'Membre'}_${selectedAthleteForBadge.prenom || ''}`.replace(/\s+/g, '_');
+                    await generateBadgeSheetPDF([selectedAthleteForBadge], `Badge_${safeName}.pdf`);
+                    toast.success('Badge PDF téléchargé !');
+                  } catch (err) {
+                    toast.error('Erreur PDF : ' + err.message);
+                  }
+                }}
+                className="col-span-2 sm:col-span-1 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 cursor-pointer"
               >
-                Fermer
+                <Download className="w-4 h-4" /> Télécharger PDF (CR80)
               </button>
               <button 
                 onClick={() => window.print()}
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition flex items-center gap-2 shadow-lg shadow-blue-500/25 cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-blue-500/25 cursor-pointer"
               >
-                <Printer className="w-4 h-4" /> Imprimer le Badge
+                <Printer className="w-4 h-4" /> Imprimer
+              </button>
+              <button 
+                onClick={() => setSelectedAthleteForBadge(null)}
+                className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-200 font-semibold text-xs hover:bg-slate-700 transition cursor-pointer"
+              >
+                Fermer
               </button>
             </div>
           </div>

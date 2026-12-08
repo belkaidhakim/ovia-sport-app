@@ -248,43 +248,43 @@ export default function SportsTracking() {
       />
 
       {/* STATS RAPIDES */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs">
-          <div className="w-11 h-11 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
-            <Timer className="w-5 h-5" />
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5 shadow-xs">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+            <Timer className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div>
-            <div className="text-2xl font-extrabold text-slate-900 dark:text-white leading-tight">{allPerformances.length}</div>
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Chronos officiels enregistrés</div>
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs">
-          <div className="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-            <Trophy className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 leading-tight">{personalBests.length}</div>
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Records Personnels (PB)</div>
+          <div className="min-w-0">
+            <div className="text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-tight">{allPerformances.length}</div>
+            <div className="text-[10px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 leading-tight">Chronos officiels</div>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs">
-          <div className="w-11 h-11 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-            <Award className="w-5 h-5" />
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5 shadow-xs">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <Trophy className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div>
-            <div className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 leading-tight">{groupes.length}</div>
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Paliers & Groupes encadrés</div>
+          <div className="min-w-0">
+            <div className="text-lg sm:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 leading-tight">{personalBests.length}</div>
+            <div className="text-[10px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 leading-tight">Records (PB)</div>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5 shadow-xs">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <Award className="w-4 h-4 sm:w-5 sm:h-5" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-lg sm:text-2xl font-extrabold text-amber-600 dark:text-amber-400 leading-tight">{groupes.length}</div>
+            <div className="text-[10px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 leading-tight">Paliers &amp; Groupes</div>
           </div>
         </div>
       </div>
 
       {/* SYSTÈME D'ONGLETS DU MODULE SPORTIF */}
-      <div className="flex items-center gap-2 mb-6 border-b border-[var(--border-color)] pb-3 overflow-x-auto">
+      <div className="flex items-center gap-2 mb-6 border-b border-[var(--border-color)] pb-3 overflow-x-auto scrollbar-none">
         <button
           onClick={() => setActiveTab('coach_bassin')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeTab === 'coach_bassin'
               ? 'bg-emerald-600 text-white shadow-md'
               : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20'
@@ -292,12 +292,12 @@ export default function SportsTracking() {
           style={{ border: 'none' }}
         >
           <Waves size={16} />
-          <span>Mode Coach Bassin (Tablette & Chrono Live)</span>
+          <span>Mode Coach Bassin</span>
         </button>
 
         <button
           onClick={() => setActiveTab('feuille_match')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeTab === 'feuille_match'
               ? 'bg-[var(--accent-primary)] text-white shadow-md'
               : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--table-row-hover)]'
@@ -305,12 +305,12 @@ export default function SportsTracking() {
           style={{ border: 'none' }}
         >
           <Timer size={16} />
-          <span>Feuille de Match (Saisie collective)</span>
+          <span>Feuille de Match</span>
         </button>
 
         <button
           onClick={() => setActiveTab('records')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeTab === 'records'
               ? 'bg-[var(--accent-primary)] text-white shadow-md'
               : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--table-row-hover)]'
@@ -318,12 +318,12 @@ export default function SportsTracking() {
           style={{ border: 'none' }}
         >
           <Trophy size={16} />
-          <span>Palmarès & Records Personnels (PB)</span>
+          <span>Palmarès &amp; Records</span>
         </button>
 
         <button
           onClick={() => setActiveTab('historique')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeTab === 'historique'
               ? 'bg-[var(--accent-primary)] text-white shadow-md'
               : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--table-row-hover)]'
@@ -331,12 +331,12 @@ export default function SportsTracking() {
           style={{ border: 'none' }}
         >
           <History size={16} />
-          <span>Historique de tous les chronos ({allPerformances.length})</span>
+          <span>Historique ({allPerformances.length})</span>
         </button>
 
         <button
           onClick={() => setActiveTab('niveaux')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeTab === 'niveaux'
               ? 'bg-[var(--accent-primary)] text-white shadow-md'
               : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--table-row-hover)]'
@@ -344,7 +344,7 @@ export default function SportsTracking() {
           style={{ border: 'none' }}
         >
           <Award size={16} />
-          <span>Passage de Paliers & Niveaux</span>
+          <span>Paliers &amp; Niveaux</span>
         </button>
       </div>
 
@@ -363,15 +363,14 @@ export default function SportsTracking() {
       {activeTab === 'feuille_match' && (
         <Card noPadding>
           {/* BARRE DE PARAMÉTRAGE DU TEST */}
-          <div className="p-4 flex flex-wrap gap-3 items-center justify-between" style={{ borderBottom: '1px solid var(--border-color)', backgroundColor: 'var(--bg-tertiary)' }}>
-            <div className="flex flex-wrap items-center gap-3">
-              <div>
+          <div className="p-3.5 sm:p-4 flex flex-col lg:flex-row gap-3 lg:items-end justify-between" style={{ borderBottom: '1px solid var(--border-color)', backgroundColor: 'var(--bg-tertiary)' }}>
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 w-full lg:w-auto">
+              <div className="min-w-0">
                 <label className="text-[11px] font-bold text-muted uppercase block mb-1">Groupe / Équipe</label>
                 <select 
-                  className="form-select"
+                  className="form-select w-full sm:w-auto"
                   value={selectedGroupId}
                   onChange={(e) => setSelectedGroupId(e.target.value)}
-                  style={{ minWidth: '170px' }}
                 >
                   {groupes.map(g => (
                     <option key={g.id} value={g.id}>{g.nom}</option>
@@ -379,13 +378,12 @@ export default function SportsTracking() {
                 </select>
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label className="text-[11px] font-bold text-muted uppercase block mb-1">Épreuve de Natation</label>
                 <select 
-                  className="form-select"
+                  className="form-select w-full sm:w-auto"
                   value={selectedEventId}
                   onChange={(e) => setSelectedEventId(e.target.value)}
-                  style={{ minWidth: '190px' }}
                 >
                   {SWIMMING_EVENTS.map(ev => (
                     <option key={ev.id} value={ev.id}>{ev.label}</option>
@@ -393,27 +391,25 @@ export default function SportsTracking() {
                 </select>
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label className="text-[11px] font-bold text-muted uppercase block mb-1">Bassin</label>
                 <select 
-                  className="form-select"
+                  className="form-select w-full sm:w-auto"
                   value={bassin}
                   onChange={(e) => setBassin(e.target.value)}
-                  style={{ minWidth: '100px' }}
                 >
                   <option value="25m">25m</option>
                   <option value="50m">50m</option>
                 </select>
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label className="text-[11px] font-bold text-muted uppercase block mb-1">Date du test</label>
                 <input 
                   type="date" 
-                  className="form-input"
+                  className="form-input w-full sm:w-auto"
                   value={testDate}
                   onChange={(e) => setTestDate(e.target.value)}
-                  style={{ minWidth: '140px' }}
                 />
               </div>
             </div>
@@ -422,6 +418,7 @@ export default function SportsTracking() {
               variant="primary"
               onClick={handleSaveBatch}
               disabled={savingBatch || groupAthletes.length === 0}
+              className="w-full lg:w-auto justify-center"
               style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
               <CheckCircle2 size={16} /> Enregistrer la feuille de match
