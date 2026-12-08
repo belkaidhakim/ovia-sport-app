@@ -282,19 +282,8 @@ export default function HomePage() {
             </Link>
           </div>
 
-          {/* Actions Mobile / Android Header */}
+          {/* Actions Mobile / Android Header (épuré, sans surcharge sur 360px) */}
           <div className="md:hidden flex items-center gap-2">
-            <Link
-              to="/login"
-              className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border no-underline flex items-center gap-1 ${
-                !scrolled || isDark
-                  ? 'bg-white/10 border-white/15 text-white'
-                  : 'bg-slate-100 border-slate-200 text-slate-800'
-              }`}
-            >
-              <Lock className="w-3 h-3 text-cyan-400" />
-              <span>Staff</span>
-            </Link>
             <button
               type="button"
               onClick={toggleTheme}
@@ -374,7 +363,7 @@ export default function HomePage() {
       </header>
 
       {/* ==================== HERO OLYMPIQUE SPLIT (PC) & APP-NATIVE (ANDROID) ==================== */}
-      <section className="relative pt-28 pb-16 sm:pt-36 sm:pb-24 lg:pt-40 lg:pb-28 overflow-hidden bg-[#060b16] text-white">
+      <section className="relative pt-24 pb-12 sm:pt-32 sm:pb-20 lg:pt-36 lg:pb-24 overflow-hidden bg-[#060b16] text-white">
         {/* Arrière-plan aquatique haute définition avec overlay dynamique */}
         <div
           className="absolute inset-0 bg-cover bg-center opacity-25 scale-105"
@@ -435,14 +424,14 @@ export default function HomePage() {
                 De la première immersion en École de Natation jusqu'aux chronomètres des championnats, <strong className="text-white">Ovia Sport</strong> combine encadrement certifié, sécurité absolue et suivi numérique en temps réel (QR Pass, Chronos & Espace Famille).
               </motion.p>
 
-              {/* Boutons CTA principaux (Harmonie PC + Mobile) */}
+              {/* Boutons CTA principaux (Harmonie PC + Android sans doublon) */}
               <motion.div
                 variants={fadeUp}
-                className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3"
+                className="mt-7 grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-center justify-center lg:justify-start gap-2.5 sm:gap-3"
               >
                 <Link
                   to="/inscription"
-                  className="group inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 px-7 py-4 text-sm sm:text-base font-extrabold text-white shadow-xl shadow-cyan-500/25 transition-all hover:-translate-y-0.5 no-underline"
+                  className="group inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 px-6 py-3.5 sm:px-7 sm:py-4 text-sm sm:text-base font-extrabold text-white shadow-xl shadow-cyan-500/25 transition-all hover:-translate-y-0.5 no-underline"
                 >
                   <span>Rejoindre le Club</span>
                   <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
@@ -450,7 +439,7 @@ export default function HomePage() {
 
                 <Link
                   to="/adherent"
-                  className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 backdrop-blur-md px-6 py-4 text-sm sm:text-base font-bold text-white transition no-underline"
+                  className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 backdrop-blur-md px-5 py-3.5 sm:px-6 sm:py-4 text-sm sm:text-base font-bold text-white transition no-underline"
                 >
                   <QrCode className="w-4 h-4 text-cyan-400" />
                   <span>Mon Espace Adhérent</span>
@@ -460,48 +449,14 @@ export default function HomePage() {
                   <a
                     href="/downloads/Ovia-Sport.apk"
                     download="Ovia-Sport.apk"
-                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-600/90 hover:bg-emerald-500 border border-emerald-400/40 px-5 py-4 text-sm font-bold text-white shadow-lg shadow-emerald-600/25 transition-all hover:-translate-y-0.5 no-underline"
+                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-600/90 hover:bg-emerald-500 border border-emerald-400/40 px-5 py-3.5 sm:py-4 text-sm font-bold text-white shadow-lg shadow-emerald-600/25 transition-all hover:-translate-y-0.5 no-underline"
                     title="Installer l'application native Ovia Sport sur Android (mises à jour automatiques)"
                   >
                     <Smartphone className="w-4 h-4" />
-                    <span>App Android</span>
+                    <span>App Android (APK)</span>
                     <Download className="w-3.5 h-3.5 opacity-80" />
                   </a>
                 )}
-              </motion.div>
-
-              {/* Tuiles d'accès rapide Style App Mobile (Affichées uniquement sur Smartphone/Android) */}
-              <motion.div
-                variants={fadeUp}
-                className="mt-7 grid grid-cols-2 gap-2.5 md:hidden text-left"
-              >
-                <Link
-                  to="/adherent"
-                  className="p-3.5 rounded-2xl bg-white/8 border border-white/10 backdrop-blur-md flex items-center gap-3 no-underline text-white active:scale-95 transition"
-                >
-                  <div className="w-9 h-9 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0">
-                    <QrCode className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs font-extrabold truncate">Mon QR Pass</div>
-                    <div className="text-[10px] text-slate-400 truncate">Badge & Chronos</div>
-                  </div>
-                </Link>
-
-                <a
-                  href="https://wa.me/213770719868?text=Bonjour%20Ovia%20Sport,%20je%20souhaite%20des%20renseignements."
-                  target="_blank"
-                  rel="noreferrer"
-                  className="p-3.5 rounded-2xl bg-white/8 border border-white/10 backdrop-blur-md flex items-center gap-3 no-underline text-white active:scale-95 transition"
-                >
-                  <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-                    <MessageCircle className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs font-extrabold truncate">Secrétariat</div>
-                    <div className="text-[10px] text-slate-400 truncate">0770 71 98 68</div>
-                  </div>
-                </a>
               </motion.div>
             </motion.div>
 
@@ -558,8 +513,8 @@ export default function HomePage() {
                     <span className="text-[10px] text-slate-400">Instantané</span>
                   </div>
 
-                  <div className="flex items-center gap-2.5">
-                    <label htmlFor="hero-birth-year" className="text-xs text-slate-300 font-semibold shrink-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label htmlFor="hero-birth-year" className="text-xs text-slate-300 font-semibold">
                       Année de naissance :
                     </label>
                     <input
@@ -574,7 +529,7 @@ export default function HomePage() {
                   </div>
 
                   {detectedCategory ? (
-                    <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+                    <div className="mt-3 pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <span
@@ -587,13 +542,13 @@ export default function HomePage() {
                             {detectedCategory.age} ans
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-300 mt-1 truncate">
+                        <div className="text-[11px] text-slate-300 mt-1">
                           Filière conseillée : <strong className="text-cyan-300">{detectedCategory.recommendedTitle}</strong>
                         </div>
                       </div>
                       <Link
                         to={`/inscription?programme=${detectedCategory.recommendedProg}`}
-                        className="px-3 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-[11px] shrink-0 no-underline transition"
+                        className="px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs text-center shrink-0 no-underline transition"
                       >
                         Inscrire →
                       </Link>
@@ -909,21 +864,21 @@ export default function HomePage() {
                     exit={{ opacity: 0, y: -10 }}
                     transition={{ duration: 0.25 }}
                   >
-                    <div className="grid grid-cols-3 gap-2.5 mb-5">
-                      <div className="p-3 rounded-2xl bg-slate-900 border border-slate-800">
-                        <p className="text-[10px] text-slate-400 mb-0">50m Nage Libre</p>
-                        <p className="text-lg font-black text-white mt-0.5 mb-0">28.45s</p>
+                    <div className="grid grid-cols-3 gap-2 sm:gap-2.5 mb-5">
+                      <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-900 border border-slate-800">
+                        <p className="text-[10px] text-slate-400 mb-0 truncate">50m NL</p>
+                        <p className="text-sm sm:text-lg font-black text-white mt-0.5 mb-0">28.45s</p>
                         <span className="text-[10px] text-emerald-400 font-bold">-1.20s PB</span>
                       </div>
-                      <div className="p-3 rounded-2xl bg-slate-900 border border-slate-800">
-                        <p className="text-[10px] text-slate-400 mb-0">Assiduité</p>
-                        <p className="text-lg font-black text-cyan-400 mt-0.5 mb-0">96%</p>
-                        <span className="text-[10px] text-slate-400">24/25 séances</span>
+                      <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-900 border border-slate-800">
+                        <p className="text-[10px] text-slate-400 mb-0 truncate">Assiduité</p>
+                        <p className="text-sm sm:text-lg font-black text-cyan-400 mt-0.5 mb-0">96%</p>
+                        <span className="text-[10px] text-slate-400 truncate block">24/25 séan.</span>
                       </div>
-                      <div className="p-3 rounded-2xl bg-slate-900 border border-slate-800">
-                        <p className="text-[10px] text-slate-400 mb-0">Catégorie</p>
-                        <p className="text-lg font-black text-white mt-0.5 mb-0">Benjamin</p>
-                        <span className="text-[10px] text-cyan-400 font-bold">Qualifié FAN</span>
+                      <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-900 border border-slate-800">
+                        <p className="text-[10px] text-slate-400 mb-0 truncate">Catégorie</p>
+                        <p className="text-sm sm:text-lg font-black text-white mt-0.5 mb-0 truncate">Benjamin</p>
+                        <span className="text-[10px] text-cyan-400 font-bold truncate block">FAN</span>
                       </div>
                     </div>
 
