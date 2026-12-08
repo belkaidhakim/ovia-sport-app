@@ -705,7 +705,7 @@ export default function MemberPortal() {
             {!(typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.()) && (
               <a
                 href="/downloads/Ovia-Sport.apk"
-                download="Ovia-Sport-v1.4.0.apk"
+                download="Ovia-Sport.apk"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-emerald-300 hover:text-white bg-emerald-500/15 hover:bg-emerald-600 border border-emerald-500/30 transition-all no-underline"
                 title="Télécharger l'application Android Ovia Sport (APK)"
               >

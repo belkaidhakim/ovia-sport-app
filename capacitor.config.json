@@ -3,10 +3,16 @@
   "appName": "Ovia Sport",
   "webDir": "dist",
   "server": {
-    "androidScheme": "https"
+    "url": "https://ovia-sport-app.vercel.app",
+    "androidScheme": "https",
+    "cleartext": false,
+    "allowNavigation": [
+      "ovia-sport-app.vercel.app",
+      "*.supabase.co"
+    ]
   },
   "android": {
-    "allowMixedContent": true,
+    "allowMixedContent": false,
     "backgroundColor": "#090d16"
   }
 }

@@ -187,7 +187,7 @@ export default function HomePage() {
               {!isNativeAndroid && (
                 <a
                   href="/downloads/Ovia-Sport.apk"
-                  download="Ovia-Sport-v1.4.0.apk"
+                  download="Ovia-Sport.apk"
                   onClick={() => setMobileMenuOpen(false)}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-emerald-600 hover:bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-600/20 transition"
                 >
@@ -259,7 +259,7 @@ export default function HomePage() {
             {!isNativeAndroid && (
               <a
                 href="/downloads/Ovia-Sport.apk"
-                download="Ovia-Sport-v1.4.0.apk"
+                download="Ovia-Sport.apk"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/40 px-6 py-3.5 text-sm sm:text-base font-semibold text-white shadow-lg shadow-emerald-600/25 transition-all duration-200 hover:-translate-y-0.5"
                 title="Installer l'application officielle Ovia Sport sur Android"
               >

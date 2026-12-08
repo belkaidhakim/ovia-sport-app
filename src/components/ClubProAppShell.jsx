@@ -352,8 +352,8 @@ export default function ClubProAppShell({ children }) {
           <div className={`${sidebarCollapsed ? "px-2 py-2.5 flex justify-center" : "px-3 py-2.5"} border-t border-slate-800/80`}>
             <a
               href="/downloads/Ovia-Sport.apk"
-              download="Ovia-Sport-v1.4.0.apk"
-              title="Télécharger l'application Android OVIA SPORT (APK v1.4.0)"
+              download="Ovia-Sport.apk"
+              title="Télécharger l'application Android OVIA SPORT (Mises à jour automatiques)"
               className={`w-full flex items-center ${
                 sidebarCollapsed ? "justify-center p-2.5" : "justify-between px-3 py-2.5"
               } rounded-xl bg-gradient-to-r from-emerald-600/20 to-cyan-600/20 hover:from-emerald-600/35 hover:to-cyan-600/35 border border-emerald-500/30 text-emerald-300 hover:text-white transition no-underline group`}
@@ -368,7 +368,7 @@ export default function ClubProAppShell({ children }) {
                       App Android (APK)
                     </span>
                     <span className="text-[10px] text-emerald-400 font-semibold block truncate">
-                      Télécharger v1.4.0
+                      Mises à jour auto
                     </span>
                   </div>
                 )}

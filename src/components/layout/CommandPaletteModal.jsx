@@ -184,15 +184,15 @@ export default function CommandPaletteModal({ isOpen, onClose }) {
       ] : []),
       {
         id: 'act-download-apk',
-        label: "Télécharger l'application Android (APK v1.4.0)",
-        subtitle: 'Installer Ovia Sport directement sur smartphone ou tablette Android',
+        label: "Télécharger l'application Android (APK)",
+        subtitle: 'Installer Ovia Sport sur Android (mises à jour automatiques via Vercel)',
         icon: Smartphone,
         color: 'text-emerald-500 bg-emerald-500/10',
         badge: 'Android APK',
         action: () => {
           const link = document.createElement('a');
           link.href = '/downloads/Ovia-Sport.apk';
-          link.download = 'Ovia-Sport-v1.4.0.apk';
+          link.download = 'Ovia-Sport.apk';
           document.body.appendChild(link);
           link.click();
           document.body.removeChild(link);
