@@ -7,7 +7,7 @@ import {
   User, Shield, ShieldCheck, Phone, Calendar, Megaphone,
   TrendingUp, Timer, Award, FileText, Waves, Download, 
   Maximize2, Copy, Check, Clock, Sparkles, RefreshCw, X,
-  ArrowRight, Info, Flame
+  ArrowRight, Info, Flame, Smartphone
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { 
@@ -702,6 +702,18 @@ export default function MemberPortal() {
             </div>
 
             {/* Sync Refresh Button */}
+            {!(typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.()) && (
+              <a
+                href="/downloads/Ovia-Sport.apk"
+                download="Ovia-Sport-v1.4.0.apk"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-emerald-300 hover:text-white bg-emerald-500/15 hover:bg-emerald-600 border border-emerald-500/30 transition-all no-underline"
+                title="Télécharger l'application Android Ovia Sport (APK)"
+              >
+                <Smartphone size={14} />
+                <span className="hidden sm:inline">App Android</span>
+              </a>
+            )}
+
             <button
               onClick={() => {
                 fetchAthleteData(session.id);

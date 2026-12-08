@@ -3,7 +3,7 @@ import {
   Trophy, Users, Activity, QrCode, ArrowRight, CheckCircle2, 
   Calendar, ShieldCheck, Timer, ChevronRight, Menu, X, Sun, Moon,
   MapPin, Phone, Clock, ChevronDown, Sparkles, User,
-  Waves, Lock, MessageCircle, ExternalLink
+  Waves, Lock, MessageCircle, ExternalLink, Smartphone, Download
 } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 
@@ -12,6 +12,7 @@ export default function HomePage() {
   const [openFaqIndex, setOpenFaqIndex] = useState(0); // Premier accordéon ouvert par défaut
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === 'dark';
+  const isNativeAndroid = typeof window !== 'undefined' && Boolean(window.Capacitor?.isNativePlatform?.());
 
   const faqItems = [
     {
@@ -182,6 +183,18 @@ export default function HomePage() {
               >
                 S'inscrire →
               </a>
+
+              {!isNativeAndroid && (
+                <a
+                  href="/downloads/Ovia-Sport.apk"
+                  download="Ovia-Sport-v1.4.0.apk"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-emerald-600 hover:bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-600/20 transition"
+                >
+                  <Smartphone className="w-4 h-4" />
+                  <span>Télécharger App Android (APK)</span>
+                </a>
+              )}
             </div>
           </div>
         )}
@@ -242,6 +255,19 @@ export default function HomePage() {
             >
               Découvrir nos groupes
             </a>
+
+            {!isNativeAndroid && (
+              <a
+                href="/downloads/Ovia-Sport.apk"
+                download="Ovia-Sport-v1.4.0.apk"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/40 px-6 py-3.5 text-sm sm:text-base font-semibold text-white shadow-lg shadow-emerald-600/25 transition-all duration-200 hover:-translate-y-0.5"
+                title="Installer l'application officielle Ovia Sport sur Android"
+              >
+                <Smartphone className="w-4 h-4 sm:w-5 sm:h-5" />
+                <span>App Android (APK)</span>
+                <Download className="w-4 h-4 opacity-80" />
+              </a>
+            )}
           </div>
         </div>
       </section>

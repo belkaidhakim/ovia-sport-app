@@ -13,6 +13,7 @@ dist-ssr
 *.local
 android/app/src/main/assets/public
 *.apk
+!public/downloads/Ovia-Sport.apk
 
 # Editor directories and files
 .vscode/*

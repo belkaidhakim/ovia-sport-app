@@ -18,7 +18,8 @@ import {
   Moon,
   ArrowRight,
   Sparkles,
-  Phone
+  Phone,
+  Smartphone
 } from 'lucide-react';
 import { supabase } from '../../supabaseClient';
 import { APP_EVENTS } from '../../config/constants';
@@ -181,6 +182,22 @@ export default function CommandPaletteModal({ isOpen, onClose }) {
           action: () => navigate('/archives')
         }
       ] : []),
+      {
+        id: 'act-download-apk',
+        label: "Télécharger l'application Android (APK v1.4.0)",
+        subtitle: 'Installer Ovia Sport directement sur smartphone ou tablette Android',
+        icon: Smartphone,
+        color: 'text-emerald-500 bg-emerald-500/10',
+        badge: 'Android APK',
+        action: () => {
+          const link = document.createElement('a');
+          link.href = '/downloads/Ovia-Sport.apk';
+          link.download = 'Ovia-Sport-v1.4.0.apk';
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        }
+      },
       {
         id: 'act-theme',
         label: theme === 'dark' ? 'Passer en Mode Clair (Light)' : 'Passer en Mode Sombre (Dark)',

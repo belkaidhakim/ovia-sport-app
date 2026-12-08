@@ -32,7 +32,9 @@ import {
   PanelLeftOpen,
   ArrowRight,
   AlertTriangle,
-  CheckCircle2
+  CheckCircle2,
+  Smartphone,
+  Download
 } from "lucide-react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
@@ -149,6 +151,7 @@ export default function ClubProAppShell({ children }) {
 
   const isEntraineur = role === "entraineur";
   const isAdmin = role === "admin";
+  const isNativeAndroid = typeof window !== "undefined" && Boolean(window.Capacitor?.isNativePlatform?.());
 
   // ── Définition du menu selon le rôle ──────────────────────────────
   const navigation = [
@@ -343,6 +346,39 @@ export default function ClubProAppShell({ children }) {
             </div>
           ))}
         </nav>
+
+        {/* Téléchargement Direct App Android (APK) — masqué si déjà dans l'APK */}
+        {!isNativeAndroid && (
+          <div className={`${sidebarCollapsed ? "px-2 py-2.5 flex justify-center" : "px-3 py-2.5"} border-t border-slate-800/80`}>
+            <a
+              href="/downloads/Ovia-Sport.apk"
+              download="Ovia-Sport-v1.4.0.apk"
+              title="Télécharger l'application Android OVIA SPORT (APK v1.4.0)"
+              className={`w-full flex items-center ${
+                sidebarCollapsed ? "justify-center p-2.5" : "justify-between px-3 py-2.5"
+              } rounded-xl bg-gradient-to-r from-emerald-600/20 to-cyan-600/20 hover:from-emerald-600/35 hover:to-cyan-600/35 border border-emerald-500/30 text-emerald-300 hover:text-white transition no-underline group`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                  <Smartphone className="w-4 h-4" />
+                </div>
+                {!sidebarCollapsed && (
+                  <div className="min-w-0">
+                    <span className="text-xs font-extrabold text-white block leading-tight truncate">
+                      App Android (APK)
+                    </span>
+                    <span className="text-[10px] text-emerald-400 font-semibold block truncate">
+                      Télécharger v1.4.0
+                    </span>
+                  </div>
+                )}
+              </div>
+              {!sidebarCollapsed && (
+                <Download className="w-4 h-4 text-emerald-400 group-hover:translate-y-0.5 transition-transform shrink-0" />
+              )}
+            </a>
+          </div>
+        )}
 
         {/* Profil admin */}
         <div className={`p-3 border-t border-slate-800 flex items-center ${sidebarCollapsed ? "flex-col gap-2" : "justify-between gap-2"} bg-slate-950/40`}>
