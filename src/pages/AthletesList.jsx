@@ -571,7 +571,7 @@ export default function AthletesList() {
         
         {/* Sous-navigation (Tabs) */}
         <div className="flex flex-wrap items-center justify-between px-4 pt-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 gap-4">
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-5 overflow-x-auto scrollbar-none max-w-full whitespace-nowrap">
             <button
               onClick={() => {
                 setActiveTab("tous");

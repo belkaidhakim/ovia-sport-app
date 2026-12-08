@@ -497,7 +497,7 @@ export default function MemberPortal() {
         <div style={{ position: 'absolute', bottom: '-10%', right: '10%', width: '450px', height: '450px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(99, 102, 241, 0.15) 0%, transparent 70%)', filter: 'blur(60px)', pointerEvents: 'none' }} />
 
         {/* Top Navbar */}
-        <header className="relative z-10 p-6 flex justify-between items-center max-w-6xl w-full mx-auto">
+        <header className="relative z-10 safe-top px-4 sm:px-6 py-4 sm:py-6 flex justify-between items-center max-w-6xl w-full mx-auto">
           <Link to="/" className="flex items-center gap-3 group text-decoration-none">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/25 border border-sky-400/30 group-hover:scale-105 transition-transform">
               <Waves size={22} className="text-white" />
@@ -662,7 +662,7 @@ export default function MemberPortal() {
 
       {/* STICKY TOP NAVBAR */}
       <header 
-        className="sticky top-0 z-40 border-b backdrop-blur-xl"
+        className="sticky top-0 z-40 safe-top border-b backdrop-blur-xl"
         style={{
           backgroundColor: 'rgba(7, 13, 23, 0.85)',
           borderColor: 'rgba(255, 255, 255, 0.08)'

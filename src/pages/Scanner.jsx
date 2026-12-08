@@ -624,10 +624,11 @@ export default function Scanner() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#090d16', display: 'flex', flexDirection: 'column', color: 'white', fontFamily: 'Outfit, sans-serif' }}>
+    <div className="safe-bottom" style={{ minHeight: '100vh', backgroundColor: '#090d16', display: 'flex', flexDirection: 'column', color: 'white', fontFamily: 'Outfit, sans-serif' }}>
       
       {/* HEADER DU SCANNER AVEC STATUT RÉSEAU & COMMANDES */}
-      <div style={{ padding: '0.85rem 1.25rem', backgroundColor: '#0f172a', borderBottom: '1px solid rgba(255,255,255,0.1)', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
+      <div className="safe-top" style={{ backgroundColor: '#0f172a', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+        <div style={{ padding: '0.85rem 1.25rem', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
           <Link
             to="/athletes"
@@ -660,7 +661,7 @@ export default function Scanner() {
         </div>
         
         {/* BARRE D'OUTILS ET BADGES */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
           {/* Badge Réseau / Mode Hors-Ligne */}
           <div 
             style={{ 
@@ -768,6 +769,7 @@ export default function Scanner() {
             <Users size={16} />
             <span style={{ fontSize: '0.95rem', fontWeight: 800 }}>{entryCount} scan(s)</span>
           </div>
+        </div>
         </div>
       </div>
       

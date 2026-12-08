@@ -220,7 +220,7 @@ export default function ClubProAppShell({ children }) {
           SIDEBAR (Rétractable sur Desktop w-64 <-> w-20)
       ══════════════════════════════════════════════════════════ */}
       <aside
-        className={`fixed lg:static top-0 bottom-0 left-0 z-50 ${
+        className={`fixed lg:static top-0 bottom-0 left-0 z-50 safe-top safe-bottom ${
           sidebarCollapsed ? "lg:w-20" : "lg:w-64"
         } w-64 bg-slate-900 text-slate-300 flex flex-col shrink-0 border-r border-slate-800 select-none transform transition-all duration-200 ease-in-out ${
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
@@ -415,65 +415,66 @@ export default function ClubProAppShell({ children }) {
       ══════════════════════════════════════════════════════════ */}
       <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
 
-        {/* Topbar Exécutive */}
-        <header className="h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20 shadow-xs">
-          <div className="flex items-center gap-3">
-            {/* Burger mobile */}
-            <button
-              className="lg:hidden p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Ouvrir le menu de navigation"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-
-            {/* Déclencheur Spotlight Universel (Ctrl + K) */}
-            <button
-              type="button"
-              onClick={() => setCommandPaletteOpen(true)}
-              className="flex items-center justify-between w-48 sm:w-80 lg:w-96 px-3 py-1.5 bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-sky-500/40 rounded-xl text-xs text-slate-500 dark:text-slate-400 transition cursor-pointer group"
-              title="Ouvrir la recherche et palette de commandes rapide (Ctrl+K)"
-            >
-              <span className="flex items-center gap-2 truncate">
-                <Search className="w-4 h-4 text-slate-400 group-hover:text-sky-500 transition-colors shrink-0" />
-                <span className="truncate">Rechercher athlète ou action…</span>
-              </span>
-              <kbd className="hidden sm:inline-block text-[10px] font-bold text-slate-400 bg-white dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 shrink-0">
-                Ctrl K
-              </kbd>
-            </button>
-          </div>
-
-          {/* Actions rapides topbar */}
-          <div className="flex items-center gap-2 sm:gap-2.5 ml-auto">
-            <Link
-              to="/scanner"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-500 transition shadow-sm cursor-pointer no-underline"
-            >
-              <QrCode className="w-3.5 h-3.5 text-cyan-400 dark:text-white" />
-              <span className="hidden sm:inline">Scanner Carte Accès</span>
-              <span className="sm:hidden">Scan</span>
-            </Link>
-
-            <ThemeToggle />
-
-            {/* Cloche de Notifications avec Popover Interactif */}
-            <div className="relative" ref={notifRef}>
+        {/* Topbar Exécutive (Compatible Android Edge-to-Edge & écrans 360px+) */}
+        <header className="safe-top bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-20 shadow-xs">
+          <div className="h-16 px-3 sm:px-6 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
+              {/* Burger mobile */}
               <button
-                type="button"
-                onClick={() => setNotifPopoverOpen((prev) => !prev)}
-                className="relative p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer transition"
-                title="Centre de notifications rapide"
-                aria-label="Notifications"
+                className="lg:hidden p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer shrink-0"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Ouvrir le menu de navigation"
               >
-                <Bell className="w-4 h-4" />
-                {pendingNotifications && (
-                  <span className="w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5 animate-pulse" aria-hidden="true" />
-                )}
+                <Menu className="w-5 h-5" />
               </button>
 
-              {notifPopoverOpen && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden z-50">
+              {/* Déclencheur Spotlight Universel (Ctrl + K) */}
+              <button
+                type="button"
+                onClick={() => setCommandPaletteOpen(true)}
+                className="flex items-center justify-between flex-1 min-w-0 max-w-xs sm:max-w-none sm:w-80 lg:w-96 px-3 py-2 bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-sky-500/40 rounded-xl text-xs text-slate-500 dark:text-slate-400 transition cursor-pointer group"
+                title="Ouvrir la recherche et palette de commandes rapide (Ctrl+K)"
+              >
+                <span className="flex items-center gap-2 truncate">
+                  <Search className="w-4 h-4 text-slate-400 group-hover:text-sky-500 transition-colors shrink-0" />
+                  <span className="truncate">Rechercher athlète ou action…</span>
+                </span>
+                <kbd className="hidden sm:inline-block text-[10px] font-bold text-slate-400 bg-white dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 shrink-0">
+                  Ctrl K
+                </kbd>
+              </button>
+            </div>
+
+            {/* Actions rapides topbar */}
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+              {/* Masqué sur très petit mobile car le bouton flottant central Scan QR est dans la barre basse */}
+              <Link
+                to="/scanner"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-500 transition shadow-sm cursor-pointer no-underline"
+              >
+                <QrCode className="w-3.5 h-3.5 text-cyan-400 dark:text-white" />
+                <span>Scanner Carte Accès</span>
+              </Link>
+
+              <ThemeToggle />
+
+              {/* Cloche de Notifications avec Popover Interactif */}
+              <div className="relative" ref={notifRef}>
+                <button
+                  type="button"
+                  onClick={() => setNotifPopoverOpen((prev) => !prev)}
+                  className="relative p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer transition"
+                  title="Centre de notifications rapide"
+                  aria-label="Notifications"
+                >
+                  <Bell className="w-4 h-4" />
+                  {pendingNotifications && (
+                    <span className="w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5 animate-pulse" aria-hidden="true" />
+                  )}
+                </button>
+
+                {notifPopoverOpen && (
+                  <div className="absolute right-0 mt-2 w-[calc(100vw-1.5rem)] max-w-sm sm:w-96 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden z-50">
                   <div className="p-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/60 dark:bg-slate-950/50">
                     <div>
                       <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900 dark:text-white mb-0">
@@ -561,23 +562,25 @@ export default function ClubProAppShell({ children }) {
                     </Link>
                   </div>
                 </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
         </header>
 
-        {/* Contenu de la page (pb-20 sur mobile pour dégager la Bottom Tab Bar) */}
-        <main className="flex-1 pb-20 lg:pb-0" id="main-content">
+        {/* Contenu de la page (dégagement Bottom Tab Bar + Safe Area Android) */}
+        <main className="flex-1 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:pb-0" id="main-content">
           {children}
         </main>
 
         {/* ══════════════════════════════════════════════════════════
-            BARRE DE NAVIGATION BASSE MOBILE (TERRAIN / BORD DE BASSIN)
+            BARRE DE NAVIGATION BASSE MOBILE (TERRAIN / ANDROID SAFE-AREA)
         ══════════════════════════════════════════════════════════ */}
         <nav
           aria-label="Navigation mobile rapide"
-          className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 flex items-center justify-around shadow-lg"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 safe-bottom bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 shadow-lg"
         >
+          <div className="h-16 flex items-center justify-around">
           <Link
             to={isEntraineur ? "/planning" : "/dashboard"}
             className={`flex flex-col items-center justify-center gap-0.5 py-1 px-3 rounded-xl no-underline transition ${
@@ -636,6 +639,7 @@ export default function ClubProAppShell({ children }) {
             <Menu className="w-5 h-5" />
             <span className="text-[10px]">Menu</span>
           </button>
+          </div>
         </nav>
       </div>
 

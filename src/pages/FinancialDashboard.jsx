@@ -537,18 +537,18 @@ export default function FinancialDashboard() {
 
       {/* 5. GESTION DES LISTES ET ONGLETS */}
       <Card className="p-0 overflow-hidden">
-        <div className="flex border-b border-[var(--border-color)]">
-          <button className={`flex-1 py-4 text-sm font-bold text-center border-b-2 transition-colors cursor-pointer ${activeTab === 'revenus' ? 'border-[#10b981] text-[#10b981]' : 'border-transparent text-muted hover:bg-[var(--bg-tertiary)]'}`} onClick={() => setActiveTab('revenus')}>
+        <div className="flex overflow-x-auto scrollbar-none border-b border-[var(--border-color)]">
+          <button className={`flex-1 min-w-[140px] px-4 py-4 text-xs sm:text-sm font-bold text-center whitespace-nowrap border-b-2 transition-colors cursor-pointer ${activeTab === 'revenus' ? 'border-[#10b981] text-[#10b981]' : 'border-transparent text-muted hover:bg-[var(--bg-tertiary)]'}`} onClick={() => setActiveTab('revenus')}>
             Encaissements ({filteredCotisations.length})
           </button>
-          <button className={`flex-1 py-4 text-sm font-bold text-center border-b-2 transition-colors cursor-pointer ${activeTab === 'depenses' ? 'border-[#ef4444] text-[#ef4444]' : 'border-transparent text-muted hover:bg-[var(--bg-tertiary)]'}`} onClick={() => setActiveTab('depenses')}>
+          <button className={`flex-1 min-w-[120px] px-4 py-4 text-xs sm:text-sm font-bold text-center whitespace-nowrap border-b-2 transition-colors cursor-pointer ${activeTab === 'depenses' ? 'border-[#ef4444] text-[#ef4444]' : 'border-transparent text-muted hover:bg-[var(--bg-tertiary)]'}`} onClick={() => setActiveTab('depenses')}>
             Dépenses ({filteredDepenses.length})
           </button>
-          <button className={`flex-1 py-4 text-sm font-bold text-center border-b-2 transition-colors cursor-pointer ${activeTab === 'impayes' ? 'border-[#f59e0b] text-[#f59e0b]' : 'border-transparent text-muted hover:bg-[var(--bg-tertiary)]'}`} onClick={() => setActiveTab('impayes')}>
+          <button className={`flex-1 min-w-[145px] px-4 py-4 text-xs sm:text-sm font-bold text-center whitespace-nowrap border-b-2 transition-colors cursor-pointer ${activeTab === 'impayes' ? 'border-[#f59e0b] text-[#f59e0b]' : 'border-transparent text-muted hover:bg-[var(--bg-tertiary)]'}`} onClick={() => setActiveTab('impayes')}>
             Impayés / Retards ({expiredList.length})
           </button>
-          <button className={`flex-1 py-4 text-sm font-bold text-center border-b-2 transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${activeTab === 'audit' ? 'border-sky-500 text-sky-500' : 'border-transparent text-muted hover:bg-[var(--bg-tertiary)]'}`} onClick={() => setActiveTab('audit')}>
-            <History size={15} /> Audit & Clôture Caisse ({auditLogs.length})
+          <button className={`flex-1 min-w-[175px] px-4 py-4 text-xs sm:text-sm font-bold text-center whitespace-nowrap border-b-2 transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${activeTab === 'audit' ? 'border-sky-500 text-sky-500' : 'border-transparent text-muted hover:bg-[var(--bg-tertiary)]'}`} onClick={() => setActiveTab('audit')}>
+            <History size={15} /> Audit & Clôture ({auditLogs.length})
           </button>
         </div>
 

@@ -101,6 +101,9 @@ function AppRoutes() {
     <Router>
       <Toaster
         position="top-center"
+        containerStyle={{
+          top: 'calc(0.75rem + env(safe-area-inset-top, 0px))',
+        }}
         toastOptions={{
           style: {
             background: 'rgba(30, 41, 59, 0.9)',

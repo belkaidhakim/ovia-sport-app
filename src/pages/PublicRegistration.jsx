@@ -601,7 +601,7 @@ export default function PublicRegistration() {
 
   // ÉCRAN 3 : FORMULAIRE D'INSCRIPTION PRINCIPAL
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#090d16] text-slate-900 dark:text-slate-100 py-10 px-4 sm:px-6 transition-colors relative">
+    <div className="min-h-screen safe-top safe-bottom bg-slate-50 dark:bg-[#090d16] text-slate-900 dark:text-slate-100 py-8 sm:py-10 px-4 sm:px-6 transition-colors relative">
       
       {/* BARRE SUPÉRIEURE : RETOUR ACCUEIL & BASCULE THÈME */}
       <div className="max-w-3xl mx-auto flex items-center justify-between mb-6">

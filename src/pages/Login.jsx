@@ -78,12 +78,12 @@ export default function Login() {
   };
 
   return (
-    <div style={{
+    <div className="safe-top safe-bottom" style={{
       minHeight: '100vh',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      padding: '2rem',
+      padding: '1.25rem',
       position: 'relative',
       overflow: 'hidden'
     }}>
