@@ -11,6 +11,8 @@ node_modules
 dist
 dist-ssr
 *.local
+android/app/src/main/assets/public
+*.apk
 
 # Editor directories and files
 .vscode/*

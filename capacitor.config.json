@@ -1,0 +1,12 @@
+{
+  "appId": "com.oviasport.app",
+  "appName": "Ovia Sport",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#090d16"
+  }
+}

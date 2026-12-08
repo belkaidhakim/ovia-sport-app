@@ -1,4 +1,5 @@
 {
+  "ignorePatterns": ["android/**", "dist/**"],
   "env": {
     "browser": true,
     "es2024": true
