@@ -8,7 +8,6 @@ import {
   QrCode,
   ArrowRight,
   CheckCircle2,
-  Calendar,
   ShieldCheck,
   Timer,
   ChevronRight,
