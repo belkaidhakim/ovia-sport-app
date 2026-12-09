@@ -124,12 +124,15 @@ GRANT EXECUTE ON FUNCTION public.rpc_member_portal_login(TEXT, DATE) TO anon, au
 -- ------------------------------------------------------------------------------
 -- 4. RPC SÉCURISÉE : DÉPÔT DE DOCUMENT ADMINISTRATIF DEPUIS LE PORTAIL ADHÉRENT
 -- ------------------------------------------------------------------------------
--- Vérifie l'identité stricte (athlete_id + token_qr + date_naissance) et
+-- Vérifie l'identité stricte (athlete_id + token_qr ou date_naissance) et
 -- n'autorise la mise à jour QUE des 4 colonnes de justificatifs autorisées.
+DROP FUNCTION IF EXISTS public.rpc_member_upload_document(UUID, TEXT, DATE, TEXT, TEXT);
+DROP FUNCTION IF EXISTS public.rpc_member_upload_document(UUID, TEXT, TEXT, TEXT, TEXT);
+
 CREATE OR REPLACE FUNCTION public.rpc_member_upload_document(
   p_athlete_id UUID,
   p_token_qr TEXT,
-  p_date_naissance DATE,
+  p_date_naissance TEXT,
   p_doc_type TEXT,
   p_doc_value TEXT
 )
@@ -140,6 +143,8 @@ SET search_path = public
 AS $$
 DECLARE
   v_athlete RECORD;
+  v_dob DATE := NULL;
+  v_token TEXT := LOWER(TRIM(COALESCE(p_token_qr, '')));
 BEGIN
   IF p_doc_type NOT IN ('photo', 'certificat_medical', 'extrait_naissance', 'autorisation_parentale') THEN
     RAISE EXCEPTION 'Type de document non autorisé : %', p_doc_type;
@@ -149,16 +154,23 @@ BEGIN
     RAISE EXCEPTION 'Contenu du document vide';
   END IF;
 
-  -- Vérification d'identité stricte de l'adhérent
+  IF p_date_naissance IS NOT NULL AND LENGTH(TRIM(p_date_naissance)) >= 10 THEN
+    BEGIN
+      v_dob := LEFT(TRIM(p_date_naissance), 10)::DATE;
+    EXCEPTION WHEN OTHERS THEN
+      v_dob := NULL;
+    END;
+  END IF;
+
+  -- Vérification d'identité robuste de l'adhérent (tolère casse du token & format ISO de date)
   SELECT id, nom, prenom, token_qr, date_naissance
   INTO v_athlete
   FROM public.athletes
   WHERE id = p_athlete_id
-    AND date_naissance = p_date_naissance
     AND COALESCE(est_actif, true) = true
     AND (
-      p_token_qr IS NULL
-      OR TRIM(COALESCE(token_qr, '')) = TRIM(p_token_qr)
+      (v_dob IS NOT NULL AND date_naissance = v_dob)
+      OR (v_token <> '' AND LOWER(TRIM(COALESCE(token_qr, ''))) = v_token)
     )
   LIMIT 1;
 
@@ -210,4 +222,4 @@ BEGIN
 END;
 $$;
 
-GRANT EXECUTE ON FUNCTION public.rpc_member_upload_document(UUID, TEXT, DATE, TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.rpc_member_upload_document(UUID, TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;

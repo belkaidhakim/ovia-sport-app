@@ -128,48 +128,79 @@ export default function MemberDocumentsSection({
     );
 
     try {
-      // 1. Préparation / Compression optimisée mobile
+      // 1. Préparation / Compression optimisée mobile (légère et rapide pour la base + Android)
       let preparedDataUrl = '';
       if (isImage) {
-        preparedDataUrl = await compressImageFile(file, {
-          maxWidth: docItem.key === 'photo' ? 500 : 1200,
-          maxHeight: docItem.key === 'photo' ? 600 : 1400,
-          quality: 0.78,
-        });
+        preparedDataUrl = await compressImageFile(
+          file,
+          docItem.key === 'photo' ? 420 : 1000,
+          docItem.key === 'photo' ? 520 : 1300,
+          0.74
+        );
       } else {
         preparedDataUrl = await fileToDataUrl(file);
+      }
+
+      if (!preparedDataUrl) {
+        throw new Error('Impossible de traiter ce fichier.');
       }
 
       // 2. Upload vers Supabase Storage (avec fallback Data URL compressée)
       const finalUrl = await uploadAthleteMedia(preparedDataUrl, docItem.folder, preparedDataUrl);
 
-      // 3. Sauvegarde sécurisée via RPC v4 (vérifie id + token_qr + date_naissance)
+      // 3. Sauvegarde sécurisée en base Supabase via RPC v4 (vérifie id + token_qr + date_naissance)
+      const normalizedDob = session.date_naissance
+        ? String(session.date_naissance).slice(0, 10)
+        : null;
+
       let saved = false;
+      let lastDbError = null;
+
       try {
         const { data: rpcRes, error: rpcErr } = await supabase.rpc('rpc_member_upload_document', {
           p_athlete_id: session.id,
           p_token_qr: session.token_qr || null,
-          p_date_naissance: session.date_naissance,
+          p_date_naissance: normalizedDob,
           p_doc_type: docItem.key,
           p_doc_value: finalUrl,
         });
         if (!rpcErr && rpcRes?.success) {
           saved = true;
+        } else if (rpcErr) {
+          lastDbError = rpcErr;
+          console.warn('[MemberDocumentsSection] RPC v4 erreur:', rpcErr.message);
         }
-      } catch {
-        // Fallback si migration v4 non encore exécutée
+      } catch (e) {
+        lastDbError = e;
+      }
+
+      // 4. Fallback direct UPDATE en vérifiant réellement qu'une ligne a été modifiée (`.select('id')`)
+      if (!saved) {
+        const { data: updatedRow, error: updateErr } = await supabase
+          .from('athletes')
+          .update({ [docItem.key]: finalUrl })
+          .eq('id', session.id)
+          .select('id')
+          .maybeSingle();
+
+        if (!updateErr && updatedRow?.id) {
+          saved = true;
+        } else {
+          lastDbError = updateErr || lastDbError;
+        }
       }
 
       if (!saved) {
-        const { error: updateErr } = await supabase
-          .from('athletes')
-          .update({ [docItem.key]: finalUrl })
-          .eq('id', session.id);
-
-        if (updateErr) throw updateErr;
+        const detail = lastDbError?.message || 'Permission serveur requise (migration SQL v4)';
+        console.error('[MemberDocumentsSection] Échec persistance Supabase:', detail);
+        throw new Error(
+          isAr
+            ? 'تعذر حفظ الوثيقة على الخادم (يرجى تنفيذ التحديث SQL v4 في Supabase أو إرسالها عبر واتساب).'
+            : "Enregistrement serveur refusé : l'administration doit exécuter le script SQL v4 dans Supabase (ou envoyez le document sur WhatsApp)."
+        );
       }
 
-      // 4. Mise à jour immédiate de la session locale
+      // 5. Mise à jour immédiate de la session locale uniquement après confirmation serveur
       const updatedSession = {
         ...session,
         [docItem.key]: finalUrl,
@@ -178,17 +209,18 @@ export default function MemberDocumentsSection({
       onSessionUpdated(updatedSession);
       hapticSuccess();
       toast.success(
-        isAr ? 'تم رفع الوثيقة وحفظها بنجاح !' : `${docItem.title} enregistré avec succès !`,
+        isAr ? 'تم رفع الوثيقة وإرسالها إلى الإدارة بنجاح !' : `${docItem.title} transmis à l'administration ✓`,
         { id: toastId }
       );
     } catch (err) {
       console.error('[MemberDocumentsSection] upload error:', err);
       hapticError();
       toast.error(
-        isAr
-          ? 'تعذر رفع الوثيقة. يرجى المحاولة أو إرسالها عبر واتساب.'
-          : "Impossible d'enregistrer le document. Réessayez ou envoyez-le sur WhatsApp.",
-        { id: toastId }
+        err?.message ||
+          (isAr
+            ? 'تعذر رفع الوثيقة. يرجى المحاولة أو إرسالها عبر واتساب.'
+            : "Impossible d'enregistrer le document. Réessayez ou envoyez-le sur WhatsApp."),
+        { id: toastId, duration: 5500 }
       );
     } finally {
       setUploadingKey(null);

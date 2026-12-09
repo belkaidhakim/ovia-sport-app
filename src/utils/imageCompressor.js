@@ -1,20 +1,27 @@
 /**
  * Utilitaire de compression d'images côté client via Canvas
- * Optimisé pour réduire les quotas de bande passante et le stockage Base64
+ * Optimisé pour réduire les quotas de bande passante et le stockage Base64.
+ * Accepte soit des paramètres positionnels (file, maxWidth, maxHeight, quality)
+ * soit un objet d'options (file, { maxWidth, maxHeight, quality }).
  */
 
-/**
- * Compresse et redimensionne un fichier image en JPEG Base64
- * @param {File} file - Le fichier image
- * @param {number} maxWidth - Largeur maximale en pixels (défaut 800)
- * @param {number} maxHeight - Hauteur maximale en pixels (défaut 1000)
- * @param {number} quality - Qualité JPEG entre 0.1 et 1.0 (défaut 0.7)
- * @returns {Promise<string|null>}
- */
-export const compressImageFile = (file, maxWidth = 800, maxHeight = 1000, quality = 0.7) => {
+export const compressImageFile = (file, maxWidthOrOpts = 800, maxHeightArg = 1000, qualityArg = 0.7) => {
+  let maxWidth = 800;
+  let maxHeight = 1000;
+  let quality = 0.7;
+
+  if (maxWidthOrOpts && typeof maxWidthOrOpts === 'object') {
+    maxWidth = Number(maxWidthOrOpts.maxWidth) || 800;
+    maxHeight = Number(maxWidthOrOpts.maxHeight) || 1000;
+    quality = Number(maxWidthOrOpts.quality) || 0.7;
+  } else {
+    maxWidth = Number(maxWidthOrOpts) || 800;
+    maxHeight = Number(maxHeightArg) || 1000;
+    quality = Number(qualityArg) || 0.7;
+  }
+
   return new Promise((resolve) => {
     if (!file || !file.type.startsWith('image/')) {
-      // Si ce n'est pas une image (ex: PDF), lire en Base64 standard
       const reader = new FileReader();
       reader.onload = (e) => resolve(e.target.result);
       reader.onerror = () => resolve(null);
@@ -30,29 +37,24 @@ export const compressImageFile = (file, maxWidth = 800, maxHeight = 1000, qualit
           const canvas = document.createElement('canvas');
           let { width, height } = img;
 
-          // Calcul du ratio de redimensionnement
           if (width > height) {
             if (width > maxWidth) {
               height = Math.round((height * maxWidth) / width);
               width = maxWidth;
             }
-          } else {
-            if (height > maxHeight) {
-              width = Math.round((width * maxHeight) / height);
-              height = maxHeight;
-            }
+          } else if (height > maxHeight) {
+            width = Math.round((width * maxHeight) / height);
+            height = maxHeight;
           }
 
           canvas.width = width;
           canvas.height = height;
           const ctx = canvas.getContext('2d');
-          
-          // Lissage et rendu de haute qualité
+
           ctx.imageSmoothingEnabled = true;
           ctx.imageSmoothingQuality = 'high';
           ctx.drawImage(img, 0, 0, width, height);
 
-          // Export en JPEG optimisé
           const dataUrl = canvas.toDataURL('image/jpeg', quality);
           resolve(dataUrl);
         } catch (err) {

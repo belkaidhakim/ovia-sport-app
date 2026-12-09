@@ -151,6 +151,19 @@ export default function AthleteMobileCard({
           </a>
         )}
 
+        {(athlete.certificat_medical || athlete.extrait_naissance || athlete.autorisation_parentale) && (
+          <button
+            type="button"
+            onClick={handleOpenDrawer}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg font-bold bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 cursor-pointer"
+          >
+            <FileText className="w-3 h-3" />
+            <span>
+              {[athlete.certificat_medical, athlete.extrait_naissance, athlete.autorisation_parentale].filter(Boolean).length}/3 pièces
+            </span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() => onToggleMedicalCert(athlete.id, athlete.certificat_medical_valide)}

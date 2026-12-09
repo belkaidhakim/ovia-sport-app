@@ -41,6 +41,7 @@ export default function AthleteForm() {
   });
 
   const [photoPreview, setPhotoPreview] = useState(null);
+  const [viewerDoc, setViewerDoc] = useState(null);
 
   // Charger les données de l'athlète si mode modification
   useEffect(() => {
@@ -165,22 +166,12 @@ export default function AthleteForm() {
     }
   };
 
-  const openDocument = (docData) => {
+  const openDocument = (docData, title = 'Document') => {
     if (!docData) return;
-    if (/^https?:\/\//i.test(docData)) {
-      window.open(docData, "_blank", "noopener,noreferrer");
-      return;
-    }
-    const newWindow = window.open();
-    if (newWindow) {
-      if (docData.startsWith("data:application/pdf")) {
-        newWindow.document.write(
-          `<iframe src="${docData}" frameborder="0" style="border:0; top:0px; left:0px; bottom:0px; right:0px; width:100%; height:100%;" allowfullscreen></iframe>`
-        );
-      } else {
-        newWindow.document.write(`<img src="${docData}" style="max-width:100%; height:auto;" />`);
-      }
-    }
+    const isPdf =
+      typeof docData === 'string' &&
+      (docData.startsWith('data:application/pdf') || /\.pdf(\?|$)/i.test(docData));
+    setViewerDoc({ src: docData, title, isPdf });
   };
 
   const handleSubmit = async (e) => {
@@ -691,23 +682,39 @@ export default function AthleteForm() {
                   </div>
 
                   {fileData ? (
-                    <div className="flex items-center gap-2 w-full pt-2">
-                      <button
-                        type="button"
-                        onClick={() => openDocument(fileData)}
-                        className="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/40 transition cursor-pointer inline-flex items-center justify-center gap-1"
-                      >
-                        <Eye size={12} /> Voir
-                      </button>
-                      <label className="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer inline-flex items-center justify-center gap-1">
-                        <Upload size={12} /> Remplacer
-                        <input
-                          type="file"
-                          accept=".pdf,image/*"
-                          onChange={(e) => handleDocumentChange(e, doc.field)}
-                          className="hidden"
+                    <div className="w-full space-y-2 pt-1">
+                      {typeof fileData === "string" &&
+                      !fileData.startsWith("data:application/pdf") &&
+                      !/\.pdf(\?|$)/i.test(fileData) ? (
+                        <img
+                          src={fileData}
+                          alt={doc.title}
+                          onClick={() => openDocument(fileData, doc.title)}
+                          className="w-full h-24 object-cover rounded-lg border border-emerald-300 dark:border-emerald-700 cursor-pointer"
                         />
-                      </label>
+                      ) : (
+                        <div className="py-2 px-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold border border-emerald-200 dark:border-emerald-800">
+                          ✓ Document PDF déposé
+                        </div>
+                      )}
+                      <div className="flex items-center gap-2 w-full">
+                        <button
+                          type="button"
+                          onClick={() => openDocument(fileData, doc.title)}
+                          className="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/40 transition cursor-pointer inline-flex items-center justify-center gap-1"
+                        >
+                          <Eye size={12} /> Voir
+                        </button>
+                        <label className="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer inline-flex items-center justify-center gap-1">
+                          <Upload size={12} /> Remplacer
+                          <input
+                            type="file"
+                            accept=".pdf,image/*"
+                            onChange={(e) => handleDocumentChange(e, doc.field)}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
                     </div>
                   ) : (
                     <label className="w-full px-3 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sky-600 dark:text-sky-400 hover:bg-slate-50 dark:hover:bg-slate-700/60 shadow-xs cursor-pointer inline-flex items-center justify-center gap-1.5 transition">
@@ -752,6 +759,46 @@ export default function AthleteForm() {
           </button>
         </div>
       </form>
+
+      {/* Modale Aperçu Document intégrée (compatible PC & Android APK) */}
+      {viewerDoc && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
+          onClick={() => setViewerDoc(null)}
+        >
+          <div
+            className="bg-slate-900 border border-slate-700 rounded-2xl p-4 max-w-2xl w-full max-h-[92vh] flex flex-col gap-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-extrabold text-white m-0 truncate">{viewerDoc.title}</h3>
+              <button
+                type="button"
+                aria-label="Fermer"
+                onClick={() => setViewerDoc(null)}
+                className="px-3 py-1 rounded-lg bg-slate-800 text-slate-200 text-xs font-bold cursor-pointer"
+              >
+                Fermer
+              </button>
+            </div>
+            <div className="flex-1 overflow-auto rounded-xl bg-slate-950 flex items-center justify-center min-h-[260px]">
+              {viewerDoc.isPdf ? (
+                <iframe
+                  src={viewerDoc.src}
+                  title={viewerDoc.title}
+                  className="w-full h-[68vh] border-0 rounded-xl bg-white"
+                />
+              ) : (
+                <img
+                  src={viewerDoc.src}
+                  alt={viewerDoc.title}
+                  className="max-w-full max-h-[72vh] object-contain rounded-xl"
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -119,8 +119,20 @@ export default function AthleteTableRow({
                       : 'text-slate-400'
                   }`}
                 />
-                {athlete.certificat_medical_valide ? 'Médical OK' : 'Sans Certif'}
+                {athlete.certificat_medical_valide ? 'Médical OK' : athlete.certificat_medical ? 'Certif reçu' : 'Sans Certif'}
               </button>
+
+              {(athlete.certificat_medical || athlete.extrait_naissance || athlete.autorisation_parentale) && (
+                <button
+                  type="button"
+                  onClick={handleOpenDrawer}
+                  title="Voir les pièces administratives déposées"
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hover:bg-sky-100 transition cursor-pointer"
+                >
+                  <FileText className="w-3 h-3" />
+                  {[athlete.certificat_medical, athlete.extrait_naissance, athlete.autorisation_parentale].filter(Boolean).length}/3 pièces
+                </button>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-500 dark:text-slate-400">
