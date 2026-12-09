@@ -527,9 +527,11 @@ export default function MemberPortal() {
         {/* Top Navbar */}
         <header className="relative z-10 safe-top px-4 sm:px-6 py-4 sm:py-6 flex justify-between items-center max-w-6xl w-full mx-auto">
           <Link to="/" className="flex items-center gap-3 group text-decoration-none">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/25 border border-sky-400/30 group-hover:scale-105 transition-transform">
-              <Waves size={22} className="text-white" />
-            </div>
+            <img
+              src="/logo.jpg"
+              alt="Ovia Sport"
+              className="w-10 h-10 rounded-xl bg-white object-contain p-0.5 shadow-lg shadow-sky-500/20 border border-sky-400/40 group-hover:scale-105 transition-transform"
+            />
             <div>
               <span className="font-extrabold text-lg tracking-wider text-white block leading-tight">OVIA SPORT</span>
               <span className="text-[10px] text-sky-400 font-bold tracking-widest block uppercase">Aquatic Club</span>
@@ -699,9 +701,11 @@ export default function MemberPortal() {
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link to="/" className="flex items-center gap-2.5 text-decoration-none">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center shadow-md shadow-sky-500/20">
-                <Waves size={20} className="text-white" />
-              </div>
+              <img
+                src="/logo.jpg"
+                alt="Ovia Sport"
+                className="w-9 h-9 rounded-xl bg-white object-contain p-0.5 shadow-md shadow-sky-500/20 border border-sky-400/40"
+              />
               <div>
                 <span className="font-extrabold text-sm sm:text-base text-white block leading-none">OVIA SPORT</span>
                 <span className="text-[10px] text-sky-400 font-bold uppercase tracking-wider block">Espace Adhérent</span>
