@@ -1,8 +1,10 @@
-import React, { Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import React, { Suspense, useEffect, useRef } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { toast } from 'react-hot-toast';
+import { App as CapacitorApp } from '@capacitor/app';
+import { isNativeAndroid } from './utils/nativeBridge';
 import ClubProAppShell from './components/ClubProAppShell';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import ProtectedRoute from './guards/ProtectedRoute';
@@ -70,6 +72,63 @@ function PageLoader() {
   );
 }
 
+// ─── Gestion native du bouton Retour Android (Capacitor) ──────────────────
+function AndroidBackButtonHandler() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const lastBackPressRef = useRef(0);
+
+  useEffect(() => {
+    if (!isNativeAndroid()) return undefined;
+
+    let listenerHandle = null;
+    const setupListener = async () => {
+      try {
+        listenerHandle = await CapacitorApp.addListener('backButton', ({ canGoBack }) => {
+          // 1. Si une modale avec bouton de fermeture est ouverte, la fermer d'abord
+          const closeBtn = document.querySelector('[aria-label="Fermer"]');
+          if (closeBtn instanceof HTMLElement) {
+            closeBtn.click();
+            return;
+          }
+
+          // 2. Si on n'est pas sur un écran racine, revenir en arrière dans l'historique React
+          const rootPaths = ['/', '/dashboard', '/login'];
+          if (!rootPaths.includes(location.pathname) && (canGoBack || window.history.length > 1)) {
+            navigate(-1);
+            return;
+          }
+
+          // 3. Double-appui pour quitter proprement l'application sur un écran racine
+          const now = Date.now();
+          if (now - lastBackPressRef.current < 2000) {
+            CapacitorApp.exitApp();
+          } else {
+            lastBackPressRef.current = now;
+            toast('Appuyez encore une fois pour quitter OVIA SPORT', {
+              id: 'android-exit-hint',
+              duration: 1800,
+              icon: '⬅️',
+            });
+          }
+        });
+      } catch {
+        // Ignore hors environnement Capacitor
+      }
+    };
+
+    setupListener();
+
+    return () => {
+      if (listenerHandle && typeof listenerHandle.remove === 'function') {
+        listenerHandle.remove();
+      }
+    };
+  }, [location.pathname, navigate]);
+
+  return null;
+}
+
 // ─── Routes de l'application ──────────────────────────────────────────────
 function AppRoutes() {
   // Gestion des mises à jour PWA
@@ -99,6 +158,7 @@ function AppRoutes() {
 
   return (
     <Router>
+      <AndroidBackButtonHandler />
       <Toaster
         position="top-center"
         containerStyle={{

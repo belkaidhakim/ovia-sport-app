@@ -17,6 +17,7 @@ import jsPDF from 'jspdf';
 import { getSwimmingCategory, getAthleteStoredPerformances, fetchAthleteCloudPerformances } from '../utils/swimmingCategories';
 import { formatDA } from '../utils/formatters';
 import { loadClubLogoBase64 } from '../utils/pdfHelpers';
+import { saveOrSharePdf } from '../utils/pdfExportHelper';
 import { generateBadgeSheetPDF } from '../utils/badgeSheetPdfGenerator';
 import { portalTranslations } from '../config/portalTranslations';
 
@@ -176,50 +177,66 @@ export default function MemberPortal() {
     e.preventDefault();
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('athletes')
-        .select(`
-          *,
-          cotisations (*),
-          cartes_acces (*),
-          groupes (*)
-        `)
-        .eq('date_naissance', loginData.date_naissance);
+      let matched = null;
 
-      if (error) throw error;
-
-      if (data && data.length > 0) {
-        const queryClean = String(loginData.identifiant).trim().toLowerCase();
-        const queryDigits = queryClean.replace(/\D/g, '');
-
-        const matched = data.find(a => {
-          const qrToken = String(a.token_qr || '').trim().toLowerCase();
-          const nom = String(a.nom || '').trim().toLowerCase();
-          const prenom = String(a.prenom || '').trim().toLowerCase();
-          const phone = String(a.telephone || '').replace(/\D/g, '');
-          const phoneTuteur = String(a.telephone_tuteur || '').replace(/\D/g, '');
-
-          if (qrToken && qrToken === queryClean) return true;
-          if (queryDigits && queryDigits.length >= 8) {
-            if (phone.includes(queryDigits) || queryDigits.includes(phone)) return true;
-            if (phoneTuteur.includes(queryDigits) || queryDigits.includes(phoneTuteur)) return true;
-          }
-          if (nom === queryClean || prenom === queryClean) return true;
-          if (`${nom} ${prenom}` === queryClean || `${prenom} ${nom}` === queryClean) return true;
-
-          return false;
+      // 1. Connexion sécurisée via RPC PostgreSQL (zéro exposition anon SELECT *)
+      try {
+        const { data: rpcData, error: rpcErr } = await supabase.rpc('rpc_member_portal_login', {
+          p_identifiant: String(loginData.identifiant || '').trim(),
+          p_date_naissance: loginData.date_naissance,
         });
-
-        if (matched) {
-          setSession(matched);
-          localStorage.setItem('member_session', JSON.stringify(matched));
-          loadPerformances(matched.id);
-          fetchPresences(matched.id);
-          fetchFamilySiblings(matched);
-          toast.success(`${t.welcome} ${matched.prenom} !`);
-        } else {
-          toast.error(t.loginError);
+        if (!rpcErr && rpcData) {
+          matched = rpcData;
         }
+      } catch {
+        // Fallback ci-dessous si la RPC v3 n'est pas encore déployée
+      }
+
+      // 2. Fallback rétro-compatible avant exécution de v3_security_and_integrity.sql
+      if (!matched) {
+        const { data, error } = await supabase
+          .from('athletes')
+          .select(`
+            *,
+            cotisations (*),
+            cartes_acces (*),
+            groupes (*)
+          `)
+          .eq('date_naissance', loginData.date_naissance);
+
+        if (error) throw error;
+
+        if (data && data.length > 0) {
+          const queryClean = String(loginData.identifiant).trim().toLowerCase();
+          const queryDigits = queryClean.replace(/\D/g, '');
+
+          matched = data.find(a => {
+            const qrToken = String(a.token_qr || '').trim().toLowerCase();
+            const nom = String(a.nom || '').trim().toLowerCase();
+            const prenom = String(a.prenom || '').trim().toLowerCase();
+            const phone = String(a.telephone || '').replace(/\D/g, '');
+            const phoneTuteur = String(a.telephone_tuteur || '').replace(/\D/g, '');
+
+            if (qrToken && qrToken === queryClean) return true;
+            if (queryDigits && queryDigits.length >= 8) {
+              if (phone.includes(queryDigits) || queryDigits.includes(phone)) return true;
+              if (phoneTuteur.includes(queryDigits) || queryDigits.includes(phoneTuteur)) return true;
+            }
+            if (nom === queryClean || prenom === queryClean) return true;
+            if (`${nom} ${prenom}` === queryClean || `${prenom} ${nom}` === queryClean) return true;
+
+            return false;
+          }) || null;
+        }
+      }
+
+      if (matched) {
+        setSession(matched);
+        localStorage.setItem('member_session', JSON.stringify(matched));
+        loadPerformances(matched.id);
+        fetchPresences(matched.id);
+        fetchFamilySiblings(matched);
+        toast.success(`${t.welcome} ${matched.prenom} !`);
       } else {
         toast.error(t.loginError);
       }
@@ -331,7 +348,7 @@ export default function MemberPortal() {
       doc.setFontSize(7.5); doc.setTextColor(148, 163, 184);
       doc.text(`Document officiel Ovia Sport - Généré le ${new Date().toLocaleDateString('fr-FR')}`, 105, 282, { align: 'center' });
 
-      doc.save(`${receiptNumber}.pdf`);
+      await saveOrSharePdf(doc, `${receiptNumber}.pdf`);
       toast.success(lang === 'ar' ? 'تم تنزيل الوصل بنجاح !' : 'Reçu officiel téléchargé !', { id: toastId });
     } catch (err) {
       console.error(err);

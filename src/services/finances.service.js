@@ -118,28 +118,62 @@ export async function createPresence(athleteId) {
 }
 
 /**
- * Réinitialise le quota de présences d'un athlète (supprime les scans pour un nouveau cycle).
+ * Réinitialise le quota de présences d'un athlète de façon NON-DESTRUCTIVE.
+ * Enregistre `quota_reset_at = NOW()` sur `cartes_acces` afin de préserver
+ * l'historique annuel des présences (statistiques, décrochage, preuve assurance).
+ * Fallback automatique si la migration SQL v3 n'est pas encore exécutée.
  * @param {string} athleteId
  */
 export async function resetPresences(athleteId) {
-  const { error } = await supabase.from('presences').delete().eq('athlete_id', athleteId);
-  if (error) {
-    console.error('[finances.service] Erreur resetPresences:', error);
-    throw error;
+  const nowIso = new Date().toISOString();
+  const { error: updateErr } = await supabase
+    .from('cartes_acces')
+    .update({ quota_reset_at: nowIso, statut: 'ACTIVE' })
+    .eq('athlete_id', athleteId);
+
+  if (!updateErr) {
+    return true;
   }
-  return true;
+
+  // Fallback rétro-compatible si la colonne `quota_reset_at` n'existe pas encore
+  if (updateErr.code === '42703' || updateErr.message?.includes('quota_reset_at')) {
+    const { error } = await supabase.from('presences').delete().eq('athlete_id', athleteId);
+    if (error) {
+      console.error('[finances.service] Erreur resetPresences (fallback):', error);
+      throw error;
+    }
+    return true;
+  }
+
+  console.error('[finances.service] Erreur resetPresences:', updateErr);
+  throw updateErr;
 }
 
 /**
- * Réinitialise le quota de présences en masse pour plusieurs athlètes.
+ * Réinitialise le quota de présences en masse (NON-DESTRUCTIF) pour plusieurs athlètes.
  * @param {string[]} athleteIds
  */
 export async function bulkResetPresences(athleteIds) {
   if (!athleteIds?.length) return true;
-  const { error } = await supabase.from('presences').delete().in('athlete_id', athleteIds);
-  if (error) {
-    console.error('[finances.service] Erreur bulkResetPresences:', error);
-    throw error;
+  const nowIso = new Date().toISOString();
+  const { error: updateErr } = await supabase
+    .from('cartes_acces')
+    .update({ quota_reset_at: nowIso, statut: 'ACTIVE' })
+    .in('athlete_id', athleteIds);
+
+  if (!updateErr) {
+    return true;
   }
-  return true;
+
+  if (updateErr.code === '42703' || updateErr.message?.includes('quota_reset_at')) {
+    const { error } = await supabase.from('presences').delete().in('athlete_id', athleteIds);
+    if (error) {
+      console.error('[finances.service] Erreur bulkResetPresences (fallback):', error);
+      throw error;
+    }
+    return true;
+  }
+
+  console.error('[finances.service] Erreur bulkResetPresences:', updateErr);
+  throw updateErr;
 }

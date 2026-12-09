@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import { loadClubLogoBase64 } from './pdfHelpers';
+import { saveOrSharePdf } from './pdfExportHelper';
 
 /**
  * Génère le Formulaire Officiel d'Inscription Tout-en-Un d'Ovia Sport
@@ -501,7 +502,7 @@ export async function generateOfficialRegistrationFormPdf({
       ? `Formulaire_Inscription_Vierge_Ovia_Sport.pdf`
       : `Dossier_Inscription_${(data.nom || 'Adherent').replace(/[^a-zA-Z0-9_-]/g, '_')}_${dossierNumber}.pdf`;
 
-    doc.save(fileName);
+    await saveOrSharePdf(doc, fileName);
     return fileName;
   } catch (err) {
     console.error('Erreur génération formulaire inscription tout-en-un:', err);

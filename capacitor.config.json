@@ -4,6 +4,7 @@
   "webDir": "dist",
   "server": {
     "url": "https://ovia-sport-app.vercel.app",
+    "errorPath": "offline.html",
     "androidScheme": "https",
     "cleartext": false,
     "allowNavigation": [

@@ -1,21 +1,19 @@
 /**
  * =====================================================
- * OVIA SPORT — Storage Helper (Supabase Storage + Fallback)
+ * OVIA SPORT — Storage Helper (Supabase Storage + Sécurité PII)
  * =====================================================
- * Téléverse les photos et justificatifs dans le bucket
- * Supabase Storage `athlete-media` afin d'alléger la table
- * `athletes` (fin des lourds blobs Base64 en base).
- * Si le bucket n'est pas encore provisionné, bascule de
- * manière transparente sur la Data URL compressée.
+ * - Photos publiques (`photos`) -> bucket public `athlete-media`
+ * - Pièces sensibles (`certificats`, `identite`, `autorisations`, `documents`)
+ *   -> bucket PRIVÉ `athlete-documents` (URL signée temporaire ou fallback gracieux).
+ * Si les buckets ne sont pas encore provisionnés, bascule sur la Data URL compressée.
  */
 
 import { supabase } from '../supabaseClient';
 
-const BUCKET_NAME = 'athlete-media';
+const PUBLIC_BUCKET = 'athlete-media';
+const PRIVATE_DOCS_BUCKET = 'athlete-documents';
+const SENSITIVE_FOLDERS = new Set(['certificats', 'identite', 'autorisations', 'documents', 'medical']);
 
-/**
- * Convertit une Data URL (ex: data:image/jpeg;base64,...) en Blob
- */
 function dataUrlToBlob(dataUrl) {
   const parts = dataUrl.split(',');
   const mimeMatch = parts[0].match(/:(.*?);/);
@@ -30,8 +28,6 @@ function dataUrlToBlob(dataUrl) {
 
 /**
  * Upload un média (File, Blob ou DataURL) vers Supabase Storage.
- * Retourne l'URL publique si le bucket existe, sinon retourne le fallback DataURL.
- *
  * @param {File|Blob|string} fileOrDataUrl
  * @param {string} folder - ex: 'photos' | 'certificats' | 'identite'
  * @param {string} [fallbackDataUrl]
@@ -40,10 +36,12 @@ function dataUrlToBlob(dataUrl) {
 export async function uploadAthleteMedia(fileOrDataUrl, folder = 'photos', fallbackDataUrl = null) {
   if (!fileOrDataUrl) return fallbackDataUrl || '';
 
-  // Déjà une URL distante HTTP(S)
-  if (typeof fileOrDataUrl === 'string' && /^https?:\/\//i.test(fileOrDataUrl)) {
+  // Déjà une URL distante HTTP(S) ou référence privée
+  if (typeof fileOrDataUrl === 'string' && (/^https?:\/\//i.test(fileOrDataUrl) || fileOrDataUrl.startsWith('private:'))) {
     return fileOrDataUrl;
   }
+
+  const isSensitive = SENSITIVE_FOLDERS.has(String(folder).toLowerCase());
 
   try {
     let blob = fileOrDataUrl;
@@ -64,12 +62,33 @@ export async function uploadAthleteMedia(fileOrDataUrl, folder = 'photos', fallb
 
     const uniqueName = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
+    // 1. Si document sensible, tenter d'abord le bucket PRIVÉ `athlete-documents`
+    if (isSensitive) {
+      const { error: privErr } = await supabase.storage
+        .from(PRIVATE_DOCS_BUCKET)
+        .upload(uniqueName, blob, {
+          contentType,
+          cacheControl: '3600',
+          upsert: false,
+        });
+
+      if (!privErr) {
+        const { data: signedData } = await supabase.storage
+          .from(PRIVATE_DOCS_BUCKET)
+          .createSignedUrl(uniqueName, 60 * 60 * 24 * 365); // 1 an pour affichage fluide en fiche admin
+        if (signedData?.signedUrl) {
+          return signedData.signedUrl;
+        }
+      }
+    }
+
+    // 2. Bucket standard `athlete-media` (photos publiques ou repli si bucket privé non créé)
     const { error: uploadError } = await supabase.storage
-      .from(BUCKET_NAME)
+      .from(PUBLIC_BUCKET)
       .upload(uniqueName, blob, {
         contentType,
         cacheControl: '31536000',
-        upsert: false
+        upsert: false,
       });
 
     if (uploadError) {
@@ -77,16 +96,16 @@ export async function uploadAthleteMedia(fileOrDataUrl, folder = 'photos', fallb
     }
 
     const { data: publicUrlData } = supabase.storage
-      .from(BUCKET_NAME)
+      .from(PUBLIC_BUCKET)
       .getPublicUrl(uniqueName);
 
     if (publicUrlData?.publicUrl) {
       return publicUrlData.publicUrl;
     }
+
+    return fallbackDataUrl || (typeof fileOrDataUrl === 'string' ? fileOrDataUrl : '');
   } catch (err) {
-    console.warn('[StorageHelper] Fallback vers DataURL locale (bucket non actif ou hors-ligne):', err?.message || err);
+    console.warn('[storageHelper] Repli DataURL locale (bucket Storage indisponible):', err?.message || err);
+    return fallbackDataUrl || (typeof fileOrDataUrl === 'string' ? fileOrDataUrl : '');
   }
-
-  return typeof fileOrDataUrl === 'string' ? fileOrDataUrl : (fallbackDataUrl || '');
 }
-

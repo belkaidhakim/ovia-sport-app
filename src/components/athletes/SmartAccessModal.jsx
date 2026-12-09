@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { ShieldCheck, X, RotateCcw, Check } from 'lucide-react';
-import { getSmartAccess } from '../../utils/athleteHelpers';
+import { getSmartAccess, getCyclePresencesCount } from '../../utils/athleteHelpers';
 
 export default function SmartAccessModal({ athlete, onClose, onApply }) {
-  const presencesCount = Array.isArray(athlete?.presences) ? athlete.presences.length : 0;
+  const presencesCount = getCyclePresencesCount(athlete);
 
   const [targetAction, setTargetAction] = useState(() => {
     if (!athlete) return 'AUTORISE';

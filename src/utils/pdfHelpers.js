@@ -2,6 +2,7 @@
  * Utilitaires partagés pour la génération de documents PDF officiels (jsPDF)
  */
 import { jsPDF } from 'jspdf';
+import { saveOrSharePdf } from './pdfExportHelper';
 
 let cachedLogoBase64 = null;
 
@@ -204,6 +205,6 @@ export const generateMonthlyReportPDF = async (stats, filterMonth, filterYear) =
   doc.setTextColor(148, 163, 184);
   doc.text(`Ovia Sport · Rapport Financier Généré automatiquement le ${new Date().toLocaleDateString('fr-FR')}`, 105, 280, { align: 'center' });
 
-  doc.save(`Rapport_Financier_OVS_${monthName}_${yearName}.pdf`);
+  await saveOrSharePdf(doc, `Rapport_Financier_OVS_${monthName}_${yearName}.pdf`);
 };
 

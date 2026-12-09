@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import { loadClubLogoBase64 } from './pdfHelpers';
+import { saveOrSharePdf } from './pdfExportHelper';
 
 /**
  * Génère le Bordereau Collectif d'Assurance d'Ovia Sport
@@ -196,7 +197,7 @@ export async function generateBordereauCollectifPdf({
     doc.text('Certifié conforme aux listes d\'adhérents enregistrés', pageWidth - 110, sigY + 11);
 
     const fileName = `Bordereau_Assurance_${compagnie.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}.pdf`;
-    doc.save(fileName);
+    await saveOrSharePdf(doc, fileName);
     return fileName;
   } catch (err) {
     console.error('Erreur génération Bordereau PDF:', err);
@@ -342,7 +343,7 @@ export async function generateAttestationAssurancePdf({
     doc.text('(Signature et Cachet Officiel)', pageWidth - 70, 254);
 
     const fileName = `Attestation_Assurance_${(athlete.nom || '').toUpperCase()}_${Date.now()}.pdf`;
-    doc.save(fileName);
+    await saveOrSharePdf(doc, fileName);
     return fileName;
   } catch (err) {
     console.error('Erreur attestation PDF:', err);
@@ -568,7 +569,7 @@ export async function generateBordereauFederalFanPdf({
     }
 
     const fileName = `Bordereau_Federal_FAN_OviaSport_${Date.now()}.pdf`;
-    doc.save(fileName);
+    await saveOrSharePdf(doc, fileName);
     return fileName;
   } catch (err) {
     console.error('Erreur génération Bordereau FAN PDF:', err);

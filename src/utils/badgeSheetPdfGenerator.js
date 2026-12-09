@@ -8,6 +8,7 @@ import QRCode from 'qrcode';
 import { loadClubLogoBase64 } from './pdfHelpers';
 import { getSwimmingCategory } from './swimmingCategories';
 import { formatName } from './formatters';
+import { saveOrSharePdf } from './pdfExportHelper';
 
 /**
  * Génère et télécharge une planche PDF A4 de badges d'accès format carte de crédit (CR80)
@@ -205,5 +206,5 @@ export const generateBadgeSheetPDF = async (athletesList = [], filename = 'Planc
     currentCardIndex++;
   }
 
-  doc.save(filename);
+  await saveOrSharePdf(doc, filename);
 };

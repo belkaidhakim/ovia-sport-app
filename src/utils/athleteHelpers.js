@@ -10,6 +10,33 @@ import { getSwimmingCategory } from './swimmingCategories';
 import { DEFAULT_SESSION_QUOTA } from '../config/constants';
 
 /**
+ * Calcule le nombre de séances consommées sur le cycle courant (non destructif).
+ * Si `cartes_acces.quota_reset_at` est défini, ne compte que les présences
+ * postérieures à cette date tout en préservant l'historique annuel en base.
+ */
+export const getCyclePresencesCount = (athlete) => {
+  const presences = Array.isArray(athlete?.presences) ? athlete.presences : [];
+  if (presences.length === 0) return 0;
+
+  const card = Array.isArray(athlete?.cartes_acces)
+    ? athlete.cartes_acces[0]
+    : athlete?.cartes_acces;
+  const resetAt = card?.quota_reset_at;
+
+  if (!resetAt) return presences.length;
+
+  const resetMs = new Date(resetAt).getTime();
+  if (isNaN(resetMs)) return presences.length;
+
+  return presences.filter((p) => {
+    const scanDate = p?.date_scan || p?.created_at;
+    if (!scanDate) return false;
+    const scanMs = new Date(scanDate).getTime();
+    return !isNaN(scanMs) && scanMs >= resetMs;
+  }).length;
+};
+
+/**
  * Calcule l'âge et la catégorie de natation d'un athlète
  */
 export const getAgeAndCategory = (dateNaissance, sexe = null) => {
@@ -59,7 +86,7 @@ export const getSmartAccess = (athlete) => {
     athlete.cartes_acces?.statut ||
     (Array.isArray(athlete.cartes_acces) && athlete.cartes_acces[0]?.statut) ||
     'ACTIVE';
-  const presencesCount = Array.isArray(athlete.presences) ? athlete.presences.length : 0;
+  const presencesCount = getCyclePresencesCount(athlete);
   const cotisations = athlete.cotisations || [];
   const maxSessions = DEFAULT_SESSION_QUOTA || 8;
 

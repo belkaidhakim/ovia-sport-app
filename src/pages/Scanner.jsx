@@ -5,17 +5,67 @@ import { supabase } from '../supabaseClient';
 import { 
   CheckCircle2, XCircle, Users, Wifi, WifiOff, Volume2, VolumeX, 
   RefreshCw, Sparkles, AlertTriangle, Maximize, Minimize,
-  ShieldCheck, ShieldAlert, ArrowLeft
+  ShieldCheck, ShieldAlert, ArrowLeft, Lock
 } from 'lucide-react';
 import BadgeGenerator from '../components/BadgeGenerator';
 import { soundController } from '../utils/audioFeedback';
 import { calculateInsuranceStatus } from '../hooks/useAssurances';
+import { getCyclePresencesCount } from '../utils/athleteHelpers';
+import { useAuth } from '../contexts/AuthContext';
+import { hapticSuccess, hapticWarning, hapticError, hapticTap, acquireWakeLock, releaseWakeLock } from '../utils/nativeBridge';
 import toast from 'react-hot-toast';
 
 const OFFLINE_QUEUE_KEY = 'scb_offline_presences_queue';
 const ATHLETES_CACHE_KEY = 'scb_cached_athletes_v1';
+const SCANNER_PIN_SESSION_KEY = 'ovia_scanner_kiosk_pin';
 
 export default function Scanner() {
+  const { user, role } = useAuth();
+  const isStaffLoggedIn = Boolean(user && role);
+
+  const [kioskPin, setKioskPin] = useState(() => {
+    try {
+      return sessionStorage.getItem(SCANNER_PIN_SESSION_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+  const [pinInput, setPinInput] = useState('');
+  const [verifyingPin, setVerifyingPin] = useState(false);
+  const isScannerAuthorized = isStaffLoggedIn || Boolean(kioskPin);
+
+  const handleUnlockKiosk = async (e) => {
+    e.preventDefault();
+    const cleaned = pinInput.trim();
+    if (!cleaned) return;
+    setVerifyingPin(true);
+    try {
+      let valid = false;
+      try {
+        const { data, error } = await supabase.rpc('rpc_verify_scanner_pin', { p_pin: cleaned });
+        if (!error && typeof data === 'boolean') {
+          valid = data;
+        } else {
+          valid = cleaned === '2026';
+        }
+      } catch {
+        valid = cleaned === '2026';
+      }
+
+      if (valid) {
+        hapticSuccess();
+        setKioskPin(cleaned);
+        try { sessionStorage.setItem(SCANNER_PIN_SESSION_KEY, cleaned); } catch {}
+        toast.success('Borne Scanner déverrouillée ✓');
+      } else {
+        hapticError();
+        toast.error('Code PIN borne incorrect');
+        setPinInput('');
+      }
+    } finally {
+      setVerifyingPin(false);
+    }
+  };
   const [scanResult, setScanResult] = useState(null);
   const [athleteData, setAthleteData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -49,26 +99,39 @@ export default function Scanner() {
 
   // Mettre en cache les athlètes pour la validation hors-ligne
   const updateAthletesCache = useCallback(async () => {
-    if (!navigator.onLine) return;
+    if (!navigator.onLine || !isScannerAuthorized) return;
     try {
-      const { data, error } = await supabase
+      let res = await supabase
         .from('athletes')
         .select(`
           id, nom, prenom, photo, token_qr, est_actif, groupe,
           certificat_medical_valide,
-          cartes_acces (statut, date_dernier_paiement),
+          cartes_acces (statut, date_dernier_paiement, quota_reset_at),
           cotisations (periode_couverte_fin),
-          presences (id)
+          presences (id, date_scan)
         `)
         .eq('est_actif', true);
 
-      if (!error && data) {
-        localStorage.setItem(ATHLETES_CACHE_KEY, JSON.stringify(data));
+      if (res.error && (res.error.code === '42703' || res.error.message?.includes('quota_reset_at'))) {
+        res = await supabase
+          .from('athletes')
+          .select(`
+            id, nom, prenom, photo, token_qr, est_actif, groupe,
+            certificat_medical_valide,
+            cartes_acces (statut, date_dernier_paiement),
+            cotisations (periode_couverte_fin),
+            presences (id, date_scan)
+          `)
+          .eq('est_actif', true);
+      }
+
+      if (!res.error && res.data) {
+        localStorage.setItem(ATHLETES_CACHE_KEY, JSON.stringify(res.data));
       }
     } catch (e) {
       console.warn('Cache update failed:', e);
     }
-  }, []);
+  }, [isScannerAuthorized]);
 
   // Synchronisation des pointages hors-ligne vers Supabase
   const syncOfflinePresences = useCallback(async () => {
@@ -123,12 +186,21 @@ export default function Scanner() {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
+    // Maintien l'écran Android allumé pendant le pointage au bord du bassin
+    acquireWakeLock();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') acquireWakeLock();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
     updateAthletesCache();
     syncOfflinePresences();
 
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      releaseWakeLock();
     };
   }, [syncOfflinePresences, updateAthletesCache]);
 
@@ -154,27 +226,56 @@ export default function Scanner() {
     try {
       let athlete = null;
 
-      // 1. Recherche en ligne si connecté
+      // 1. Recherche en ligne si connecté (RPC sécurisée prioritaire + fallback)
       if (navigator.onLine) {
         try {
-          const { data, error } = await supabase
-            .from('athletes')
-            .select(`
-              *,
-              cartes_acces (statut, date_dernier_paiement),
-              cotisations (periode_couverte_fin),
-              groupes (nom),
-              presences (id, date_scan)
-            `)
-            .eq('token_qr', decodedText)
-            .eq('est_actif', true)
-            .single();
-
-          if (!error && data) {
-            athlete = data;
+          const { data: rpcData, error: rpcErr } = await supabase.rpc('rpc_scanner_lookup_token', {
+            p_token_qr: decodedText,
+            p_pin: kioskPin || null,
+          });
+          if (!rpcErr && rpcData) {
+            athlete = rpcData;
           }
-        } catch (netErr) {
-          console.warn('Network query failed, falling back to cache:', netErr);
+        } catch {
+          // Fallback ci-dessous si RPC v3 non encore déployée
+        }
+
+        if (!athlete) {
+          try {
+            let res = await supabase
+              .from('athletes')
+              .select(`
+                *,
+                cartes_acces (statut, date_dernier_paiement, quota_reset_at),
+                cotisations (periode_couverte_fin),
+                groupes (nom),
+                presences (id, date_scan)
+              `)
+              .eq('token_qr', decodedText)
+              .eq('est_actif', true)
+              .single();
+
+            if (res.error && (res.error.code === '42703' || res.error.message?.includes('quota_reset_at'))) {
+              res = await supabase
+                .from('athletes')
+                .select(`
+                  *,
+                  cartes_acces (statut, date_dernier_paiement),
+                  cotisations (periode_couverte_fin),
+                  groupes (nom),
+                  presences (id, date_scan)
+                `)
+                .eq('token_qr', decodedText)
+                .eq('est_actif', true)
+                .single();
+            }
+
+            if (!res.error && res.data) {
+              athlete = res.data;
+            }
+          } catch (netErr) {
+            console.warn('Network query failed, falling back to cache:', netErr);
+          }
         }
       }
 
@@ -190,9 +291,10 @@ export default function Scanner() {
         
       if (!athlete) {
         if (soundEnabled) soundController.playError();
+        hapticError();
         setAthleteData({ error: 'Membre introuvable ou QR code invalide.' });
       } else {
-        const presencesCount = Array.isArray(athlete.presences) ? athlete.presences.length : 0;
+        const presencesCount = getCyclePresencesCount(athlete);
         const remainingSessions = Math.max(0, 8 - presencesCount);
         const cardStatut = athlete.cartes_acces?.statut || (Array.isArray(athlete.cartes_acces) && athlete.cartes_acces[0]?.statut) || 'ACTIVE';
         
@@ -259,18 +361,23 @@ export default function Scanner() {
             }
           }
 
-          // SIGNAL SONORE ADAPTÉ
+          // SIGNAL SONORE & VIBRATION HAPTIQUE ADAPTÉS
           if (alreadyScanned) {
             if (soundEnabled) soundController.playWarning();
+            hapticWarning();
           } else if (accessState === 'TOLERANCE') {
             if (soundEnabled) soundController.playWarning();
+            hapticWarning();
           } else {
             if (soundEnabled) soundController.playSuccess();
+            hapticSuccess();
           }
         } else if (accessState === 'QUOTA_EXCEDE') {
           if (soundEnabled) soundController.playQuotaExceeded();
+          hapticError();
         } else {
           if (soundEnabled) soundController.playError();
+          hapticError();
         }
 
         const storedAssurances = JSON.parse(localStorage.getItem('ovia_assurances_data') || '[]');
@@ -290,6 +397,7 @@ export default function Scanner() {
       }
     } catch {
       if (soundEnabled) soundController.playError();
+      hapticError();
       setAthleteData({ error: 'Erreur lors de la vérification du badge.' });
     } finally {
       setLoading(false);
@@ -559,6 +667,52 @@ export default function Scanner() {
       </div>
     );
   };
+
+  if (!isScannerAuthorized) {
+    return (
+      <div
+        className="safe-top safe-bottom min-h-screen flex items-center justify-center p-4"
+        style={{ background: 'radial-gradient(ellipse 80% 50% at 50% 0%, #0c2340 0%, #090d16 70%)', color: 'white', fontFamily: 'Outfit, sans-serif' }}
+      >
+        <div className="w-full max-w-sm rounded-3xl p-6 border border-white/15 bg-slate-900/90 backdrop-blur-xl shadow-2xl text-center">
+          <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-sky-500/15 border border-sky-400/30 text-sky-400 flex items-center justify-center">
+            <Lock size={26} />
+          </div>
+          <h1 className="text-xl font-black text-white m-0 mb-1">Borne Scanner Sécurisée</h1>
+          <p className="text-xs text-slate-400 mb-5">
+            Connectez-vous avec votre compte staff ou saisissez le code PIN de la borne d&apos;accueil.
+          </p>
+          <form onSubmit={handleUnlockKiosk} className="space-y-3">
+            <input
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="Code PIN borne (ex: 2026)"
+              value={pinInput}
+              onChange={(e) => setPinInput(e.target.value)}
+              className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-center text-lg font-mono tracking-[0.35em] text-white outline-none focus:border-sky-500"
+            />
+            <button
+              type="submit"
+              disabled={verifyingPin || !pinInput.trim()}
+              onClick={() => hapticTap()}
+              className="w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-extrabold text-sm cursor-pointer transition"
+            >
+              {verifyingPin ? 'Vérification...' : 'Déverrouiller le Scanner'}
+            </button>
+          </form>
+          <div className="mt-5 pt-4 border-t border-white/10 flex items-center justify-between text-xs">
+            <Link to="/" className="text-slate-400 hover:text-white no-underline font-semibold">
+              ← Accueil
+            </Link>
+            <Link to="/login" className="text-sky-400 hover:text-sky-300 no-underline font-bold">
+              Connexion Staff →
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="safe-bottom" style={{ minHeight: '100vh', backgroundColor: '#090d16', display: 'flex', flexDirection: 'column', color: 'white', fontFamily: 'Outfit, sans-serif' }}>

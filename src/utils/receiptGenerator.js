@@ -8,6 +8,8 @@ import jsPDF from 'jspdf';
 import toast from 'react-hot-toast';
 import { formatDA } from './formatters';
 import { loadClubLogoBase64 } from './pdfHelpers';
+import { saveOrSharePdf } from './pdfExportHelper';
+import { isNativePlatform } from './nativeBridge';
 
 export async function generatePDFReceipt(cotisation, autoDownload = false) {
   const toastId = toast.loading('Préparation du reçu...');
@@ -103,9 +105,9 @@ export async function generatePDFReceipt(cotisation, autoDownload = false) {
       { align: 'center' }
     );
 
-    if (autoDownload) {
-      doc.save(`${receiptNumber}.pdf`);
-      toast.success('Reçu téléchargé !', { id: toastId });
+    if (autoDownload || isNativePlatform()) {
+      await saveOrSharePdf(doc, `${receiptNumber}.pdf`);
+      toast.success('Reçu PDF prêt !', { id: toastId });
     } else {
       const pdfBlob = doc.output('blob');
       const pdfUrl = URL.createObjectURL(pdfBlob);

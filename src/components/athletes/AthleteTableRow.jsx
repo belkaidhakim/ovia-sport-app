@@ -4,7 +4,7 @@ import {
   CheckCircle2, Phone, ChevronDown, Timer, QrCode,
   MoreVertical, ShieldCheck, Edit, FileText, Trash2, Clock, RotateCcw
 } from 'lucide-react';
-import { getAgeAndCategory, getCotisationStatus, getSmartAccess } from '../../utils/athleteHelpers';
+import { getAgeAndCategory, getCotisationStatus, getSmartAccess, getCyclePresencesCount } from '../../utils/athleteHelpers';
 import { getSwimmingCategory } from '../../utils/swimmingCategories';
 import { APP_EVENTS, DEFAULT_SESSION_QUOTA } from '../../config/constants';
 
@@ -25,7 +25,7 @@ export default function AthleteTableRow({
   isEntraineur = false
 }) {
   const initiales = `${(athlete.nom?.[0] || '').toUpperCase()}${(athlete.prenom?.[0] || '').toUpperCase()}`;
-  const seancesEffectuees = Array.isArray(athlete.presences) ? athlete.presences.length : 0;
+  const seancesEffectuees = getCyclePresencesCount(athlete);
   const seancesMax = DEFAULT_SESSION_QUOTA || 8;
   const pourcentageSeances = Math.min(100, Math.round((seancesEffectuees / seancesMax) * 100));
 

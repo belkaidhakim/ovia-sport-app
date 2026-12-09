@@ -7,6 +7,7 @@ import jsPDF from 'jspdf';
 import { loadClubLogoBase64 } from './pdfHelpers';
 import { getSwimmingCategory } from './swimmingCategories';
 import { formatName } from './formatters';
+import { saveOrSharePdf } from './pdfExportHelper';
 
 export const generateSwimmingReportPDF = async (athlete, performances = []) => {
   if (!athlete) return;
@@ -253,5 +254,5 @@ export const generateSwimmingReportPDF = async (athlete, performances = []) => {
   doc.text("Le Staff Technique", 30, 275);
   doc.text("Direction du Club (Cachet)", 130, 275);
 
-  doc.save(`Bilan_Natation_${athlete.nom}_${athlete.prenom}.pdf`);
+  await saveOrSharePdf(doc, `Bilan_Natation_${athlete.nom}_${athlete.prenom}.pdf`);
 };

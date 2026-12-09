@@ -13,19 +13,38 @@ import { supabase } from '../supabaseClient';
 // ─── Sélecteurs réutilisables ─────────────────────────────
 const ATHLETE_BASE_SELECT = `
   *,
+  cartes_acces (statut, date_dernier_paiement, quota_reset_at),
+  cotisations (periode_couverte_fin),
+  groupes(id, nom),
+  presences (id, date_scan)
+`;
+
+const ATHLETE_BASE_SELECT_LEGACY = `
+  *,
   cartes_acces (statut, date_dernier_paiement),
   cotisations (periode_couverte_fin),
   groupes(id, nom),
-  presences (id)
+  presences (id, date_scan)
 `;
 
 const ATHLETE_FULL_SELECT = `
   *,
+  cartes_acces (statut, date_dernier_paiement, quota_reset_at),
+  cotisations (montant_paye, date_paiement, periode_couverte_fin),
+  groupes(id, nom),
+  presences (id, date_scan)
+`;
+
+const ATHLETE_FULL_SELECT_LEGACY = `
+  *,
   cartes_acces (statut, date_dernier_paiement),
   cotisations (montant_paye, date_paiement, periode_couverte_fin),
   groupes(id, nom),
-  presences (id)
+  presences (id, date_scan)
 `;
+
+const isMissingQuotaColumn = (err) =>
+  Boolean(err && (err.code === '42703' || err.message?.includes('quota_reset_at')));
 
 // ─── Fonctions de lecture ─────────────────────────────────
 
@@ -34,11 +53,20 @@ const ATHLETE_FULL_SELECT = `
  * @returns {Promise<{ data: Array, error: object|null }>}
  */
 export async function fetchActiveAthletes() {
-  return supabase
+  const res = await supabase
     .from('athletes')
     .select(ATHLETE_BASE_SELECT)
     .eq('est_actif', true)
     .order('date_inscription', { ascending: false });
+
+  if (isMissingQuotaColumn(res.error)) {
+    return supabase
+      .from('athletes')
+      .select(ATHLETE_BASE_SELECT_LEGACY)
+      .eq('est_actif', true)
+      .order('date_inscription', { ascending: false });
+  }
+  return res;
 }
 
 /**
@@ -46,10 +74,18 @@ export async function fetchActiveAthletes() {
  * @returns {Promise<{ data: Array, error: object|null }>}
  */
 export async function fetchAllAthletes() {
-  return supabase
+  const res = await supabase
     .from('athletes')
     .select(ATHLETE_BASE_SELECT)
     .order('date_inscription', { ascending: false });
+
+  if (isMissingQuotaColumn(res.error)) {
+    return supabase
+      .from('athletes')
+      .select(ATHLETE_BASE_SELECT_LEGACY)
+      .order('date_inscription', { ascending: false });
+  }
+  return res;
 }
 
 /**
@@ -75,11 +111,19 @@ export async function fetchArchivedAthletes() {
  * @returns {Promise<{ data: object|null, error: object|null }>}
  */
 export async function fetchAthleteById(id) {
-  return supabase
+  const res = await supabase
     .from('athletes')
     .select(ATHLETE_FULL_SELECT)
     .eq('id', id)
     .single();
+  if (isMissingQuotaColumn(res.error)) {
+    return supabase
+      .from('athletes')
+      .select(ATHLETE_FULL_SELECT_LEGACY)
+      .eq('id', id)
+      .single();
+  }
+  return res;
 }
 
 /**
@@ -88,11 +132,19 @@ export async function fetchAthleteById(id) {
  * @returns {Promise<{ data: object|null, error: object|null }>}
  */
 export async function fetchAthleteByToken(token) {
-  return supabase
+  const res = await supabase
     .from('athletes')
     .select(ATHLETE_FULL_SELECT)
     .eq('token_qr', token)
     .single();
+  if (isMissingQuotaColumn(res.error)) {
+    return supabase
+      .from('athletes')
+      .select(ATHLETE_FULL_SELECT_LEGACY)
+      .eq('token_qr', token)
+      .single();
+  }
+  return res;
 }
 
 // ─── Compteurs rapides (pour la sidebar) ─────────────────

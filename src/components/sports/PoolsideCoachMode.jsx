@@ -20,6 +20,7 @@ import {
   getAthleteStoredPerformances,
   saveAthleteStoredPerformances
 } from '../../utils/swimmingCategories';
+import { hapticSuccess, hapticTap, acquireWakeLock, releaseWakeLock } from '../../utils/nativeBridge';
 
 export default function PoolsideCoachMode({
   groupes = [],
@@ -83,6 +84,7 @@ export default function PoolsideCoachMode({
         next.add(athlete.id);
         return next;
       });
+      hapticSuccess();
       toast.success(`${athlete.prenom} ${athlete.nom?.toUpperCase()} — Présent !`, { icon: '🏊‍♂️', duration: 1800 });
     } catch (err) {
       toast.error('Erreur pointage : ' + (err.message || 'Vérifiez la connexion'));
@@ -104,9 +106,11 @@ export default function PoolsideCoachMode({
   useEffect(() => {
     if (!isRunning) {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      releaseWakeLock();
       return;
     }
 
+    acquireWakeLock();
     startTimestampRef.current = performance.now();
     const tick = (now) => {
       const totalMs = accumulatedMsRef.current + (now - startTimestampRef.current);
@@ -117,10 +121,12 @@ export default function PoolsideCoachMode({
 
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      releaseWakeLock();
     };
   }, [isRunning]);
 
   const handleStartPause = () => {
+    hapticTap();
     if (isRunning) {
       if (startTimestampRef.current !== null) {
         accumulatedMsRef.current += performance.now() - startTimestampRef.current;
@@ -132,6 +138,7 @@ export default function PoolsideCoachMode({
   };
 
   const handleResetStopwatch = () => {
+    hapticTap();
     setIsRunning(false);
     accumulatedMsRef.current = 0;
     startTimestampRef.current = null;
@@ -145,6 +152,7 @@ export default function PoolsideCoachMode({
       toast.error('Démarrez d\'abord le chronomètre (START) !');
       return;
     }
+    hapticTap();
     setCapturedTimes(prev => ({
       ...prev,
       [athleteId]: currentSeconds

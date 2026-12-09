@@ -266,16 +266,16 @@ export function useAthletes() {
     try {
       await resetPresences(athleteId);
       await updateAccessStatus(athleteId, 'ACTIVE');
+      const nowIso = new Date().toISOString();
 
       setAthletes(prev => {
         const updated = prev.map(a => {
           if (a.id !== athleteId) return a;
           return {
             ...a,
-            presences: [],
             cartes_acces: Array.isArray(a.cartes_acces)
-              ? [{ ...a.cartes_acces[0], statut: 'ACTIVE' }]
-              : { ...a.cartes_acces, statut: 'ACTIVE' },
+              ? [{ ...a.cartes_acces[0], statut: 'ACTIVE', quota_reset_at: nowIso }]
+              : { ...a.cartes_acces, statut: 'ACTIVE', quota_reset_at: nowIso },
           };
         });
         cacheAthletes(updated);
@@ -299,16 +299,16 @@ export function useAthletes() {
     try {
       await bulkResetPresences(athleteIds);
       await bulkUpdateAccessStatus(athleteIds, 'ACTIVE');
+      const nowIso = new Date().toISOString();
 
       setAthletes(prev => {
         const updated = prev.map(a => {
           if (!athleteIds.includes(a.id)) return a;
           return {
             ...a,
-            presences: [],
             cartes_acces: Array.isArray(a.cartes_acces)
-              ? [{ ...a.cartes_acces[0], statut: 'ACTIVE' }]
-              : { ...a.cartes_acces, statut: 'ACTIVE' },
+              ? [{ ...a.cartes_acces[0], statut: 'ACTIVE', quota_reset_at: nowIso }]
+              : { ...a.cartes_acces, statut: 'ACTIVE', quota_reset_at: nowIso },
           };
         });
         cacheAthletes(updated);
@@ -355,17 +355,21 @@ export function useAthletes() {
         if (options.resetPresences) {
           await resetPresences(athleteId);
         }
+        const nowIso = new Date().toISOString();
 
         setAthletes(prev => {
           const updated = prev.map(a => {
             if (a.id !== athleteId) return a;
+            const prevCard = Array.isArray(a.cartes_acces) ? a.cartes_acces[0] : a.cartes_acces;
+            const nextCard = {
+              ...prevCard,
+              statut: 'ACTIVE',
+              ...(options.resetPresences ? { quota_reset_at: nowIso } : {}),
+            };
             return {
               ...a,
-              cartes_acces: Array.isArray(a.cartes_acces)
-                ? [{ ...a.cartes_acces[0], statut: 'ACTIVE' }]
-                : { ...a.cartes_acces, statut: 'ACTIVE' },
+              cartes_acces: Array.isArray(a.cartes_acces) ? [nextCard] : nextCard,
               cotisations: newCotis ? [newCotis, ...(a.cotisations || [])] : (a.cotisations || []),
-              presences: options.resetPresences ? [] : (a.presences || []),
             };
           });
           cacheAthletes(updated);
@@ -380,16 +384,16 @@ export function useAthletes() {
       if (action === 'RESET_QUOTA') {
         await resetPresences(athleteId);
         await updateAccessStatus(athleteId, 'ACTIVE');
+        const nowIso = new Date().toISOString();
 
         setAthletes(prev => {
           const updated = prev.map(a => {
             if (a.id !== athleteId) return a;
             return {
               ...a,
-              presences: [],
               cartes_acces: Array.isArray(a.cartes_acces)
-                ? [{ ...a.cartes_acces[0], statut: 'ACTIVE' }]
-                : { ...a.cartes_acces, statut: 'ACTIVE' },
+                ? [{ ...a.cartes_acces[0], statut: 'ACTIVE', quota_reset_at: nowIso }]
+                : { ...a.cartes_acces, statut: 'ACTIVE', quota_reset_at: nowIso },
             };
           });
           cacheAthletes(updated);

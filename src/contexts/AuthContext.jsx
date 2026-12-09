@@ -1,41 +1,128 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import { supabase } from '../supabaseClient';
 import { ROLES, STORAGE_KEYS } from '../config/constants';
 
 const AuthContext = createContext({});
+
+function BootSplash({ showOfflineHint, onBypass }) {
+  return (
+    <div
+      style={{
+        minHeight: '100vh',
+        background: 'radial-gradient(ellipse 80% 50% at 50% 0%, #0c2340 0%, #070d17 70%, #030712 100%)',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: '1.25rem',
+        padding: '1.5rem',
+        color: '#f8fafc',
+        fontFamily: "'Outfit', 'Inter', sans-serif",
+      }}
+    >
+      <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <img
+          src="/logo.jpg"
+          alt="OVIA SPORT"
+          style={{
+            width: '74px',
+            height: '74px',
+            borderRadius: '50%',
+            border: '2px solid rgba(56, 189, 248, 0.5)',
+            objectFit: 'cover',
+            boxShadow: '0 0 30px rgba(14, 165, 233, 0.3)',
+          }}
+        />
+      </div>
+      <div style={{ textAlign: 'center' }}>
+        <div style={{ fontSize: '1.15rem', fontWeight: 900, letterSpacing: '0.12em' }}>OVIA SPORT</div>
+        <div style={{ fontSize: '0.72rem', color: '#38bdf8', fontWeight: 700, letterSpacing: '0.14em', marginTop: '2px' }}>
+          AQUATIC CLUB ERP
+        </div>
+      </div>
+      <div
+        style={{
+          width: '32px',
+          height: '32px',
+          border: '3px solid rgba(56, 189, 248, 0.25)',
+          borderTopColor: '#38bdf8',
+          borderRadius: '50%',
+          animation: 'oviaBootSpin 0.8s linear infinite',
+        }}
+      />
+      {showOfflineHint && (
+        <div style={{ textAlign: 'center', maxWidth: '300px', marginTop: '0.5rem' }}>
+          <p style={{ fontSize: '0.78rem', color: '#94a3b8', marginBottom: '0.75rem' }}>
+            Connexion lente ou réseau indisponible. Vous pouvez continuer en mode hors-ligne.
+          </p>
+          <button
+            type="button"
+            onClick={onBypass}
+            style={{
+              padding: '0.6rem 1.25rem',
+              borderRadius: '12px',
+              background: '#0ea5e9',
+              color: '#fff',
+              fontWeight: 800,
+              fontSize: '0.8rem',
+              border: 'none',
+              cursor: 'pointer',
+            }}
+          >
+            Continuer maintenant
+          </button>
+        </div>
+      )}
+      <style>{`@keyframes oviaBootSpin { to { transform: rotate(360deg); } }`}</style>
+    </div>
+  );
+}
 
 export const AuthProvider = ({ children }) => {
   const [session, setSession] = useState(null);
   const [user, setUser] = useState(null);
   const [role, setRole] = useState(null); // 'admin', 'secretaire', 'entraineur'
   const [loading, setLoading] = useState(true);
+  const [showOfflineHint, setShowOfflineHint] = useState(false);
 
   useEffect(() => {
     let mounted = true;
 
+    // Affiche une option de contournement si le boot réseau dépasse 5 secondes
+    const slowTimer = setTimeout(() => {
+      if (mounted) setShowOfflineHint(true);
+    }, 5000);
+
     async function getSession() {
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      if (mounted) {
-        setSession(session);
-        setUser(session?.user ?? null);
-        if (session?.user) {
-          fetchUserRole(session.user.id);
-        } else {
-          setLoading(false);
+      try {
+        const { data: { session: currentSession } } = await supabase.auth.getSession();
+
+        if (mounted) {
+          setSession(currentSession);
+          setUser(currentSession?.user ?? null);
+          if (currentSession?.user) {
+            await fetchUserRole(currentSession.user.id);
+          } else {
+            setLoading(false);
+          }
         }
+      } catch (err) {
+        console.warn('[AuthContext] getSession error:', err);
+        if (mounted) setLoading(false);
       }
     }
 
     getSession();
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-        if (session?.user) {
-          fetchUserRole(session.user.id);
+      async (_event, nextSession) => {
+        if (!mounted) return;
+        setSession(nextSession);
+        setUser(nextSession?.user ?? null);
+        if (nextSession?.user) {
+          await fetchUserRole(nextSession.user.id);
         } else {
           setRole(null);
           setLoading(false);
@@ -45,28 +132,61 @@ export const AuthProvider = ({ children }) => {
 
     return () => {
       mounted = false;
+      clearTimeout(slowTimer);
       subscription.unsubscribe();
     };
   }, []);
 
   async function fetchUserRole(userId) {
     try {
-      const { data, error } = await supabase
+      // Récupération du rôle + vérification du statut actif/suspendu (avec repli si colonne absente)
+      let profileData = null;
+      let profileError = null;
+
+      const fullRes = await supabase
         .from('profiles')
-        .select('role')
+        .select('role, is_active, statut')
         .eq('id', userId)
         .single();
 
-      if (error) {
-        // Ne jamais accorder de rôle par défaut — rediriger vers login
-        console.error('[AuthContext] Profil utilisateur introuvable:', error.message);
-        setRole(null);
+      if (fullRes.error && (fullRes.error.code === '42703' || fullRes.error.message?.includes('column'))) {
+        const fallbackRes = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', userId)
+          .single();
+        profileData = fallbackRes.data;
+        profileError = fallbackRes.error;
       } else {
-        // Valider que le rôle est connu, sinon null
-        const knownRoles = Object.values(ROLES);
-        const userRole = data?.role;
-        setRole(knownRoles.includes(userRole) ? userRole : null);
+        profileData = fullRes.data;
+        profileError = fullRes.error;
       }
+
+      if (profileError || !profileData) {
+        console.error('[AuthContext] Profil utilisateur introuvable:', profileError?.message);
+        setRole(null);
+        return;
+      }
+
+      // Blocage effectif des comptes suspendus par l'administrateur
+      const isSuspended =
+        profileData.is_active === false ||
+        profileData.statut === 'SUSPENDUE' ||
+        profileData.role === 'inactif';
+
+      if (isSuspended) {
+        console.warn('[AuthContext] Compte staff suspendu — déconnexion forcée.');
+        setRole(null);
+        setUser(null);
+        setSession(null);
+        toast.error("Votre compte a été suspendu par l'administrateur.");
+        await supabase.auth.signOut().catch(() => {});
+        return;
+      }
+
+      const knownRoles = Object.values(ROLES);
+      const userRole = profileData?.role;
+      setRole(knownRoles.includes(userRole) ? userRole : null);
     } catch (err) {
       console.error('[AuthContext] Erreur fetchUserRole:', err);
       setRole(null);
@@ -102,7 +222,14 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider value={value}>
-      {!loading && children}
+      {loading ? (
+        <BootSplash
+          showOfflineHint={showOfflineHint}
+          onBypass={() => setLoading(false)}
+        />
+      ) : (
+        children
+      )}
     </AuthContext.Provider>
   );
 };
