@@ -4,8 +4,8 @@
  * =====================================================
  * Centralise :
  * - La gestion du numéro WhatsApp officiel du club (`club_settings`)
- * - L'extraction/normalisation du numéro parent (+213...)
- * - Les modèles de messages professionnels Administration -> Parents
+ * - La mise à jour automatique du téléphone parent sur la fiche athlète (`athletes`)
+ * - L'édition et la sauvegarde persistante des modèles & messages générés (Supabase + Local)
  * - Les sujets rapides Parents -> Administration (FR / AR)
  */
 
@@ -15,6 +15,7 @@ import { formatWhatsAppPhone, formatDA } from './formatters';
 export const DEFAULT_CLUB_WHATSAPP = '213770719868';
 const CLUB_WA_CACHE_KEY = 'ovia_club_whatsapp_number_v1';
 const WA_SENT_HISTORY_KEY = 'ovia_whatsapp_sent_history_v1';
+const WA_CUSTOM_TEMPLATES_KEY = 'ovia_whatsapp_custom_templates_v1';
 
 /**
  * Récupère le numéro WhatsApp officiel du club (Supabase `club_settings` + cache local)
@@ -72,17 +73,54 @@ export async function saveClubWhatsAppNumber(rawPhone) {
 }
 
 /**
+ * Met à jour directement le numéro de téléphone WhatsApp du parent / de l'adhérent
+ * dans la table `athletes` afin qu'il reste synchronisé partout sur la plateforme.
+ */
+export async function updateAthleteParentPhone(athleteId, rawPhone) {
+  if (!athleteId) throw new Error('Athlète introuvable');
+  const trimmed = String(rawPhone || '').trim();
+  const formatted = formatWhatsAppPhone(trimmed);
+  if (!formatted) {
+    throw new Error('Numéro invalide (ex: 0555 12 34 56 ou +213...)');
+  }
+
+  const { error } = await supabase
+    .from('athletes')
+    .update({ telephone: trimmed })
+    .eq('id', athleteId);
+
+  if (error) throw error;
+
+  return { raw: trimmed, formatted };
+}
+
+/**
  * Extrait et normalise le meilleur numéro WhatsApp parent/adhérent
+ * Priorité : `telephone` (champ principal éditable sur la fiche) -> tuteur -> urgence
  */
 export function getAthleteParentPhone(athlete) {
   if (!athlete) return null;
   const raw =
+    athlete.telephone ||
     athlete.telephone_parent ||
     athlete.telephone_tuteur ||
     athlete.contact_urgence ||
-    athlete.telephone ||
     '';
   return formatWhatsAppPhone(raw);
+}
+
+/**
+ * Retourne le numéro brut affichable pour édition dans le formulaire
+ */
+export function getAthleteRawPhone(athlete) {
+  if (!athlete) return '';
+  return (
+    athlete.telephone ||
+    athlete.telephone_parent ||
+    athlete.telephone_tuteur ||
+    athlete.contact_urgence ||
+    ''
+  );
 }
 
 /**
@@ -105,25 +143,151 @@ export function openWhatsAppChat(phone, message = '') {
 }
 
 /**
- * Journalise localement les derniers messages WhatsApp initiés par l'administration
+ * Remplace les balises dynamiques ({prenom}, {nom}, {groupe}, {matricule}, {portal_url}, {montant})
  */
-export function logWhatsAppDispatch({ athleteId, athleteName, phone, templateId }) {
+export function interpolateWhatsAppMessage(rawText, athlete, { montant = 3000, portalUrl = '' } = {}) {
+  const grp = athlete?.groupes?.nom || athlete?.groupe || 'Section Natation';
+  return String(rawText || '')
+    .replace(/\{prenom\}/gi, athlete?.prenom || '')
+    .replace(/\{nom\}/gi, (athlete?.nom || '').toUpperCase())
+    .replace(/\{groupe\}/gi, grp)
+    .replace(/\{matricule\}/gi, athlete?.token_qr || "Disponible à l'accueil")
+    .replace(/\{portal_url\}/gi, portalUrl || 'https://ovia-sport-app.vercel.app/espace-membre')
+    .replace(/\{montant\}/gi, formatDA(montant));
+}
+
+/**
+ * Charge les modèles personnalisés/modifiés (Supabase `club_settings` + cache local)
+ * Structure : { overrides: { [tplId]: string }, customList: [{ id, label, text, updatedAt }] }
+ */
+export async function fetchSavedWhatsAppTemplates() {
+  let localData = { overrides: {}, customList: [] };
   try {
-    const existing = JSON.parse(localStorage.getItem(WA_SENT_HISTORY_KEY) || '[]');
+    const raw = localStorage.getItem(WA_CUSTOM_TEMPLATES_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        localData = {
+          overrides: parsed.overrides || {},
+          customList: Array.isArray(parsed.customList) ? parsed.customList : [],
+        };
+      }
+    }
+  } catch {}
+
+  try {
+    const { data, error } = await supabase
+      .from('club_settings')
+      .select('value')
+      .eq('key', 'whatsapp_custom_templates')
+      .maybeSingle();
+
+    if (!error && data?.value) {
+      const parsed =
+        typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
+      if (parsed && typeof parsed === 'object') {
+        const merged = {
+          overrides: parsed.overrides || {},
+          customList: Array.isArray(parsed.customList) ? parsed.customList : [],
+        };
+        try {
+          localStorage.setItem(WA_CUSTOM_TEMPLATES_KEY, JSON.stringify(merged));
+        } catch {}
+        return merged;
+      }
+    }
+  } catch {
+    // Repli local silencieux
+  }
+
+  return localData;
+}
+
+/**
+ * Enregistre les modèles personnalisés/modifiés dans `localStorage` ET Supabase `club_settings`
+ */
+export async function saveWhatsAppTemplates(payload) {
+  const normalized = {
+    overrides: payload?.overrides || {},
+    customList: Array.isArray(payload?.customList) ? payload.customList : [],
+  };
+
+  try {
+    localStorage.setItem(WA_CUSTOM_TEMPLATES_KEY, JSON.stringify(normalized));
+  } catch {}
+
+  try {
+    await supabase
+      .from('club_settings')
+      .upsert(
+        { key: 'whatsapp_custom_templates', value: JSON.stringify(normalized) },
+        { onConflict: 'key' }
+      );
+  } catch {
+    // Sauvegarde locale déjà effectuée
+  }
+
+  return normalized;
+}
+
+/**
+ * Lit l'historique des messages WhatsApp enregistrés/envoyés
+ */
+export function getWhatsAppHistory() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(WA_SENT_HISTORY_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Supprime un message de l'historique local
+ */
+export function deleteWhatsAppHistoryItem(id) {
+  try {
+    const next = getWhatsAppHistory().filter((item) => item.id !== id);
+    localStorage.setItem(WA_SENT_HISTORY_KEY, JSON.stringify(next));
+    return next;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Enregistre un message envoyé ou sauvegardé dans l'historique (avec le texte complet)
+ */
+export function logWhatsAppDispatch({
+  athleteId,
+  athleteName,
+  phone,
+  templateId,
+  message = '',
+  status = 'sent', // 'sent' | 'saved'
+}) {
+  try {
+    const existing = getWhatsAppHistory();
     const entry = {
       id: `wa-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
       athleteId,
       athleteName,
       phone,
       templateId,
+      message,
+      status,
       sentAt: new Date().toISOString(),
     };
-    localStorage.setItem(WA_SENT_HISTORY_KEY, JSON.stringify([entry, ...existing].slice(0, 60)));
-  } catch {}
+    const updated = [entry, ...existing].slice(0, 80);
+    localStorage.setItem(WA_SENT_HISTORY_KEY, JSON.stringify(updated));
+    return updated;
+  } catch {
+    return [];
+  }
 }
 
 /**
- * Modèles de messages officiels : Administration -> Parents / Adhérents
+ * Modèles de messages officiels par défaut : Administration -> Parents / Adhérents
  */
 export const ADMIN_WHATSAPP_TEMPLATES = [
   {
@@ -166,7 +330,7 @@ export const ADMIN_WHATSAPP_TEMPLATES = [
     badge: 'Accueil',
     color: '#10b981',
     build: (athlete, { portalUrl }) =>
-      `Bienvenue chez OVIA SPORT 🌊 !\n\nLe dossier et le Badge d'Accès QR de ${athlete?.prenom || ''} ${(athlete?.nom || '').toUpperCase()} sont désormais actifs.\n\n🆔 Matricule : ${athlete?.token_qr || 'Disponible à l\'accueil'}\n📲 Accédez à votre badge numérique, vos chronos et vos documents sur :\n${portalUrl}\n\nÀ très vite au bord du bassin !`,
+      `Bienvenue chez OVIA SPORT 🌊 !\n\nLe dossier et le Badge d'Accès QR de ${athlete?.prenom || ''} ${(athlete?.nom || '').toUpperCase()} sont désormais actifs.\n\n🆔 Matricule : ${athlete?.token_qr || "Disponible à l'accueil"}\n📲 Accédez à votre badge numérique, vos chronos et vos documents sur :\n${portalUrl}\n\nÀ très vite au bord du bassin !`,
   },
   {
     id: 'libre',

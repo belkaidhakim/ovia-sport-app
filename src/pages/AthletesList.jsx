@@ -1121,6 +1121,12 @@ export default function AthletesList() {
         onClose={() => setWhatsappTargets([])}
         recipients={whatsappTargets}
         defaultTemplateId={whatsappTemplate}
+        onPhoneUpdated={(athleteId, newPhone) => {
+          setWhatsappTargets((prev) =>
+            prev.map((a) => (a.id === athleteId ? { ...a, telephone: newPhone } : a))
+          );
+          fetchAthletes();
+        }}
       />
 
       {/* MODALES D'ACTIONS EN MASSE */}
