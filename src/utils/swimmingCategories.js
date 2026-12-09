@@ -7,16 +7,16 @@ import { calculateAge } from './formatters';
 import { supabase } from '../supabaseClient';
 
 /**
- * Liste officielle des catégories d'âge FANA (Fédération Algérienne de Natation)
+ * Liste officielle des catégories d'âge FANA (Fédération Algérienne de Natation — Saison 2026 / 2027)
  */
 export const FANA_CATEGORIES = [
-  { code: 'ECOLE', name: 'École', simpleName: 'ÉCOLE', ageBracket: '2017 et +', label: 'École (2017+)', catBadge: 'CAT: ÉCOLE', color: '#38bdf8', badgeBg: 'rgba(56, 189, 248, 0.15)' },
-  { code: 'POU', name: 'Poussin', simpleName: 'POUSSIN', ageBracket: '2016', label: 'Poussin (2016)', catBadge: 'CAT: POUSSIN', color: '#818cf8', badgeBg: 'rgba(129, 140, 248, 0.15)' },
-  { code: 'BEN', name: 'Benjamin', simpleName: 'BENJAMIN', ageBracket: '2014 - 2015', label: 'Benjamin (2014-2015)', catBadge: 'CAT: BENJAMIN', color: '#34d399', badgeBg: 'rgba(52, 211, 153, 0.15)' },
-  { code: 'MIN', name: 'Minime', simpleName: 'MINIME', ageBracket: '2012 - 2013', label: 'Minime (2012-2013)', catBadge: 'CAT: MINIME', color: '#fbbf24', badgeBg: 'rgba(251, 191, 36, 0.15)' },
-  { code: 'CAD', name: 'Cadet', simpleName: 'CADET', ageBracket: '2010 - 2011', label: 'Cadet (2010-2011)', catBadge: 'CAT: CADET', color: '#fb923c', badgeBg: 'rgba(251, 146, 60, 0.15)' },
-  { code: 'JUN', name: 'Junior', simpleName: 'JUNIOR', ageBracket: '2008 - 2009', label: 'Junior (2008-2009)', catBadge: 'CAT: JUNIOR', color: '#f43f5e', badgeBg: 'rgba(244, 63, 94, 0.15)' },
-  { code: 'SEN', name: 'Senior', simpleName: 'SENIOR', ageBracket: '2007 et avant', label: 'Senior (2007 et avant)', catBadge: 'CAT: SENIOR', color: '#a855f7', badgeBg: 'rgba(168, 85, 247, 0.15)' },
+  { code: 'ECOLE', name: 'École de Natation', simpleName: 'ÉCOLE DE NATATION', ageBracket: '2018 et plus', ageRange: '9 ans et moins', label: 'École de Natation (2018 et +)', catBadge: 'CAT: ÉCOLE', color: '#38bdf8', badgeBg: 'rgba(56, 189, 248, 0.15)' },
+  { code: 'POU', name: 'Poussins', simpleName: 'POUSSINS', ageBracket: '2017', ageRange: '10 ans', label: 'Poussins (2017)', catBadge: 'CAT: POUSSINS', color: '#818cf8', badgeBg: 'rgba(129, 140, 248, 0.15)' },
+  { code: 'BEN', name: 'Benjamins', simpleName: 'BENJAMINS', ageBracket: '2016 - 2015', ageRange: '11 - 12 ans', label: 'Benjamins (2016-2015)', catBadge: 'CAT: BENJAMINS', color: '#34d399', badgeBg: 'rgba(52, 211, 153, 0.15)' },
+  { code: 'MIN', name: 'Minimes', simpleName: 'MINIMES', ageBracket: '2014 - 2013', ageRange: '13 - 14 ans', label: 'Minimes (2014-2013)', catBadge: 'CAT: MINIMES', color: '#fbbf24', badgeBg: 'rgba(251, 191, 36, 0.15)' },
+  { code: 'CAD', name: 'Cadets', simpleName: 'CADETS', ageBracket: '2012 - 2011', ageRange: '15 - 16 ans', label: 'Cadets (2012-2011)', catBadge: 'CAT: CADETS', color: '#fb923c', badgeBg: 'rgba(251, 146, 60, 0.15)' },
+  { code: 'JUN', name: 'Juniors', simpleName: 'JUNIORS', ageBracket: '2010 - 2009', ageRange: '17 - 18 ans', label: 'Juniors (2010-2009)', catBadge: 'CAT: JUNIORS', color: '#f43f5e', badgeBg: 'rgba(244, 63, 94, 0.15)' },
+  { code: 'SEN', name: 'Seniors', simpleName: 'SENIORS', ageBracket: '2008 et moins', ageRange: '19 ans et plus', label: 'Seniors (2008 et moins)', catBadge: 'CAT: SENIORS', color: '#a855f7', badgeBg: 'rgba(168, 85, 247, 0.15)' },
 ];
 
 /**
@@ -42,12 +42,17 @@ export const extractBirthYear = (dateInput) => {
 };
 
 /**
- * Retourne la catégorie officielle de natation selon la formule exacte du club :
- * =SI(D15>=2017;"école";SI(D15=2016;"Poussin";SI(D15>=2014;"Benjamin";SI(D15>=2012;"Minime";SI(D15>=2010;"Cadet";SI(D15>=2008;"Junior";SI(D15<=2007;"Sinior";)))))))
- * 
+ * Retourne la catégorie officielle de natation (Grille Saison 2026 / 2027) :
+ * - École de Natation : 2018 et plus (9 ans et moins)
+ * - Poussins          : 2017 (10 ans)
+ * - Benjamins         : 2016 - 2015 (11 - 12 ans)
+ * - Minimes           : 2014 - 2013 (13 - 14 ans)
+ * - Cadets            : 2012 - 2011 (15 - 16 ans)
+ * - Juniors           : 2010 - 2009 (17 - 18 ans)
+ * - Seniors           : 2008 et moins (19 ans et plus)
+ *
  * @param {string|Date|object} dateOrAthlete - Date de naissance ou objet athlète
  * @param {string} [explicitSexe] - 'M' ou 'F' (optionnel)
- * @returns {{ code: string, fanaCode: string, label: string, shortLabel: string, simpleName: string, catBadge: string, fanaCategory: string, ageBracket: string, birthYear: number|null, age: number|null, sportingAge: number|null, color: string, badgeBg: string }}
  */
 export const getSwimmingCategory = (dateOrAthlete, _explicitSexe = null) => {
   let dateNaissance = dateOrAthlete;
@@ -68,7 +73,8 @@ export const getSwimmingCategory = (dateOrAthlete, _explicitSexe = null) => {
       simpleName: 'N/A',
       catBadge: 'CAT: N/A',
       fanaCategory: 'Non renseignée',
-      ageBracket: '-', 
+      ageBracket: '-',
+      ageRange: '-',
       birthYear: null,
       age: null, 
       sportingAge: null, 
@@ -77,115 +83,112 @@ export const getSwimmingCategory = (dateOrAthlete, _explicitSexe = null) => {
     };
   }
 
-  const currentYear = new Date().getFullYear();
-  const sportingAge = currentYear - birthYear;
+  const seasonRefYear = 2027;
+  const sportingAge = seasonRefYear - birthYear;
   const civilAge = calculateAge(dateNaissance) ?? sportingAge;
 
-  // Logique exacte spécifiée :
-  // D15 >= 2017 -> école
-  // D15 = 2016  -> Poussin
-  // D15 >= 2014 -> Benjamin (2014 - 2015)
-  // D15 >= 2012 -> Minime (2012 - 2013)
-  // D15 >= 2010 -> Cadet (2010 - 2011)
-  // D15 >= 2008 -> Junior (2008 - 2009)
-  // D15 <= 2007 -> Sinior (Senior)
-
-  if (birthYear >= 2017) {
+  if (birthYear >= 2018) {
     return { 
       code: 'ECOLE', 
       fanaCode: 'AVE', 
-      name: 'École',
-      label: 'École (2017+)', 
-      shortLabel: 'École', 
-      simpleName: 'ÉCOLE',
+      name: 'École de Natation',
+      label: 'École de Natation (2018+)', 
+      shortLabel: 'École de Natation', 
+      simpleName: 'ÉCOLE DE NATATION',
       catBadge: 'CAT: ÉCOLE',
-      fanaCategory: 'École',
-      ageBracket: '2017 et +', 
+      fanaCategory: 'École de Natation',
+      ageBracket: '2018 et plus',
+      ageRange: '9 ans et moins',
       birthYear,
       age: civilAge, 
       sportingAge, 
       color: '#38bdf8', 
       badgeBg: 'rgba(56, 189, 248, 0.15)' 
     };
-  } else if (birthYear === 2016) {
+  } else if (birthYear === 2017) {
     return { 
       code: 'POU', 
       fanaCode: 'POU', 
-      name: 'Poussin',
-      label: 'Poussin (2016)', 
-      shortLabel: 'Poussin', 
-      simpleName: 'POUSSIN',
-      catBadge: 'CAT: POUSSIN',
-      fanaCategory: 'Poussin',
-      ageBracket: '2016', 
+      name: 'Poussins',
+      label: 'Poussins (2017)', 
+      shortLabel: 'Poussins', 
+      simpleName: 'POUSSINS',
+      catBadge: 'CAT: POUSSINS',
+      fanaCategory: 'Poussins',
+      ageBracket: '2017',
+      ageRange: '10 ans',
       birthYear,
       age: civilAge, 
       sportingAge, 
       color: '#818cf8', 
       badgeBg: 'rgba(129, 140, 248, 0.15)' 
     };
-  } else if (birthYear >= 2014) {
+  } else if (birthYear >= 2015) {
     return { 
       code: 'BEN', 
       fanaCode: 'BEN', 
-      name: 'Benjamin',
-      label: 'Benjamin (2014-2015)', 
-      shortLabel: 'Benjamin', 
-      simpleName: 'BENJAMIN',
-      catBadge: 'CAT: BENJAMIN',
-      fanaCategory: 'Benjamin',
-      ageBracket: '2014 - 2015', 
+      name: 'Benjamins',
+      label: 'Benjamins (2016-2015)', 
+      shortLabel: 'Benjamins', 
+      simpleName: 'BENJAMINS',
+      catBadge: 'CAT: BENJAMINS',
+      fanaCategory: 'Benjamins',
+      ageBracket: '2016 - 2015',
+      ageRange: '11 - 12 ans',
       birthYear,
       age: civilAge, 
       sportingAge, 
       color: '#34d399', 
       badgeBg: 'rgba(52, 211, 153, 0.15)' 
     };
-  } else if (birthYear >= 2012) {
+  } else if (birthYear >= 2013) {
     return { 
       code: 'MIN', 
       fanaCode: 'MIN', 
-      name: 'Minime',
-      label: 'Minime (2012-2013)', 
-      shortLabel: 'Minime', 
-      simpleName: 'MINIME',
-      catBadge: 'CAT: MINIME',
-      fanaCategory: 'Minime',
-      ageBracket: '2012 - 2013', 
+      name: 'Minimes',
+      label: 'Minimes (2014-2013)', 
+      shortLabel: 'Minimes', 
+      simpleName: 'MINIMES',
+      catBadge: 'CAT: MINIMES',
+      fanaCategory: 'Minimes',
+      ageBracket: '2014 - 2013',
+      ageRange: '13 - 14 ans',
       birthYear,
       age: civilAge, 
       sportingAge, 
       color: '#fbbf24', 
       badgeBg: 'rgba(251, 191, 36, 0.15)' 
     };
-  } else if (birthYear >= 2010) {
+  } else if (birthYear >= 2011) {
     return { 
       code: 'CAD', 
       fanaCode: 'CAD', 
-      name: 'Cadet',
-      label: 'Cadet (2010-2011)', 
-      shortLabel: 'Cadet', 
-      simpleName: 'CADET',
-      catBadge: 'CAT: CADET',
-      fanaCategory: 'Cadet',
-      ageBracket: '2010 - 2011', 
+      name: 'Cadets',
+      label: 'Cadets (2012-2011)', 
+      shortLabel: 'Cadets', 
+      simpleName: 'CADETS',
+      catBadge: 'CAT: CADETS',
+      fanaCategory: 'Cadets',
+      ageBracket: '2012 - 2011',
+      ageRange: '15 - 16 ans',
       birthYear,
       age: civilAge, 
       sportingAge, 
       color: '#fb923c', 
       badgeBg: 'rgba(251, 146, 60, 0.15)' 
     };
-  } else if (birthYear >= 2008) {
+  } else if (birthYear >= 2009) {
     return { 
       code: 'JUN', 
       fanaCode: 'JUN', 
-      name: 'Junior',
-      label: 'Junior (2008-2009)', 
-      shortLabel: 'Junior', 
-      simpleName: 'JUNIOR',
-      catBadge: 'CAT: JUNIOR',
-      fanaCategory: 'Junior',
-      ageBracket: '2008 - 2009', 
+      name: 'Juniors',
+      label: 'Juniors (2010-2009)', 
+      shortLabel: 'Juniors', 
+      simpleName: 'JUNIORS',
+      catBadge: 'CAT: JUNIORS',
+      fanaCategory: 'Juniors',
+      ageBracket: '2010 - 2009',
+      ageRange: '17 - 18 ans',
       birthYear,
       age: civilAge, 
       sportingAge, 
@@ -193,17 +196,18 @@ export const getSwimmingCategory = (dateOrAthlete, _explicitSexe = null) => {
       badgeBg: 'rgba(244, 63, 94, 0.15)' 
     };
   } else {
-    // birthYear <= 2007 : Sinior / Senior
+    // birthYear <= 2008 : Seniors
     return { 
       code: 'SEN', 
       fanaCode: 'SEN', 
-      name: 'Senior',
-      label: 'Senior (<=2007)', 
-      shortLabel: 'Senior', 
-      simpleName: 'SENIOR',
-      catBadge: 'CAT: SENIOR',
-      fanaCategory: 'Senior',
-      ageBracket: '2007 et avant', 
+      name: 'Seniors',
+      label: 'Seniors (2008 et moins)', 
+      shortLabel: 'Seniors', 
+      simpleName: 'SENIORS',
+      catBadge: 'CAT: SENIORS',
+      fanaCategory: 'Seniors',
+      ageBracket: '2008 et moins',
+      ageRange: '19 ans et plus',
       birthYear,
       age: civilAge, 
       sportingAge, 

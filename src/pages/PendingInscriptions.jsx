@@ -1781,13 +1781,13 @@ CREATE POLICY "Admins can delete inscriptions" ON public.inscriptions FOR DELETE
                   onChange={(e) => setNewInscription({ ...newInscription, groupe_nom: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
-                  <option value="École / Éveil Aquatique">École / Éveil Aquatique</option>
-                  <option value="Poussins (9-10 ans)">Poussins (9-10 ans)</option>
-                  <option value="Benjamins (11-12 ans)">Benjamins (11-12 ans)</option>
-                  <option value="Minimes (13-14 ans)">Minimes (13-14 ans)</option>
-                  <option value="Cadets (15-16 ans)">Cadets (15-16 ans)</option>
-                  <option value="Juniors (17-18 ans)">Juniors (17-18 ans)</option>
-                  <option value="Seniors (18+ ans)">Seniors (18+ ans)</option>
+                  <option value="École de Natation (9 ans et moins)">École de Natation (2018+ · 9 ans et moins)</option>
+                  <option value="Poussins (10 ans)">Poussins (2017 · 10 ans)</option>
+                  <option value="Benjamins (11-12 ans)">Benjamins (2016-2015 · 11-12 ans)</option>
+                  <option value="Minimes (13-14 ans)">Minimes (2014-2013 · 13-14 ans)</option>
+                  <option value="Cadets (15-16 ans)">Cadets (2012-2011 · 15-16 ans)</option>
+                  <option value="Juniors (17-18 ans)">Juniors (2010-2009 · 17-18 ans)</option>
+                  <option value="Seniors (19 ans et plus)">Seniors (2008 et moins · 19 ans et plus)</option>
                   <option value="Natation Adulte / Loisir">Natation Adulte / Loisir</option>
                 </select>
               </div>

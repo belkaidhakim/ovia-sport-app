@@ -189,7 +189,7 @@ export default function InsuranceManagement() {
 
   // Calcul automatique de la catégorie d'âge sportive fédérale (FAN — unifié avec swimmingCategories)
   const getAthleteFederalCategory = (dateNaissance) => {
-    if (!dateNaissance) return { age: null, label: 'Seniors (2007 et avant)', code: 'SENIORS' };
+    if (!dateNaissance) return { age: null, label: 'Seniors (2008 et moins)', code: 'SENIORS' };
     const cat = getSwimmingCategory(dateNaissance);
     const codeMap = {
       ECOLE: 'ECOLE',
@@ -202,7 +202,7 @@ export default function InsuranceManagement() {
     };
     return {
       age: cat.age,
-      label: cat.label || 'Seniors (2007 et avant)',
+      label: cat.label || 'Seniors (2008 et moins)',
       code: codeMap[cat.code] || 'SENIORS',
     };
   };

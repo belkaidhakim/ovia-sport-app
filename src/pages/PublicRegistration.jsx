@@ -270,7 +270,7 @@ export default function PublicRegistration() {
     const numDossier = `OVS-${Date.now().toString().slice(-6)}`;
     setDossierNumber(numDossier);
 
-    const cat = categoryInfo?.category || "Seniors (18+ ans)";
+    const cat = categoryInfo?.category || "Seniors (19 ans et plus)";
 
     // Nettoyage des numéros
     const cleanAdultPhone = athletePhone.trim().replace(/\s+/g, "");

@@ -92,20 +92,23 @@ export default function HomePage() {
     return () => { active = false; };
   }, []);
 
-  // Calculateur interactif de catégorie FANA pour les parents
+  // Calculateur interactif de catégorie FANA pour les parents (Grille 2026/2027)
   const detectedCategory = useMemo(() => {
     const yr = parseInt(birthYearInput, 10);
     if (!yr || yr < 1950 || yr > new Date().getFullYear() - 3) return null;
     const cat = getSwimmingCategory(`${yr}-06-15`);
     let recommendedProg = 'apprentissage';
     let recommendedTitle = 'Apprentissage (École de Natation)';
-    if (yr <= 2015 && yr >= 2012) {
-      recommendedProg = 'competition';
-      recommendedTitle = 'Pôle Compétition & Chronométrage';
-    } else if (yr <= 2018 && yr >= 2015) {
+    if (yr >= 2018) {
+      recommendedProg = 'apprentissage';
+      recommendedTitle = 'Apprentissage (École de Natation · 9 ans et moins)';
+    } else if (yr >= 2015) {
       recommendedProg = 'perfectionnement';
       recommendedTitle = 'Perfectionnement (Technique 4 Nages)';
-    } else if (yr < 2012) {
+    } else if (yr >= 2013) {
+      recommendedProg = 'competition';
+      recommendedTitle = 'Pôle Compétition & Chronométrage';
+    } else {
       recommendedProg = 'competition';
       recommendedTitle = 'Élite, Performance & Compétition';
     }
