@@ -18,7 +18,6 @@ import { getSwimmingCategory, getAthleteStoredPerformances, fetchAthleteCloudPer
 import { formatDA } from '../utils/formatters';
 import { loadClubLogoBase64 } from '../utils/pdfHelpers';
 import { saveOrSharePdf } from '../utils/pdfExportHelper';
-import { generateBadgeSheetPDF } from '../utils/badgeSheetPdfGenerator';
 import { portalTranslations } from '../config/portalTranslations';
 import MemberDocumentsSection from '../components/portal/MemberDocumentsSection';
 import {
@@ -68,7 +67,6 @@ export default function MemberPortal() {
   const [showFullscreenQR, setShowFullscreenQR] = useState(false);
   const [selectedPerfEvent, setSelectedPerfEvent] = useState('');
   const [copiedMatricule, setCopiedMatricule] = useState(false);
-  const [isDownloadingBadge, setIsDownloadingBadge] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [clubWhatsapp, setClubWhatsapp] = useState(DEFAULT_CLUB_WHATSAPP);
   const [parentWaMessage, setParentWaMessage] = useState('');
@@ -276,21 +274,6 @@ export default function MemberPortal() {
     setCopiedMatricule(true);
     toast.success(t.copied);
     setTimeout(() => setCopiedMatricule(false), 2000);
-  };
-
-  const handleDownloadBadge = async () => {
-    if (!session) return;
-    setIsDownloadingBadge(true);
-    const toastId = toast.loading(lang === 'ar' ? 'جارٍ تحضير البطاقة...' : 'Génération du badge PDF...');
-    try {
-      await generateBadgeSheetPDF([session], `Badge_Ovia_Sport_${session.nom || 'Adherent'}.pdf`);
-      toast.success(lang === 'ar' ? 'تم تحميل البطاقة بنجاح !' : 'Badge officiel téléchargé !', { id: toastId });
-    } catch (err) {
-      console.error(err);
-      toast.error('Erreur lors du téléchargement du badge', { id: toastId });
-    } finally {
-      setIsDownloadingBadge(false);
-    }
   };
 
   const handleDownloadReceipt = async (cotis) => {
@@ -1077,27 +1060,15 @@ export default function MemberPortal() {
                 </div>
               </div>
 
-              {/* ACTIONS SUR LE BADGE */}
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowFullscreenQR(true)}
-                  className="p-3 rounded-2xl bg-slate-900 border border-slate-700 hover:border-sky-500 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
-                >
-                  <Maximize2 size={15} className="text-sky-400" />
-                  <span>Mode Scanner</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleDownloadBadge}
-                  disabled={isDownloadingBadge}
-                  className="p-3 rounded-2xl bg-slate-900 border border-slate-700 hover:border-sky-500 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
-                >
-                  <Download size={15} className="text-emerald-400" />
-                  <span>{isDownloadingBadge ? 'PDF...' : 'Badge (PDF)'}</span>
-                </button>
-              </div>
+              {/* ACTION SUR LE BADGE */}
+              <button
+                type="button"
+                onClick={() => setShowFullscreenQR(true)}
+                className="w-full p-3 rounded-2xl bg-slate-900 border border-slate-700 hover:border-sky-500 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+              >
+                <Maximize2 size={15} className="text-sky-400" />
+                <span>{t.fullscreenQR}</span>
+              </button>
 
               {/* Bouton Copier Matricule */}
               <button
