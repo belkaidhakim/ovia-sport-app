@@ -2,11 +2,12 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { 
   Upload, Download, Link2, Plus, Printer, Mail,
   ExternalLink, ShieldCheck, ChevronLeft, ChevronRight,
-  ChevronsLeft, ChevronsRight, Trash2, RotateCcw, X
+  ChevronsLeft, ChevronsRight, Trash2, RotateCcw, X, MessageCircle
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import BadgeGenerator from '../components/BadgeGenerator';
+import WhatsAppCommModal from '../components/WhatsAppCommModal';
 import AthletePerformancesModal from '../components/AthletePerformancesModal';
 import ConfirmModal from '../components/ConfirmModal';
 import { detectSiblingGroups } from '../utils/swimmingCategories';
@@ -89,6 +90,34 @@ export default function AthletesList() {
   const [athleteToArchive, setAthleteToArchive] = useState(null);
   const [athleteToRestore, setAthleteToRestore] = useState(null);
   const [athleteToResetPresences, setAthleteToResetPresences] = useState(null);
+  const [whatsappTargets, setWhatsappTargets] = useState([]);
+  const [whatsappTemplate, setWhatsappTemplate] = useState('documents_manquants');
+
+  const openWhatsAppForAthlete = (athlete) => {
+    if (!athlete) return;
+    const hasMissingDocs = !athlete.photo || (!athlete.certificat_medical && !athlete.certificat_medical_valide) || !athlete.extrait_naissance;
+    const cotis = getCotisationStatus(athlete.cotisations, athlete.cartes_acces?.statut);
+    const tpl = cotis.type !== 'paid'
+      ? 'relance_cotisation'
+      : hasMissingDocs
+        ? 'documents_manquants'
+        : 'convocation_seance';
+    setWhatsappTemplate(tpl);
+    setWhatsappTargets([athlete]);
+  };
+
+  const openBulkWhatsApp = () => {
+    const selectedList = athletes.filter((a) => selectedAthletes.includes(a.id));
+    if (selectedList.length === 0) return;
+    const tpl =
+      quickView === 'impayes'
+        ? 'relance_cotisation'
+        : quickView === 'medical'
+          ? 'documents_manquants'
+          : 'convocation_seance';
+    setWhatsappTemplate(tpl);
+    setWhatsappTargets(selectedList);
+  };
 
   const fileInputRef = useRef(null);
 
@@ -828,6 +857,12 @@ export default function AthletesList() {
                     <Printer className="w-3.5 h-3.5" /> Planche Badges CR80
                   </button>
                   <button 
+                    onClick={openBulkWhatsApp}
+                    className="px-2.5 py-1.5 rounded bg-[#25D366] text-slate-950 font-extrabold hover:bg-[#20bd5a] transition flex items-center gap-1 cursor-pointer"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" /> WhatsApp Parents
+                  </button>
+                  <button 
                     onClick={() => setShowBulkMessageModal(true)}
                     className="px-2.5 py-1.5 rounded bg-purple-600 text-white font-bold hover:bg-purple-700 transition flex items-center gap-1 cursor-pointer"
                   >
@@ -876,6 +911,7 @@ export default function AthletesList() {
                       onOpenSmartAccess={(a) => setSmartAccessModalAthlete(a)}
                       onOpenChronos={(a) => setPerformanceAthlete(a)}
                       onOpenBadge={(a) => setSelectedAthleteForBadge(a)}
+                      onOpenWhatsApp={openWhatsAppForAthlete}
                       onArchive={(a) => setAthleteToArchive(a)}
                       onDownloadPdfForm={handleDownloadPdfForm}
                       onResetPresences={(a) => setAthleteToResetPresences(a)}
@@ -934,6 +970,7 @@ export default function AthletesList() {
                         onOpenSmartAccess={(a) => setSmartAccessModalAthlete(a)}
                         onOpenChronos={(a) => setPerformanceAthlete(a)}
                         onOpenBadge={(a) => setSelectedAthleteForBadge(a)}
+                        onOpenWhatsApp={openWhatsAppForAthlete}
                         activeMenuId={activeMenuAthleteId}
                         setActiveMenuId={setActiveMenuAthleteId}
                         onArchive={(a) => setAthleteToArchive(a)}
@@ -1077,6 +1114,14 @@ export default function AthletesList() {
           onClose={() => setPerformanceAthlete(null)}
         />
       )}
+
+      {/* CANAL WHATSAPP ADMINISTRATION -> PARENTS */}
+      <WhatsAppCommModal
+        isOpen={whatsappTargets.length > 0}
+        onClose={() => setWhatsappTargets([])}
+        recipients={whatsappTargets}
+        defaultTemplateId={whatsappTemplate}
+      />
 
       {/* MODALES D'ACTIONS EN MASSE */}
       <BulkGroupModal

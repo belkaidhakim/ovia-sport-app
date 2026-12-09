@@ -7,7 +7,7 @@ import {
   User, Shield, ShieldCheck, Phone, Calendar, Megaphone,
   TrendingUp, Timer, Award, FileText, Waves, Download, 
   Maximize2, Copy, Check, Clock, Sparkles, RefreshCw, X,
-  ArrowRight, Info, Flame, Smartphone
+  ArrowRight, Info, Flame, Smartphone, MessageCircle, Upload, Send
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { 
@@ -20,6 +20,15 @@ import { loadClubLogoBase64 } from '../utils/pdfHelpers';
 import { saveOrSharePdf } from '../utils/pdfExportHelper';
 import { generateBadgeSheetPDF } from '../utils/badgeSheetPdfGenerator';
 import { portalTranslations } from '../config/portalTranslations';
+import MemberDocumentsSection from '../components/portal/MemberDocumentsSection';
+import {
+  DEFAULT_CLUB_WHATSAPP,
+  fetchClubWhatsAppNumber,
+  PARENT_WHATSAPP_TOPICS,
+  openWhatsAppChat,
+  buildWhatsAppUrl,
+} from '../utils/whatsappHelper';
+import { calculateAge } from '../utils/formatters';
 
 const translations = portalTranslations;
 
@@ -61,8 +70,13 @@ export default function MemberPortal() {
   const [copiedMatricule, setCopiedMatricule] = useState(false);
   const [isDownloadingBadge, setIsDownloadingBadge] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [clubWhatsapp, setClubWhatsapp] = useState(DEFAULT_CLUB_WHATSAPP);
+  const [parentWaMessage, setParentWaMessage] = useState('');
 
   useEffect(() => {
+    fetchClubWhatsAppNumber().then((num) => {
+      if (num) setClubWhatsapp(num);
+    });
     if (session?.id) {
       fetchAthleteData(session.id);
       loadPerformances(session.id);
@@ -488,13 +502,27 @@ export default function MemberPortal() {
     });
   }, [performances, availablePerfEvents, selectedPerfEvent]);
 
-  const whatsappRenewalLink = useMemo(() => {
-    const clubPhone = '213770719868';
-    const message = encodeURIComponent(
-      `Bonjour Ovia Sport, je souhaite renouveler la cotisation de ${session?.prenom} ${session?.nom} (Matricule: ${session?.token_qr || '-'}). Pouvez-vous me confirmer les modalités ? Merci !`
-    );
-    return `https://wa.me/${clubPhone}?text=${message}`;
+  const missingDocsCount = useMemo(() => {
+    if (!session) return 0;
+    const age = calculateAge(session.date_naissance);
+    const isMinor = age !== null && age < 18;
+    let missing = 0;
+    if (!session.photo) missing++;
+    if (!session.certificat_medical && !session.certificat_medical_valide) missing++;
+    if (!session.extrait_naissance) missing++;
+    if (isMinor && !session.autorisation_parentale) missing++;
+    return missing;
   }, [session]);
+
+  const whatsappRenewalLink = useMemo(() => {
+    const message = `Bonjour Ovia Sport, je souhaite renouveler la cotisation de ${session?.prenom || ''} ${session?.nom || ''} (Matricule: ${session?.token_qr || '-'}). Pouvez-vous me confirmer les modalités ? Merci !`;
+    return buildWhatsAppUrl(clubWhatsapp, message) || `https://wa.me/${DEFAULT_CLUB_WHATSAPP}`;
+  }, [session, clubWhatsapp]);
+
+  const whatsappLoginHelpLink = useMemo(() => {
+    const message = "Bonjour, j'ai besoin d'aide pour accéder à l'espace adhérent Ovia Sport.";
+    return buildWhatsAppUrl(clubWhatsapp, message) || `https://wa.me/${DEFAULT_CLUB_WHATSAPP}`;
+  }, [clubWhatsapp]);
 
   // ==========================================
   // ÉCRAN 1 : CONNEXION ADHÉRENT MODERNE
@@ -642,7 +670,7 @@ export default function MemberPortal() {
             <div className="mt-8 pt-6 border-t border-slate-800 text-center">
               <p className="text-xs text-slate-400 mb-2">{t.supportHelp}</p>
               <a 
-                href="https://wa.me/213770719868?text=Bonjour,%20j'ai%20besoin%20d'aide%20pour%20acc%C3%A9der%20%C3%A0%20l'espace%20adh%C3%A9rent%20Ovia%20Sport."
+                href={whatsappLoginHelpLink}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-2 text-xs font-extrabold text-emerald-400 hover:text-emerald-300 transition-colors"
@@ -885,6 +913,19 @@ export default function MemberPortal() {
           >
             <Shield size={16} />
             <span>{t.tabCard}</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('documents')}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap cursor-pointer ${activeTab === 'documents' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/25' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}
+          >
+            <Upload size={16} />
+            <span>{t.tabDocs}</span>
+            {missingDocsCount > 0 && (
+              <span className="text-[10px] font-black bg-amber-500 text-slate-950 px-1.5 py-0.5 rounded-full">
+                {missingDocsCount}
+              </span>
+            )}
           </button>
 
           <button
@@ -1156,6 +1197,19 @@ export default function MemberPortal() {
                   <p className="text-xs text-slate-400 mt-2">
                     {medicalValid ? t.medicalHintValid : t.medicalHintMissing}
                   </p>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('documents')}
+                    className="mt-3 w-full py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  >
+                    <Upload size={13} />
+                    <span>
+                      {missingDocsCount > 0
+                        ? (lang === 'ar' ? `رفع وثائقي (${missingDocsCount} ناقصة)` : `Charger mes pièces (${missingDocsCount} manquante${missingDocsCount > 1 ? 's' : ''})`)
+                        : (lang === 'ar' ? 'إدارة ملفي الإداري' : 'Gérer mon dossier administratif')}
+                    </span>
+                  </button>
                 </div>
               </div>
 
@@ -1511,45 +1565,133 @@ export default function MemberPortal() {
         )}
 
         {/* ========================================================= */}
-        {/* ONGLET 5 : HORAIRES & CONTACT                             */}
+        {/* ONGLET 1B : MON DOSSIER & DÉPÔT DE DOCUMENTS              */}
+        {/* ========================================================= */}
+        {activeTab === 'documents' && (
+          <MemberDocumentsSection
+            session={session}
+            lang={lang}
+            clubWhatsapp={clubWhatsapp}
+            groupName={groupInfo.nom}
+            onSessionUpdated={(updated) => {
+              setSession(updated);
+              try {
+                localStorage.setItem('member_session', JSON.stringify(updated));
+              } catch {}
+            }}
+          />
+        )}
+
+        {/* ========================================================= */}
+        {/* ONGLET 5 : HORAIRES & CONTACT WHATSAPP                    */}
         {/* ========================================================= */}
         {activeTab === 'info' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="p-6 rounded-3xl bg-slate-900/80 border border-slate-800">
-              <h3 className="text-base font-black text-white mb-4 flex items-center gap-2">
+            <div className="p-6 rounded-3xl bg-slate-900/80 border border-slate-800 space-y-4">
+              <h3 className="text-base font-black text-white flex items-center gap-2 m-0">
                 <Clock size={18} className="text-sky-400" />
                 {t.receptionHours}
               </h3>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed mb-4">
-                Le secrétariat et l'accueil du club sont à votre disposition pour le règlement des cotisations, le dépôt des certificats médicaux et les questions administratives.
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed m-0">
+                Le secrétariat et l'accueil du club sont à votre disposition pour le règlement des cotisations, le dépôt des justificatifs et toute question administrative.
               </p>
               <div className="p-4 rounded-2xl bg-white/5 border border-white/5 text-xs text-slate-300 font-semibold">
                 {t.receptionDetails}
               </div>
+              <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-between gap-3">
+                <div className="text-xs text-slate-200">
+                  <strong className="block text-sky-400 mb-0.5">
+                    {lang === 'ar' ? 'هل لديك وثائق لرفعها؟' : 'Des pièces à transmettre ?'}
+                  </strong>
+                  {lang === 'ar'
+                    ? 'يمكنك إيداعها مباشرة في تبويب « ملفي والوثائق ».'
+                    : 'Chargez photo, certificat médical ou extrait de naissance directement ici.'}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('documents')}
+                  className="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold shrink-0 cursor-pointer"
+                >
+                  {lang === 'ar' ? 'ملفي' : 'Mon dossier'}
+                </button>
+              </div>
             </div>
 
-            <div className="p-6 rounded-3xl bg-slate-900/80 border border-slate-800">
-              <h3 className="text-base font-black text-white mb-4 flex items-center gap-2">
-                <Phone size={18} className="text-emerald-400" />
-                {t.emergencyContact}
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed mb-4">
-                Pour toute urgence ou question sur votre adhésion, contactez directement l'équipe administrative via WhatsApp.
+            <div className="p-6 rounded-3xl bg-slate-900/80 border border-emerald-500/30 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-base font-black text-white flex items-center gap-2 m-0">
+                  <MessageCircle size={19} className="text-emerald-400" />
+                  {t.emergencyContact}
+                </h3>
+                <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                  +{clubWhatsapp}
+                </span>
+              </div>
+
+              <p className="text-xs text-slate-300 leading-relaxed m-0">
+                {lang === 'ar'
+                  ? 'اختر موضوعاً جاهزاً أو اكتب رسالتك للتواصل المباشر مع إدارة النادي عبر واتساب :'
+                  : "Choisissez un sujet rapide ou rédigez votre message pour échanger directement avec l'administration du club :"}
               </p>
-              <a
-                href={whatsappRenewalLink}
-                target="_blank"
-                rel="noreferrer"
-                className="w-full p-4 rounded-2xl font-extrabold text-sm text-black bg-[#25D366] hover:bg-[#20bd5a] flex items-center justify-center gap-2 transition-all shadow-lg cursor-pointer"
+
+              {/* Sujets rapides Parents -> Administration */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {(PARENT_WHATSAPP_TOPICS[lang] || PARENT_WHATSAPP_TOPICS.fr).map((topic) => (
+                  <button
+                    key={topic.id}
+                    type="button"
+                    onClick={() => setParentWaMessage(topic.build(session, groupInfo.nom))}
+                    className="p-2.5 rounded-xl bg-white/5 hover:bg-emerald-500/15 border border-white/10 hover:border-emerald-500/40 text-left text-xs font-bold text-slate-200 flex items-center gap-2 transition cursor-pointer"
+                  >
+                    <span>{topic.emoji}</span>
+                    <span className="truncate">{topic.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              <textarea
+                rows={4}
+                value={parentWaMessage}
+                onChange={(e) => setParentWaMessage(e.target.value)}
+                placeholder={
+                  lang === 'ar'
+                    ? 'اكتب رسالتك للإدارة هنا...'
+                    : "Écrivez votre message à l'administration ici (ou cliquez un sujet ci-dessus)..."
+                }
+                className="w-full p-3 rounded-2xl bg-slate-950/80 border border-slate-700 text-xs sm:text-sm text-white outline-none focus:border-emerald-500"
+              />
+
+              <button
+                type="button"
+                onClick={() => {
+                  const textToSend =
+                    parentWaMessage.trim() ||
+                    `Bonjour l'administration OVIA SPORT, je vous contacte au sujet de ${session.prenom} ${(session.nom || '').toUpperCase()} (Matricule : ${session.token_qr || session.id}).`;
+                  openWhatsAppChat(clubWhatsapp, textToSend);
+                }}
+                className="w-full p-3.5 rounded-2xl font-extrabold text-sm text-slate-950 bg-[#25D366] hover:bg-[#20bd5a] flex items-center justify-center gap-2 transition-all shadow-lg shadow-emerald-500/20 cursor-pointer"
               >
-                <Phone size={18} />
-                <span>Ouvrir la conversation WhatsApp</span>
-              </a>
+                <Send size={17} />
+                <span>{lang === 'ar' ? 'إرسال إلى الإدارة عبر واتساب' : "Envoyer à l'administration (WhatsApp)"}</span>
+              </button>
             </div>
           </div>
         )}
 
       </main>
+
+      {/* BOUTON FLOTTANT RAPIDE WHATSAPP ADMINISTRATION */}
+      {!showFullscreenQR && activeTab !== 'info' && (
+        <button
+          type="button"
+          onClick={() => setActiveTab('info')}
+          className="fixed right-4 bottom-5 z-40 px-4 py-3 rounded-full bg-[#25D366] hover:bg-[#20bd5a] text-slate-950 font-black text-xs flex items-center gap-2 shadow-2xl shadow-emerald-500/35 cursor-pointer transition-transform active:scale-95"
+          title={t.emergencyContact}
+        >
+          <MessageCircle size={18} />
+          <span className="hidden sm:inline">{lang === 'ar' ? 'تواصل واتساب' : 'WhatsApp Club'}</span>
+        </button>
+      )}
 
       {/* ========================================================= */}
       {/* MODALE QR CODE GÉANT (MODE PASS WALLET HAUTE LUMINOSITÉ)  */}

@@ -11,7 +11,8 @@ import {
   RotateCcw,
   ShieldCheck,
   ShieldAlert,
-  Clock
+  Clock,
+  MessageCircle
 } from 'lucide-react';
 import { getAgeAndCategory, getCotisationStatus, getSmartAccess, getCyclePresencesCount } from '../../utils/athleteHelpers';
 import { getSwimmingCategory } from '../../utils/swimmingCategories';
@@ -26,6 +27,7 @@ export default function AthleteMobileCard({
   onOpenSmartAccess,
   onOpenChronos,
   onOpenBadge,
+  onOpenWhatsApp,
   onArchive,
   onDownloadPdfForm,
   onResetPresences,
@@ -207,7 +209,16 @@ export default function AthleteMobileCard({
       </div>
 
       {/* Ligne 4 : Barre d'actions tactiles (0 menu coupé) */}
-      <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 grid grid-cols-5 gap-1.5">
+      <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 grid grid-cols-6 gap-1">
+        <button
+          type="button"
+          onClick={() => onOpenWhatsApp?.(athlete)}
+          className="py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold flex flex-col items-center justify-center gap-0.5 border-0 cursor-pointer"
+        >
+          <MessageCircle className="w-3.5 h-3.5" />
+          <span>WhatsApp</span>
+        </button>
+
         <button
           type="button"
           onClick={() => onOpenBadge(athlete)}

@@ -15,10 +15,11 @@ export const portalTranslations = {
 
     // Nav
     tabCard: 'Mon Badge & Statut',
+    tabDocs: 'Mon Dossier & Pièces',
     tabPerfs: 'Mes Chronos & PB',
     tabPayments: 'Mes Cotisations & Reçus',
     tabClub: 'Actualités du Club',
-    tabInfo: 'Horaires & Contact',
+    tabInfo: 'Contact & WhatsApp',
     logout: 'Déconnexion',
 
     // Card & Status
@@ -80,7 +81,10 @@ export const portalTranslations = {
     infoTitle: 'Informations Pratiques & Contact',
     receptionHours: 'Accueil & Secrétariat',
     receptionDetails: 'Samedi au Jeudi : 08h30 - 19h00',
-    emergencyContact: 'Assistance Rapide',
+    emergencyContact: 'Canal WhatsApp Administration',
+    docsTitle: 'Mon Dossier Administratif',
+    docsSubtitle: 'Chargez votre photo d\'identité, certificat médical, extrait de naissance ou autorisation parentale directement depuis votre téléphone.',
+    docsNotifyAdmin: 'Prévenir l\'administration sur WhatsApp',
   },
   ar: {
     // Auth
@@ -98,10 +102,11 @@ export const portalTranslations = {
 
     // Nav
     tabCard: 'بطاقتي وحالتي',
+    tabDocs: 'ملفي والوثائق',
     tabPerfs: 'الأوقات القياسية (الكرونو)',
     tabPayments: 'الاشتراكات والوصولات',
     tabClub: 'أخبار النادي',
-    tabInfo: 'المواعيد والتواصل',
+    tabInfo: 'التواصل عبر واتساب',
     logout: 'تسجيل الخروج',
 
     // Card & Status
@@ -163,6 +168,9 @@ export const portalTranslations = {
     infoTitle: 'معلومات عامة وتواصل',
     receptionHours: 'الاستقبال وأمانة النادي',
     receptionDetails: 'من السبت إلى الخميس : 08:30 - 19:00',
-    emergencyContact: 'المساعدة السريعة',
+    emergencyContact: 'قناة التواصل عبر واتساب مع الإدارة',
+    docsTitle: 'ملفي الإداري والوثائق',
+    docsSubtitle: 'قم برفع صورتك الشمسية، الشهادة الطبية، شهادة الميلاد أو الترخيص الأبوي مباشرة من هاتفك.',
+    docsNotifyAdmin: 'إبلاغ الإدارة عبر واتساب',
   }
 };

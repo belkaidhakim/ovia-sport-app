@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../supabaseClient';
 import { toast } from 'react-hot-toast';
@@ -13,9 +13,12 @@ import {
   Save, 
   Eye, 
   EyeOff,
-  Sparkles
+  Sparkles,
+  MessageCircle,
+  QrCode
 } from 'lucide-react';
 import { ROLE_LABELS, CLUB_NAME } from '../config/constants';
+import { fetchClubWhatsAppNumber, saveClubWhatsAppNumber } from '../utils/whatsappHelper';
 
 export default function AdminProfile() {
   const { user, role } = useAuth();
@@ -29,6 +32,53 @@ export default function AdminProfile() {
   // Metadata state
   const [fullName, setFullName] = useState(user?.user_metadata?.full_name || '');
   const [savingProfile, setSavingProfile] = useState(false);
+
+  // Paramètres Club : Canal WhatsApp & PIN Borne Scanner
+  const canManageClubSettings = role === 'admin' || role === 'secretaire';
+  const [clubWhatsapp, setClubWhatsapp] = useState('');
+  const [scannerPin, setScannerPin] = useState('');
+  const [savingClubSettings, setSavingClubSettings] = useState(false);
+
+  useEffect(() => {
+    if (!canManageClubSettings) return;
+    fetchClubWhatsAppNumber().then((num) => setClubWhatsapp(num || ''));
+    supabase
+      .from('club_settings')
+      .select('value')
+      .eq('key', 'scanner_pin')
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data?.value) setScannerPin(String(data.value).replace(/"/g, '').trim());
+      })
+      .catch(() => {});
+  }, [canManageClubSettings]);
+
+  const handleSaveClubSettings = async (e) => {
+    e.preventDefault();
+    setSavingClubSettings(true);
+    try {
+      if (clubWhatsapp.trim()) {
+        const savedPhone = await saveClubWhatsAppNumber(clubWhatsapp.trim());
+        setClubWhatsapp(savedPhone);
+      }
+      if (scannerPin.trim()) {
+        if (scannerPin.trim().length < 4) {
+          toast.error('Le code PIN de la borne doit contenir au moins 4 chiffres.');
+          setSavingClubSettings(false);
+          return;
+        }
+        const { error: pinErr } = await supabase
+          .from('club_settings')
+          .upsert({ key: 'scanner_pin', value: scannerPin.trim() }, { onConflict: 'key' });
+        if (pinErr) throw pinErr;
+      }
+      toast.success('Paramètres WhatsApp Club & Scanner enregistrés !');
+    } catch (err) {
+      toast.error(err.message || 'Erreur lors de la sauvegarde.');
+    } finally {
+      setSavingClubSettings(false);
+    }
+  };
 
   const displayRole = ROLE_LABELS[role] || role || 'Administrateur';
   const email = user?.email || 'Non renseigné';
@@ -228,6 +278,69 @@ export default function AdminProfile() {
               </div>
             </form>
           </div>
+
+          {/* Canal WhatsApp Officiel du Club & Code PIN Borne Scanner */}
+          {canManageClubSettings && (
+            <div className="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-900/50 rounded-2xl p-6 shadow-sm">
+              <div className="flex items-center gap-2 mb-2">
+                <MessageCircle className="w-5 h-5 text-emerald-500" />
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Canal WhatsApp Officiel &amp; Borne Scanner
+                </h3>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-5">
+                Définissez le numéro WhatsApp sur lequel les parents vous contactent depuis le Portail Adhérent, ainsi que le code PIN de déverrouillage de la borne d&apos;accueil.
+              </p>
+
+              <form onSubmit={handleSaveClubSettings} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                      Numéro WhatsApp du Secrétariat
+                    </label>
+                    <input
+                      type="tel"
+                      value={clubWhatsapp}
+                      onChange={(e) => setClubWhatsapp(e.target.value)}
+                      placeholder="Ex: 0770 71 98 68"
+                      className="w-full px-3.5 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:border-emerald-500 outline-none text-slate-900 dark:text-white transition"
+                    />
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Format algérien (05/06/07...) converti automatiquement en +213.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                      <QrCode className="w-3.5 h-3.5 text-sky-500" /> Code PIN Borne Scanner
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={scannerPin}
+                      onChange={(e) => setScannerPin(e.target.value)}
+                      placeholder="Défaut : 2026"
+                      className="w-full px-3.5 py-2 rounded-xl text-sm font-mono bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:border-sky-500 outline-none text-slate-900 dark:text-white transition"
+                    />
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Utilisé sur la tablette d&apos;entrée lorsqu&apos;aucun compte staff n&apos;est connecté.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="submit"
+                    disabled={savingClubSettings}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md shadow-emerald-900/20 transition cursor-pointer disabled:opacity-50"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    {savingClubSettings ? 'Enregistrement...' : 'Enregistrer les paramètres du club'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
 
           {/* Modification du mot de passe */}
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">

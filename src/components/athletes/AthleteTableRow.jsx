@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import {
   CheckCircle2, Phone, ChevronDown, Timer, QrCode,
-  MoreVertical, ShieldCheck, Edit, FileText, Trash2, Clock, RotateCcw
+  MoreVertical, ShieldCheck, Edit, FileText, Trash2, Clock, RotateCcw, MessageCircle
 } from 'lucide-react';
 import { getAgeAndCategory, getCotisationStatus, getSmartAccess, getCyclePresencesCount } from '../../utils/athleteHelpers';
 import { getSwimmingCategory } from '../../utils/swimmingCategories';
@@ -17,6 +17,7 @@ export default function AthleteTableRow({
   onOpenSmartAccess,
   onOpenChronos,
   onOpenBadge,
+  onOpenWhatsApp,
   activeMenuId,
   setActiveMenuId,
   onArchive,
@@ -265,6 +266,14 @@ export default function AthleteTableRow({
           >
             <Timer className="w-3.5 h-3.5" />
             Chronos
+          </button>
+
+          <button
+            onClick={() => onOpenWhatsApp?.(athlete)}
+            title="Contacter le parent sur WhatsApp"
+            className="p-1.5 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/15 transition cursor-pointer"
+          >
+            <MessageCircle className="w-4 h-4" />
           </button>
 
           <button
