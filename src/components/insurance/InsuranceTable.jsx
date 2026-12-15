@@ -172,7 +172,7 @@ export default function InsuranceTable({
 
                   <span
                     className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase shrink-0"
-                    style={{ backgroundColor: st.bg, color: st.color, border: `1px solid ${st.border}` }}
+                    style={{ backgroundColor: st.bg, color: st.color, border: `1px solid ${st.borderColor}` }}
                   >
                     {st.label}
                   </span>

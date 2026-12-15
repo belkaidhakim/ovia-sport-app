@@ -334,13 +334,15 @@ export default function InsuranceManagement() {
     if (athlete) {
       setTargetAthlete(athlete);
       const existing = athlete.assurance;
+      const isExistingExpired =
+        existing?.date_fin && new Date(existing.date_fin).getTime() < new Date().setHours(0, 0, 0, 0);
       setEditingAssurance(existing);
       setSingleForm({
         athlete_id: athlete.id,
         compagnie: existing?.compagnie || 'SAA (Société Nationale d\'Assurance)',
         numero_police: existing?.numero_police || `POL-${athlete.nom?.substring(0, 3).toUpperCase()}-${Date.now().toString().slice(-4)}`,
-        date_debut: existing?.date_debut || new Date().toISOString().split('T')[0],
-        date_fin: existing?.date_fin || new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        date_debut: (!isExistingExpired && existing?.date_debut) || new Date().toISOString().split('T')[0],
+        date_fin: (!isExistingExpired && existing?.date_fin) || new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
         type_couverture: existing?.type_couverture || 'Responsabilité Civile (RC) + Individuelle Accident (IA)',
         montant: existing?.montant !== undefined ? existing.montant : 1500,
         notes: existing?.notes || ''
@@ -374,7 +376,7 @@ export default function InsuranceManagement() {
       return;
     }
 
-    await saveAssurance({
+    const saved = await saveAssurance({
       ...(editingAssurance ? { id: editingAssurance.id } : {}),
       athlete_id: singleForm.athlete_id,
       compagnie: singleForm.compagnie,
@@ -386,7 +388,9 @@ export default function InsuranceManagement() {
       notes: singleForm.notes || ''
     });
 
-    setShowSingleModal(false);
+    if (saved) {
+      setShowSingleModal(false);
+    }
   };
 
   // Soumission souscription groupée
@@ -477,11 +481,13 @@ export default function InsuranceManagement() {
 
   // Ajout express en 1 clic pour un athlète
   const handleQuickAddAthlete = async (athlete) => {
-    const toastId = toast.loading(`Ajout de ${athlete.nom} ${athlete.prenom} à l'assurance...`);
+    const toastId = toast.loading(`Passage de ${athlete.nom} ${athlete.prenom} en Assuré...`);
     try {
       const ok = await quickInsureAthlete(athlete);
       if (ok) {
-        toast.success(`${athlete.nom} ${athlete.prenom} a été ajouté(e) à la liste d'assurance !`, { id: toastId });
+        toast.success(`${athlete.nom} ${athlete.prenom} est maintenant Assuré(e) ✓`, { id: toastId });
+      } else {
+        toast.error("Impossible d'enregistrer l'assurance (vérifiez vos droits ou la table Supabase).", { id: toastId });
       }
     } catch {
       toast.error("Erreur lors de l'ajout à l'assurance", { id: toastId });
@@ -501,7 +507,7 @@ export default function InsuranceManagement() {
     );
 
     if (confirmed) {
-      await deleteAssurance(existing.id);
+      await deleteAssurance(existing.id, athlete.id);
     }
   };
 
