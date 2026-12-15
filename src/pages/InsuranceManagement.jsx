@@ -70,12 +70,17 @@ export default function InsuranceManagement() {
     fetchAthletes(false);
   }, [fetchAthletes]);
 
-  // Synchronisation proactive du lieu de naissance depuis les inscriptions si manquant
+  // Synchronisation proactive du lieu de naissance depuis les inscriptions (1 seule fois par session)
   useEffect(() => {
     const syncMissingLieux = async () => {
       try {
+        if (sessionStorage.getItem('ovia_lieux_synced_v1') === '1') return;
         const missingAthletes = athletes.filter(a => !a.lieu_naissance && a.nom && a.prenom);
-        if (!missingAthletes.length) return;
+        if (!missingAthletes.length) {
+          sessionStorage.setItem('ovia_lieux_synced_v1', '1');
+          return;
+        }
+        sessionStorage.setItem('ovia_lieux_synced_v1', '1');
 
         const { data: inscData, error: inscError } = await supabase
           .from('inscriptions')
@@ -83,6 +88,7 @@ export default function InsuranceManagement() {
           .not('lieu_naissance', 'is', null);
 
         if (!inscError && inscData && inscData.length > 0) {
+          const updates = [];
           for (const ath of missingAthletes) {
             const match = inscData.find(i => 
               i.nom?.trim().toUpperCase() === ath.nom?.trim().toUpperCase() &&
@@ -90,12 +96,18 @@ export default function InsuranceManagement() {
               i.lieu_naissance?.trim()
             );
             if (match && match.lieu_naissance) {
-              await supabase
-                .from('athletes')
-                .update({ lieu_naissance: match.lieu_naissance.trim() })
-                .eq('id', ath.id);
-              ath.lieu_naissance = match.lieu_naissance.trim();
+              const cleanLieu = match.lieu_naissance.trim();
+              ath.lieu_naissance = cleanLieu;
+              updates.push(
+                supabase
+                  .from('athletes')
+                  .update({ lieu_naissance: cleanLieu })
+                  .eq('id', ath.id)
+              );
             }
+          }
+          if (updates.length > 0) {
+            await Promise.allSettled(updates);
           }
         }
       } catch (err) {

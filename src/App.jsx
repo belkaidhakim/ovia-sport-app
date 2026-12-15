@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect, useRef } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { toast } from 'react-hot-toast';
@@ -9,42 +9,115 @@ import ClubProAppShell from './components/ClubProAppShell';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import ProtectedRoute from './guards/ProtectedRoute';
 import { lazyRetry } from './utils/lazyRetry';
-import { AuthProvider } from './contexts/AuthContext';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { WRITE_ROLES, ALL_ADMIN_ROLES } from './config/constants';
 
+// ─── Importeurs réutilisables (lazy + préchargement silencieux) ───────────
+const pageImporters = {
+  Dashboard:           () => import('./pages/Dashboard'),
+  AthletesList:        () => import('./pages/AthletesList'),
+  AthleteForm:         () => import('./pages/AthleteForm'),
+  FinancialDashboard:  () => import('./pages/FinancialDashboard'),
+  Scanner:             () => import('./pages/Scanner'),
+  GroupsManagement:    () => import('./pages/GroupsManagement'),
+  Schedule:            () => import('./pages/Schedule'),
+  SportsTracking:      () => import('./pages/SportsTracking'),
+  InsuranceManagement: () => import('./pages/InsuranceManagement'),
+  AlertsCenter:        () => import('./pages/AlertsCenter'),
+  ArchivesManagement:  () => import('./pages/ArchivesManagement'),
+  UsersManagement:     () => import('./pages/UsersManagement'),
+  AdminProfile:        () => import('./pages/AdminProfile'),
+};
+
 // ─── Lazy loading des pages ────────────────────────────────────────────────
 // lazyRetry évite les erreurs de hash périmé après un déploiement
-const Dashboard            = lazyRetry(() => import('./pages/Dashboard'));
-const AthletesList         = lazyRetry(() => import('./pages/AthletesList'));
-const AthleteForm          = lazyRetry(() => import('./pages/AthleteForm'));
-const FinancialDashboard   = lazyRetry(() => import('./pages/FinancialDashboard'));
-const Scanner              = lazyRetry(() => import('./pages/Scanner'));
+const Dashboard            = lazyRetry(pageImporters.Dashboard);
+const AthletesList         = lazyRetry(pageImporters.AthletesList);
+const AthleteForm          = lazyRetry(pageImporters.AthleteForm);
+const FinancialDashboard   = lazyRetry(pageImporters.FinancialDashboard);
+const Scanner              = lazyRetry(pageImporters.Scanner);
 const Login                = lazyRetry(() => import('./pages/Login'));
 const ResetPassword        = lazyRetry(() => import('./pages/ResetPassword'));
 const UpdatePassword       = lazyRetry(() => import('./pages/UpdatePassword'));
-const UsersManagement      = lazyRetry(() => import('./pages/UsersManagement'));
-const GroupsManagement     = lazyRetry(() => import('./pages/GroupsManagement'));
+const UsersManagement      = lazyRetry(pageImporters.UsersManagement);
+const GroupsManagement     = lazyRetry(pageImporters.GroupsManagement);
 const PublicRegistration   = lazyRetry(() => import('./pages/PublicRegistration'));
 const LandingPage          = lazyRetry(() => import('./pages/LandingPage'));
 const MemberPortal         = lazyRetry(() => import('./pages/MemberPortal'));
-const Schedule             = lazyRetry(() => import('./pages/Schedule'));
-const SportsTracking       = lazyRetry(() => import('./pages/SportsTracking'));
-const InsuranceManagement  = lazyRetry(() => import('./pages/InsuranceManagement'));
-const ArchivesManagement   = lazyRetry(() => import('./pages/ArchivesManagement'));
-const AlertsCenter         = lazyRetry(() => import('./pages/AlertsCenter'));
-const AdminProfile         = lazyRetry(() => import('./pages/AdminProfile'));
+const Schedule             = lazyRetry(pageImporters.Schedule);
+const SportsTracking       = lazyRetry(pageImporters.SportsTracking);
+const InsuranceManagement  = lazyRetry(pageImporters.InsuranceManagement);
+const ArchivesManagement   = lazyRetry(pageImporters.ArchivesManagement);
+const AlertsCenter         = lazyRetry(pageImporters.AlertsCenter);
+const AdminProfile         = lazyRetry(pageImporters.AdminProfile);
 const NotFound             = lazyRetry(() => import('./pages/NotFound'));
 
-// ─── Layout protégé ───────────────────────────────────────────────────────
-function AdminLayout({ children, allowedRoles }) {
+// ─── Loader léger intégré (garde la barre Android & Sidebar visibles) ─────
+function ContentLoader() {
   return (
-    <ProtectedRoute allowedRoles={allowedRoles}>
+    <div className="flex flex-col items-center justify-center min-h-[55vh] gap-3 text-slate-400">
+      <div className="w-8 h-8 rounded-full border-[3px] border-blue-500/25 border-t-blue-500 animate-spin" />
+      <span className="text-xs font-semibold tracking-wide">Chargement du module…</span>
+    </div>
+  );
+}
+
+// ─── Layout admin PERSISTANT (ne démonte jamais l'AppShell entre 2 onglets)
+function PersistentAdminShell() {
+  const { session } = useAuth();
+
+  // Préchargement silencieux en arrière-plan des modules principaux sur mobile/Android
+  useEffect(() => {
+    if (!session) return undefined;
+    const priorityOrder = [
+      pageImporters.AthletesList,
+      pageImporters.Dashboard,
+      pageImporters.FinancialDashboard,
+      pageImporters.InsuranceManagement,
+      pageImporters.AlertsCenter,
+      pageImporters.GroupsManagement,
+      pageImporters.Schedule,
+      pageImporters.SportsTracking,
+      pageImporters.Scanner,
+    ];
+
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (cancelled) return;
+      // Précharge par petits lots sans saturer le CPU mobile
+      const prefetchNext = (idx) => {
+        if (cancelled || idx >= priorityOrder.length) return;
+        Promise.resolve()
+          .then(() => priorityOrder[idx]())
+          .catch(() => {})
+          .finally(() => {
+            if (!cancelled) setTimeout(() => prefetchNext(idx + 1), 180);
+          });
+      };
+      prefetchNext(0);
+    }, 900);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [session]);
+
+  return (
+    <ProtectedRoute allowedRoles={ALL_ADMIN_ROLES}>
       <ClubProAppShell>
-        {children}
+        <Suspense fallback={<ContentLoader />}>
+          <Outlet />
+        </Suspense>
       </ClubProAppShell>
     </ProtectedRoute>
   );
+}
+
+// ─── Garde de rôle interne pour une page dans le Shell persistant ─────────
+function RoleGuard({ allowedRoles, children }) {
+  return <ProtectedRoute allowedRoles={allowedRoles}>{children}</ProtectedRoute>;
 }
 
 // ─── Loader de Suspense ───────────────────────────────────────────────────
@@ -204,105 +277,67 @@ function AppRoutes() {
             {/* Scanner terrain (accès libre pour les agents) */}
             <Route path="/scanner" element={<Scanner />} />
 
-            {/* ── Routes admin protégées ───────────────────────────── */}
-            <Route path="/dashboard" element={
-              <AdminLayout allowedRoles={WRITE_ROLES}>
-                <Dashboard />
-              </AdminLayout>
-            } />
+            {/* ── Routes admin protégées avec AppShell PERSISTANT ──── */}
+            <Route element={<PersistentAdminShell />}>
+              <Route path="/dashboard" element={
+                <RoleGuard allowedRoles={WRITE_ROLES}><Dashboard /></RoleGuard>
+              } />
 
-            {/* Redirections vers onglet inscriptions */}
-            <Route path="/inscriptions-en-attente" element={<Navigate to="/athletes?tab=inscriptions" replace />} />
-            <Route path="/admin/inscriptions"      element={<Navigate to="/athletes?tab=inscriptions" replace />} />
-            <Route path="/inscriptions-admin"      element={<Navigate to="/athletes?tab=inscriptions" replace />} />
+              {/* Redirections vers onglet inscriptions */}
+              <Route path="/inscriptions-en-attente" element={<Navigate to="/athletes?tab=inscriptions" replace />} />
+              <Route path="/admin/inscriptions"      element={<Navigate to="/athletes?tab=inscriptions" replace />} />
+              <Route path="/inscriptions-admin"      element={<Navigate to="/athletes?tab=inscriptions" replace />} />
 
-            {/* Athlètes */}
-            <Route path="/athletes" element={
-              <AdminLayout allowedRoles={ALL_ADMIN_ROLES}>
-                <AthletesList />
-              </AdminLayout>
-            } />
-            <Route path="/athletes/new" element={
-              <AdminLayout allowedRoles={WRITE_ROLES}>
-                <AthleteForm />
-              </AdminLayout>
-            } />
-            <Route path="/athletes/edit/:id" element={
-              <AdminLayout allowedRoles={WRITE_ROLES}>
-                <AthleteForm />
-              </AdminLayout>
-            } />
-            <Route path="/athletes/:id" element={
-              <AdminLayout allowedRoles={WRITE_ROLES}>
-                <AthleteForm />
-              </AdminLayout>
-            } />
+              {/* Athlètes */}
+              <Route path="/athletes" element={<AthletesList />} />
+              <Route path="/athletes/new" element={
+                <RoleGuard allowedRoles={WRITE_ROLES}><AthleteForm /></RoleGuard>
+              } />
+              <Route path="/athletes/edit/:id" element={
+                <RoleGuard allowedRoles={WRITE_ROLES}><AthleteForm /></RoleGuard>
+              } />
+              <Route path="/athletes/:id" element={
+                <RoleGuard allowedRoles={WRITE_ROLES}><AthleteForm /></RoleGuard>
+              } />
 
-            {/* Suivi sportif */}
-            <Route path="/performances" element={
-              <AdminLayout allowedRoles={ALL_ADMIN_ROLES}>
-                <SportsTracking />
-              </AdminLayout>
-            } />
-            <Route path="/suivi-sportif" element={<Navigate to="/performances" replace />} />
+              {/* Suivi sportif */}
+              <Route path="/performances" element={<SportsTracking />} />
+              <Route path="/suivi-sportif" element={<Navigate to="/performances" replace />} />
 
-            {/* Finances */}
-            <Route path="/finances" element={
-              <AdminLayout allowedRoles={WRITE_ROLES}>
-                <FinancialDashboard />
-              </AdminLayout>
-            } />
+              {/* Finances */}
+              <Route path="/finances" element={
+                <RoleGuard allowedRoles={WRITE_ROLES}><FinancialDashboard /></RoleGuard>
+              } />
 
-            {/* Groupes */}
-            <Route path="/groupes" element={
-              <AdminLayout allowedRoles={WRITE_ROLES}>
-                <GroupsManagement />
-              </AdminLayout>
-            } />
+              {/* Groupes */}
+              <Route path="/groupes" element={
+                <RoleGuard allowedRoles={WRITE_ROLES}><GroupsManagement /></RoleGuard>
+              } />
 
-            {/* Assurances */}
-            <Route path="/assurances" element={
-              <AdminLayout allowedRoles={ALL_ADMIN_ROLES}>
-                <InsuranceManagement />
-              </AdminLayout>
-            } />
-            <Route path="/assurance" element={<Navigate to="/assurances" replace />} />
+              {/* Assurances */}
+              <Route path="/assurances" element={<InsuranceManagement />} />
+              <Route path="/assurance" element={<Navigate to="/assurances" replace />} />
 
-            {/* Archives */}
-            <Route path="/archives" element={
-              <AdminLayout allowedRoles={WRITE_ROLES}>
-                <ArchivesManagement />
-              </AdminLayout>
-            } />
-            <Route path="/archive" element={<Navigate to="/archives" replace />} />
+              {/* Archives */}
+              <Route path="/archives" element={
+                <RoleGuard allowedRoles={WRITE_ROLES}><ArchivesManagement /></RoleGuard>
+              } />
+              <Route path="/archive" element={<Navigate to="/archives" replace />} />
 
-            {/* Planning */}
-            <Route path="/planning" element={
-              <AdminLayout allowedRoles={ALL_ADMIN_ROLES}>
-                <Schedule />
-              </AdminLayout>
-            } />
+              {/* Planning */}
+              <Route path="/planning" element={<Schedule />} />
 
-            {/* Utilisateurs (admin uniquement) */}
-            <Route path="/users" element={
-              <AdminLayout allowedRoles={['admin']}>
-                <UsersManagement />
-              </AdminLayout>
-            } />
+              {/* Utilisateurs (admin uniquement) */}
+              <Route path="/users" element={
+                <RoleGuard allowedRoles={['admin']}><UsersManagement /></RoleGuard>
+              } />
 
-            {/* Centre d'alertes & notifications */}
-            <Route path="/alertes" element={
-              <AdminLayout allowedRoles={ALL_ADMIN_ROLES}>
-                <AlertsCenter />
-              </AdminLayout>
-            } />
+              {/* Centre d'alertes & notifications */}
+              <Route path="/alertes" element={<AlertsCenter />} />
 
-            {/* Profil & Sécurité administrateur */}
-            <Route path="/profil" element={
-              <AdminLayout allowedRoles={ALL_ADMIN_ROLES}>
-                <AdminProfile />
-              </AdminLayout>
-            } />
+              {/* Profil & Sécurité administrateur */}
+              <Route path="/profil" element={<AdminProfile />} />
+            </Route>
 
             {/* Page 404 Personnalisée */}
             <Route path="*" element={<NotFound />} />

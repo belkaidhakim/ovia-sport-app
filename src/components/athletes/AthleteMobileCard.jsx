@@ -18,7 +18,7 @@ import { getAgeAndCategory, getCotisationStatus, getSmartAccess, getCyclePresenc
 import { getSwimmingCategory } from '../../utils/swimmingCategories';
 import { APP_EVENTS, DEFAULT_SESSION_QUOTA } from '../../config/constants';
 
-export default function AthleteMobileCard({
+const AthleteMobileCard = React.memo(function AthleteMobileCard({
   athlete,
   isSelected,
   onToggleSelect,
@@ -77,6 +77,8 @@ export default function AthleteMobileCard({
               <img
                 src={athlete.photo}
                 alt={athlete.prenom}
+                loading="lazy"
+                decoding="async"
                 className="w-11 h-11 rounded-xl object-cover border border-slate-200 dark:border-slate-700"
               />
             ) : (
@@ -151,7 +153,7 @@ export default function AthleteMobileCard({
           </a>
         )}
 
-        {(athlete.certificat_medical || athlete.extrait_naissance || athlete.autorisation_parentale) && (
+        {(athlete.has_certificat_medical || athlete.certificat_medical || athlete.has_extrait_naissance || athlete.extrait_naissance || athlete.has_autorisation_parentale || athlete.autorisation_parentale) && (
           <button
             type="button"
             onClick={handleOpenDrawer}
@@ -159,7 +161,11 @@ export default function AthleteMobileCard({
           >
             <FileText className="w-3 h-3" />
             <span>
-              {[athlete.certificat_medical, athlete.extrait_naissance, athlete.autorisation_parentale].filter(Boolean).length}/3 pièces
+              {[
+                athlete.has_certificat_medical || athlete.certificat_medical,
+                athlete.has_extrait_naissance || athlete.extrait_naissance,
+                athlete.has_autorisation_parentale || athlete.autorisation_parentale,
+              ].filter(Boolean).length}/3 pièces
             </span>
           </button>
         )}
@@ -300,5 +306,7 @@ export default function AthleteMobileCard({
       </div>
     </div>
   );
-}
+});
+
+export default AthleteMobileCard;
 

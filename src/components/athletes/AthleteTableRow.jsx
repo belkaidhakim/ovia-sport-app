@@ -8,7 +8,7 @@ import { getAgeAndCategory, getCotisationStatus, getSmartAccess, getCyclePresenc
 import { getSwimmingCategory } from '../../utils/swimmingCategories';
 import { APP_EVENTS, DEFAULT_SESSION_QUOTA } from '../../config/constants';
 
-export default function AthleteTableRow({
+const AthleteTableRow = React.memo(function AthleteTableRow({
   athlete,
   isSelected,
   onToggleSelect,
@@ -73,6 +73,8 @@ export default function AthleteTableRow({
               <img
                 src={athlete.photo}
                 alt={athlete.prenom}
+                loading="lazy"
+                decoding="async"
                 className="w-10 h-10 rounded-full object-cover shrink-0 border border-slate-300 dark:border-slate-700"
               />
             ) : (
@@ -119,10 +121,10 @@ export default function AthleteTableRow({
                       : 'text-slate-400'
                   }`}
                 />
-                {athlete.certificat_medical_valide ? 'Médical OK' : athlete.certificat_medical ? 'Certif reçu' : 'Sans Certif'}
+                {athlete.certificat_medical_valide ? 'Médical OK' : (athlete.has_certificat_medical || athlete.certificat_medical) ? 'Certif reçu' : 'Sans Certif'}
               </button>
 
-              {(athlete.certificat_medical || athlete.extrait_naissance || athlete.autorisation_parentale) && (
+              {(athlete.has_certificat_medical || athlete.certificat_medical || athlete.has_extrait_naissance || athlete.extrait_naissance || athlete.has_autorisation_parentale || athlete.autorisation_parentale) && (
                 <button
                   type="button"
                   onClick={handleOpenDrawer}
@@ -130,7 +132,11 @@ export default function AthleteTableRow({
                   className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hover:bg-sky-100 transition cursor-pointer"
                 >
                   <FileText className="w-3 h-3" />
-                  {[athlete.certificat_medical, athlete.extrait_naissance, athlete.autorisation_parentale].filter(Boolean).length}/3 pièces
+                  {[
+                    athlete.has_certificat_medical || athlete.certificat_medical,
+                    athlete.has_extrait_naissance || athlete.extrait_naissance,
+                    athlete.has_autorisation_parentale || athlete.autorisation_parentale,
+                  ].filter(Boolean).length}/3 pièces
                 </button>
               )}
             </div>
@@ -376,4 +382,6 @@ export default function AthleteTableRow({
       </td>
     </tr>
   );
-}
+});
+
+export default AthleteTableRow;

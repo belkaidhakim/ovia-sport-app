@@ -6,7 +6,7 @@
  * opérations Supabase au service layer (athletes.service.js).
  */
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { STORAGE_KEYS, DEFAULT_COTISATION_MONTANT, COTISATION_VALIDITY_DAYS } from '../config/constants';
 import {
@@ -26,25 +26,51 @@ import {
 import { createCotisation, bulkCreateCotisations, resetPresences, bulkResetPresences } from '../services/finances.service';
 import { supabase } from '../supabaseClient';
 
-export function useAthletes() {
-  const [athletes, setAthletes] = useState(() => {
-    try {
-      const cached = localStorage.getItem(STORAGE_KEYS.CACHED_ATHLETES);
-      return cached ? JSON.parse(cached) : [];
-    } catch {
-      return [];
+// ── Cache mémoire SWR partagé entre tous les modules (Athlètes, Assurances, Chronos, Alertes) ──
+const ATHLETES_CACHE_TTL_MS = 25_000;
+let memoryAthletesCache = null;
+let memoryAthletesTs = 0;
+let inFlightActiveFetch = null;
+
+function readInitialAthletes() {
+  if (Array.isArray(memoryAthletesCache)) return memoryAthletesCache;
+  try {
+    const cached = localStorage.getItem(STORAGE_KEYS.CACHED_ATHLETES);
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (Array.isArray(parsed)) {
+        memoryAthletesCache = parsed;
+        return parsed;
+      }
     }
-  });
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+export function invalidateAthletesCache() {
+  memoryAthletesTs = 0;
+}
+
+export function useAthletes() {
+  const [athletes, setAthletes] = useState(readInitialAthletes);
+  const athletesCountRef = useRef(athletes.length);
+  athletesCountRef.current = athletes.length;
   const [archivedAthletes, setArchivedAthletes] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadingArchived, setLoadingArchived] = useState(false);
   const [error, setError] = useState(null);
 
   // ── Helpers ─────────────────────────────────────────────────────────
   const cacheAthletes = (data) => {
+    const list = Array.isArray(data) ? data : [];
+    memoryAthletesCache = list;
+    memoryAthletesTs = Date.now();
     try {
       // Alléger les données mises en cache dans localStorage (exclure les justificatifs Base64 lourds)
-      const lightweight = (data || []).map((a) => {
+      const lightweight = list.map((a) => {
         if (!a || typeof a !== 'object') return a;
         const {
           certificat_medical: _cm,
@@ -60,24 +86,58 @@ export function useAthletes() {
     }
   };
 
-  // ── Fetch athlètes actifs ──────────────────────────────────────────
-  const fetchAthletes = useCallback(async (includeArchived = false) => {
-    try {
-      setLoading(true);
-      const { data, error: err } = includeArchived
-        ? await fetchAllService()
-        : await fetchActiveAthletes();
+  // ── Fetch athlètes actifs (SWR : zéro flash vide si déjà en cache) ──
+  const fetchAthletes = useCallback(async (includeArchived = false, options = {}) => {
+    const force = Boolean(options?.force);
 
+    // Si cache mémoire encore frais (< 25s) et pas forcé : retour instantané (0 ms)
+    if (
+      !force &&
+      !includeArchived &&
+      Array.isArray(memoryAthletesCache) &&
+      memoryAthletesCache.length > 0 &&
+      Date.now() - memoryAthletesTs < ATHLETES_CACHE_TTL_MS
+    ) {
+      setAthletes(memoryAthletesCache);
+      return;
+    }
+
+    const hasExistingData = athletesCountRef.current > 0;
+    try {
+      if (hasExistingData) {
+        setIsRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+
+      let res;
+      if (includeArchived) {
+        res = await fetchAllService();
+      } else {
+        if (!inFlightActiveFetch || force) {
+          inFlightActiveFetch = fetchActiveAthletes().finally(() => {
+            inFlightActiveFetch = null;
+          });
+        }
+        res = await inFlightActiveFetch;
+      }
+
+      const { data, error: err } = res;
       if (err) throw err;
       setAthletes(data || []);
-      cacheAthletes(data);
+      if (!includeArchived) {
+        cacheAthletes(data);
+      }
       setError(null);
     } catch (err) {
       console.error('[useAthletes] fetchAthletes:', err);
       setError(err.message);
-      toast.error('Erreur lors du chargement des athlètes');
+      if (!hasExistingData) {
+        toast.error('Erreur lors du chargement des athlètes');
+      }
     } finally {
       setLoading(false);
+      setIsRefreshing(false);
     }
   }, []);
 
@@ -105,7 +165,11 @@ export function useAthletes() {
     try {
       const { error: err } = await archiveService(id);
       if (err) throw err;
-      setAthletes(prev => prev.filter(a => a.id !== id));
+      setAthletes(prev => {
+        const next = prev.filter(a => a.id !== id);
+        cacheAthletes(next);
+        return next;
+      });
       toast.success('Membre archivé avec succès');
       return true;
     } catch (err) {
@@ -120,7 +184,7 @@ export function useAthletes() {
       const { error: err } = await restoreService(id);
       if (err) throw err;
       setArchivedAthletes(prev => prev.filter(a => a.id !== id));
-      fetchAthletes();
+      fetchAthletes(false, { force: true });
       toast.success('Membre réactivé avec succès');
       return true;
     } catch (err) {
@@ -136,7 +200,7 @@ export function useAthletes() {
       const { error: err } = await bulkRestoreService(athleteIds);
       if (err) throw err;
       setArchivedAthletes(prev => prev.filter(a => !athleteIds.includes(a.id)));
-      fetchAthletes();
+      fetchAthletes(false, { force: true });
       toast.success(`${athleteIds.length} membre(s) réactivé(s) avec succès`);
       return true;
     } catch (err) {
@@ -152,7 +216,11 @@ export function useAthletes() {
       const { error: err } = await deleteService(id);
       if (err) throw err;
       setArchivedAthletes(prev => prev.filter(a => a.id !== id));
-      setAthletes(prev => prev.filter(a => a.id !== id));
+      setAthletes(prev => {
+        const next = prev.filter(a => a.id !== id);
+        cacheAthletes(next);
+        return next;
+      });
       toast.success('Membre supprimé définitivement');
       return true;
     } catch (err) {
@@ -168,7 +236,11 @@ export function useAthletes() {
       const { error: err } = await bulkDeleteService(athleteIds);
       if (err) throw err;
       setArchivedAthletes(prev => prev.filter(a => !athleteIds.includes(a.id)));
-      setAthletes(prev => prev.filter(a => !athleteIds.includes(a.id)));
+      setAthletes(prev => {
+        const next = prev.filter(a => !athleteIds.includes(a.id));
+        cacheAthletes(next);
+        return next;
+      });
       toast.success(`${athleteIds.length} membre(s) supprimé(s) définitivement`);
       return true;
     } catch (err) {
@@ -181,15 +253,19 @@ export function useAthletes() {
   // ── Statut d'accès ────────────────────────────────────────────────
   /** Met à jour le statut carte d'accès d'un athlète dans l'état local */
   const patchAthleteAccess = (athleteId, newStatus) => {
-    setAthletes(prev => prev.map(a => {
-      if (a.id !== athleteId) return a;
-      return {
-        ...a,
-        cartes_acces: Array.isArray(a.cartes_acces)
-          ? [{ ...a.cartes_acces[0], statut: newStatus }]
-          : { ...a.cartes_acces, statut: newStatus },
-      };
-    }));
+    setAthletes(prev => {
+      const next = prev.map(a => {
+        if (a.id !== athleteId) return a;
+        return {
+          ...a,
+          cartes_acces: Array.isArray(a.cartes_acces)
+            ? [{ ...a.cartes_acces[0], statut: newStatus }]
+            : { ...a.cartes_acces, statut: newStatus },
+        };
+      });
+      cacheAthletes(next);
+      return next;
+    });
   };
 
   const toggleAccessStatus = async (athleteId, currentStatusObj) => {
@@ -217,7 +293,7 @@ export function useAthletes() {
       const { error: err } = await bulkUpdateGroupService(athleteIds, newGroupId, newGroupName);
       if (err) throw err;
       toast.success(`${athleteIds.length} membre(s) réaffecté(s) au groupe « ${newGroupName} »`);
-      fetchAthletes();
+      fetchAthletes(false, { force: true });
       return true;
     } catch (err) {
       console.error('[useAthletes] bulkUpdateGroup:', err);
@@ -232,7 +308,7 @@ export function useAthletes() {
       const { error: err } = await bulkUpdateAccessStatus(athleteIds, newStatus);
       if (err) throw err;
       toast.success(`Accès ${newStatus === 'ACTIVE' ? 'activé' : 'suspendu'} pour ${athleteIds.length} membre(s)`);
-      fetchAthletes();
+      fetchAthletes(false, { force: true });
       return true;
     } catch (err) {
       console.error('[useAthletes] bulkToggleAccess:', err);
@@ -251,7 +327,7 @@ export function useAthletes() {
       await bulkUpdateAccessStatus(athleteIds, 'ACTIVE');
 
       toast.success(`Cotisation validée pour ${athleteIds.length} membre(s) (valable ${COTISATION_VALIDITY_DAYS}j)`);
-      fetchAthletes();
+      fetchAthletes(false, { force: true });
       return true;
     } catch (err) {
       console.error('[useAthletes] bulkValidateCotisation:', err);
@@ -433,6 +509,7 @@ export function useAthletes() {
     athletes,
     archivedAthletes,
     loading,
+    isRefreshing,
     loadingArchived,
     error,
     fetchAthletes,

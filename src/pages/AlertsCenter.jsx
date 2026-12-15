@@ -14,40 +14,42 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
-import { fetchActiveAthletes } from '../services/athletes.service';
+import { useAthletes } from '../hooks/useAthletes';
 import { openWhatsAppChat } from '../utils/whatsappHelper';
 import { toast } from 'react-hot-toast';
 
 export default function AlertsCenter() {
-  const [loading, setLoading] = useState(true);
+  const { athletes, loading: loadingAthletes, fetchAthletes } = useAthletes();
+  const [loadingInscriptions, setLoadingInscriptions] = useState(false);
   const [activeTab, setActiveTab] = useState('all'); // 'all' | 'cotisations' | 'medical' | 'inscriptions'
-  const [athletes, setAthletes] = useState([]);
   const [inscriptions, setInscriptions] = useState([]);
 
-  const loadAlertsData = async () => {
-    setLoading(true);
+  const loadAlertsData = async (force = false) => {
+    setLoadingInscriptions(true);
     try {
-      const [athletesRes, inscriptionsRes] = await Promise.all([
-        fetchActiveAthletes(),
+      const [, inscriptionsRes] = await Promise.all([
+        fetchAthletes(false, { force }),
         supabase
           .from('inscriptions')
-          .select('*')
+          .select('id, nom, prenom, telephone, groupe_souhaite, date_demande, statut')
           .eq('statut', 'EN_ATTENTE')
           .order('date_demande', { ascending: false })
       ]);
 
-      if (athletesRes.data) setAthletes(athletesRes.data);
       if (inscriptionsRes.data) setInscriptions(inscriptionsRes.data);
     } catch (err) {
       console.error('Erreur chargement alertes:', err);
       toast.error('Impossible de charger le centre d\'alertes.');
     } finally {
-      setLoading(false);
+      setLoadingInscriptions(false);
     }
   };
 
+  const loading = loadingAthletes && athletes.length === 0 && loadingInscriptions;
+
   useEffect(() => {
-    loadAlertsData();
+    loadAlertsData(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Analyser et classifier les alertes
@@ -266,7 +268,7 @@ export default function AlertsCenter() {
         </div>
 
         <button
-          onClick={loadAlertsData}
+          onClick={() => loadAlertsData(true)}
           disabled={loading}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/80 text-xs font-bold text-slate-700 dark:text-slate-200 transition cursor-pointer self-start sm:self-auto disabled:opacity-50"
         >

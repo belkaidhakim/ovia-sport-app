@@ -25,34 +25,41 @@ const itemVariants = {
 };
 
 export default function Dashboard() {
-  const [stats, setStats] = useState({
-    total: 0,
-    active: 0,
-    suspended: 0,
-    todayPresences: 0,
-    expectedToday: 0,
-    missingRevenue: 0,
-    absentTodayList: [],
-    expiringSoon: [],
-    expiredList: [],
-    incompleteFiles: [],
-    groupCapacityStats: [],
-    totalCapacity: 0,
-    totalEnrolled: 0,
-    globalFillRate: 0,
-    recent: [],
-    allAthletes: [],
-    dailyPresenceTrend: [],
-    planningToday: [],
-    planningTomorrow: []
-  });
+  const initialCached = dashboardService.getCachedDashboardOverview?.();
 
-  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState(
+    () =>
+      initialCached || {
+        total: 0,
+        active: 0,
+        suspended: 0,
+        todayPresences: 0,
+        expectedToday: 0,
+        missingRevenue: 0,
+        absentTodayList: [],
+        expiringSoon: [],
+        expiredList: [],
+        incompleteFiles: [],
+        groupCapacityStats: [],
+        totalCapacity: 0,
+        totalEnrolled: 0,
+        globalFillRate: 0,
+        recent: [],
+        allAthletes: [],
+        dailyPresenceTrend: [],
+        planningToday: [],
+        planningTomorrow: []
+      }
+  );
 
-  const fetchDashboardData = async () => {
+  const [loading, setLoading] = useState(!initialCached);
+
+  const fetchDashboardData = async (forceRefresh = false) => {
     try {
-      setLoading(true);
-      const data = await dashboardService.getDashboardOverview();
+      if (!dashboardService.getCachedDashboardOverview?.()) {
+        setLoading(true);
+      }
+      const data = await dashboardService.getDashboardOverview({ forceRefresh });
       setStats(data);
     } catch (err) {
       console.error('Erreur chargement dashboard:', err);
@@ -63,7 +70,7 @@ export default function Dashboard() {
   };
 
   useEffect(() => {
-    fetchDashboardData();
+    fetchDashboardData(false);
   }, []);
 
   const handleCopyPublicLink = () => {

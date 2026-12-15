@@ -71,9 +71,11 @@ export default function AthletesList() {
   const [genderFilter, setGenderFilter] = useState('');
   const [quickView, setQuickView] = useState('all'); // 'all' | 'impayes' | 'medical' | 'fratries' | 'decrochage'
 
-  // Pagination
+  // Pagination adaptative (15 cartes sur Android/mobile pour un défilement 60/120Hz fluide)
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(25);
+  const [itemsPerPage, setItemsPerPage] = useState(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 15 : 25
+  );
 
   // Sélections & Actions groupées
   const [selectedAthletes, setSelectedAthletes] = useState([]);
@@ -95,7 +97,10 @@ export default function AthletesList() {
 
   const openWhatsAppForAthlete = (athlete) => {
     if (!athlete) return;
-    const hasMissingDocs = !athlete.photo || (!athlete.certificat_medical && !athlete.certificat_medical_valide) || !athlete.extrait_naissance;
+    const hasMissingDocs =
+      !athlete.photo ||
+      (!athlete.has_certificat_medical && !athlete.certificat_medical && !athlete.certificat_medical_valide) ||
+      (!athlete.has_extrait_naissance && !athlete.extrait_naissance);
     const cotis = getCotisationStatus(athlete.cotisations, athlete.cartes_acces?.statut);
     const tpl = cotis.type !== 'paid'
       ? 'relance_cotisation'
@@ -312,7 +317,7 @@ export default function AthletesList() {
 
       if (error) throw error;
       toast.success(newStatus ? "Certificat médical validé !" : "Certificat médical marqué comme manquant.");
-      fetchAthletes();
+      fetchAthletes(false, { force: true });
     } catch (err) {
       console.error('Erreur certificat médical:', err);
       toast.error("Erreur mise à jour certificat");

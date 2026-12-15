@@ -19,22 +19,99 @@ const parseHoraires = (horairesText) => {
   return [];
 };
 
+const DASHBOARD_ATHLETE_SELECT = `
+  id, nom, prenom, sexe, date_naissance, telephone, groupe, groupe_id,
+  est_actif, date_inscription, certificat_medical_valide,
+  cartes_acces(statut, date_dernier_paiement),
+  cotisations(montant_paye, date_paiement, periode_couverte_fin),
+  presences(date_scan),
+  groupes(id, nom, horaires)
+`;
+
+// Cache mémoire SWR (affichage instantané au retour sur le Dashboard)
+const DASHBOARD_CACHE_TTL_MS = 30_000;
+let cachedDashboardOverview = null;
+let cachedDashboardTs = 0;
+
+export function getCachedDashboardOverview() {
+  return cachedDashboardOverview;
+}
+
+export function invalidateDashboardCache() {
+  cachedDashboardTs = 0;
+}
+
 /**
  * Récupère l'ensemble des données agrégées pour le tableau de bord
+ * (Requêtes parallélisées + zéro transfert de blobs Base64 photos/documents)
  */
-export async function getDashboardOverview() {
-  try {
-    // 1. Récupération des athlètes actifs avec cartes, cotisations, présences et groupes
-    const { data: athletesData, error: athletesError } = await supabase
-      .from('athletes')
-      .select(`*, cartes_acces(statut, date_dernier_paiement), cotisations(montant_paye, date_paiement, periode_couverte_fin), presences(date_scan), groupes(id, nom, horaires)`)
-      .eq('est_actif', true)
-      .order('date_inscription', { ascending: false });
+export async function getDashboardOverview({ forceRefresh = false } = {}) {
+  if (
+    !forceRefresh &&
+    cachedDashboardOverview &&
+    Date.now() - cachedDashboardTs < DASHBOARD_CACHE_TTL_MS
+  ) {
+    return cachedDashboardOverview;
+  }
 
+  try {
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+    sevenDaysAgo.setHours(0, 0, 0, 0);
+
+    // Exécution PARALLÈLE de toutes les requêtes Dashboard (au lieu de 4 séquentielles)
+    const [
+      athletesRes,
+      todayScansRes,
+      weekScansRes,
+      groupesRes,
+      photoIdsRes,
+      certIdsRes,
+    ] = await Promise.all([
+      supabase
+        .from('athletes')
+        .select(DASHBOARD_ATHLETE_SELECT)
+        .eq('est_actif', true)
+        .order('date_inscription', { ascending: false }),
+      supabase
+        .from('presences')
+        .select('athlete_id')
+        .gte('date_scan', todayStart.toISOString()),
+      supabase
+        .from('presences')
+        .select('date_scan, athletes(groupe, groupes(nom))')
+        .gte('date_scan', sevenDaysAgo.toISOString()),
+      supabase
+        .from('groupes')
+        .select('id, nom, capacite_max, athletes(id)'),
+      supabase
+        .from('athletes')
+        .select('id')
+        .eq('est_actif', true)
+        .not('photo', 'is', null)
+        .neq('photo', ''),
+      supabase
+        .from('athletes')
+        .select('id')
+        .eq('est_actif', true)
+        .not('certificat_medical', 'is', null)
+        .neq('certificat_medical', ''),
+    ]);
+
+    const { data: athletesData, error: athletesError } = athletesRes;
     if (athletesError) {
       console.warn('Erreur chargement athlètes dashboard:', athletesError);
       throw athletesError;
     }
+
+    const photoSet = new Set((photoIdsRes.data || []).map((r) => r.id));
+    const certDocSet = new Set((certIdsRes.data || []).map((r) => r.id));
+    const todayScans = todayScansRes.data;
+    const weekScans = weekScansRes.data;
+    const groupesData = groupesRes.data;
 
     let active = 0;
     let suspended = 0;
@@ -85,9 +162,9 @@ export async function getDashboardOverview() {
         }
       }
 
-      // Dossiers incomplets (certificat médical ou photo)
-      const missingCertif = !athlete.certificat_medical_valide && !athlete.certificat_medical_url && !athlete.certificat_medical;
-      const missingPhoto = !athlete.photo && !athlete.photo_url;
+      // Dossiers incomplets (certificat médical ou photo — vérifié via sets d'IDs légers)
+      const missingCertif = !athlete.certificat_medical_valide && !certDocSet.has(athlete.id);
+      const missingPhoto = !photoSet.has(athlete.id);
       if (missingCertif || missingPhoto) {
         incompleteFiles.push({
           ...athlete,
@@ -159,15 +236,7 @@ export async function getDashboardOverview() {
       }
     });
 
-    // 2. Scans d'aujourd'hui
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
-
-    const { data: todayScans } = await supabase
-      .from('presences')
-      .select('athlete_id')
-      .gte('date_scan', todayStart.toISOString());
-
+    // 2. Scans d'aujourd'hui (déjà récupérés en parallèle)
     const todayScansSet = new Set(todayScans?.map(p => p.athlete_id) || []);
     const uniqueTodayAthletes = todayScansSet.size;
 
@@ -216,16 +285,7 @@ export async function getDashboardOverview() {
       }
     });
 
-    // 4. Scans des 7 derniers jours pour les courbes de tendance
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
-    sevenDaysAgo.setHours(0, 0, 0, 0);
-
-    const { data: weekScans } = await supabase
-      .from('presences')
-      .select(`date_scan, athletes(groupe, groupes(nom))`)
-      .gte('date_scan', sevenDaysAgo.toISOString());
-
+    // 4. Scans des 7 derniers jours pour les courbes de tendance (déjà récupérés en parallèle)
     const dailyTrendMap = {};
     for (let i = 6; i >= 0; i--) {
       const d = new Date();
@@ -261,11 +321,7 @@ export async function getDashboardOverview() {
       }
     });
 
-    // 5. Statistiques de remplissage des groupes
-    const { data: groupesData } = await supabase
-      .from('groupes')
-      .select('id, nom, capacite_max, athletes(id)');
-
+    // 5. Statistiques de remplissage des groupes (déjà récupérés en parallèle)
     let totalCapacity = 0;
     let totalEnrolled = 0;
     const groupCapacityStats = (groupesData || []).map(g => {
@@ -279,7 +335,7 @@ export async function getDashboardOverview() {
 
     const globalFillRate = totalCapacity > 0 ? Math.min(100, Math.round((totalEnrolled / totalCapacity) * 100)) : 0;
 
-    return {
+    const overview = {
       total: athletesData?.length || 0,
       active,
       suspended,
@@ -301,6 +357,10 @@ export async function getDashboardOverview() {
       planningToday: Array.from(planningTodayMap.values()).sort((a, b) => a.heure.localeCompare(b.heure)),
       planningTomorrow: Array.from(planningTomorrowMap.values()).sort((a, b) => a.heure.localeCompare(b.heure))
     };
+
+    cachedDashboardOverview = overview;
+    cachedDashboardTs = Date.now();
+    return overview;
   } catch (error) {
     console.error('Erreur getDashboardOverview:', error);
     throw error;

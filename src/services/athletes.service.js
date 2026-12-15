@@ -11,8 +11,24 @@
 import { supabase } from '../supabaseClient';
 
 // ─── Sélecteurs réutilisables ─────────────────────────────
+// Colonnes légères pour les listes : EXCLUT volontairement les 3 gros blobs Base64
+// (`certificat_medical`, `extrait_naissance`, `autorisation_parentale`) qui peuvent peser
+// plusieurs dizaines de Mo cumulés sur Android. Les pièces complètes sont chargées à la
+// demande dans AthleteQuickDrawer et AthleteForm.
+const ATHLETE_LIST_COLUMNS = `
+  id, nom, prenom, sexe, date_naissance, lieu_naissance,
+  telephone, contact_urgence, groupe, groupe_id, numero_licence,
+  est_actif, date_inscription, token_qr, certificat_medical_valide, photo
+`;
+
+const ATHLETE_LIST_COLUMNS_MINIMAL = `
+  id, nom, prenom, sexe, date_naissance, telephone,
+  groupe, groupe_id, est_actif, date_inscription, token_qr,
+  certificat_medical_valide, photo
+`;
+
 const ATHLETE_BASE_SELECT = `
-  *,
+  ${ATHLETE_LIST_COLUMNS},
   cartes_acces (statut, date_dernier_paiement, quota_reset_at),
   cotisations (periode_couverte_fin),
   groupes(id, nom),
@@ -20,7 +36,7 @@ const ATHLETE_BASE_SELECT = `
 `;
 
 const ATHLETE_BASE_SELECT_LEGACY = `
-  *,
+  ${ATHLETE_LIST_COLUMNS_MINIMAL},
   cartes_acces (statut, date_dernier_paiement),
   cotisations (periode_couverte_fin),
   groupes(id, nom),
@@ -43,70 +59,140 @@ const ATHLETE_FULL_SELECT_LEGACY = `
   presences (id, date_scan)
 `;
 
-const isMissingQuotaColumn = (err) =>
-  Boolean(err && (err.code === '42703' || err.message?.includes('quota_reset_at')));
+const isMissingColumnError = (err) =>
+  Boolean(
+    err &&
+      (err.code === '42703' ||
+        err.message?.includes('quota_reset_at') ||
+        err.message?.includes('column'))
+  );
+
+/**
+ * Récupère uniquement les IDs des athlètes ayant déposé chaque pièce administrative
+ * (sans télécharger les Mo de Base64) afin d'afficher instantanément le badge `X/3 pièces`.
+ */
+async function fetchDocumentPresenceSets(onlyActive = true) {
+  const buildQuery = (col) => {
+    let q = supabase.from('athletes').select('id').not(col, 'is', null).neq(col, '');
+    if (onlyActive) q = q.eq('est_actif', true);
+    return q;
+  };
+
+  try {
+    const [certRes, extraitRes, authRes] = await Promise.all([
+      buildQuery('certificat_medical'),
+      buildQuery('extrait_naissance'),
+      buildQuery('autorisation_parentale'),
+    ]);
+    return {
+      cert: new Set((certRes.data || []).map((r) => r.id)),
+      extrait: new Set((extraitRes.data || []).map((r) => r.id)),
+      auth: new Set((authRes.data || []).map((r) => r.id)),
+    };
+  } catch {
+    return { cert: new Set(), extrait: new Set(), auth: new Set() };
+  }
+}
+
+function attachDocFlags(rows, sets) {
+  if (!Array.isArray(rows) || !sets) return rows || [];
+  return rows.map((a) => ({
+    ...a,
+    has_certificat_medical: Boolean(a.certificat_medical) || sets.cert.has(a.id),
+    has_extrait_naissance: Boolean(a.extrait_naissance) || sets.extrait.has(a.id),
+    has_autorisation_parentale: Boolean(a.autorisation_parentale) || sets.auth.has(a.id),
+  }));
+}
 
 // ─── Fonctions de lecture ─────────────────────────────────
 
 /**
- * Récupère tous les athlètes actifs avec leurs relations.
+ * Récupère tous les athlètes actifs avec leurs relations (sans les blobs Base64 des documents).
  * @returns {Promise<{ data: Array, error: object|null }>}
  */
 export async function fetchActiveAthletes() {
-  const res = await supabase
-    .from('athletes')
-    .select(ATHLETE_BASE_SELECT)
-    .eq('est_actif', true)
-    .order('date_inscription', { ascending: false });
+  const [res, docSets] = await Promise.all([
+    supabase
+      .from('athletes')
+      .select(ATHLETE_BASE_SELECT)
+      .eq('est_actif', true)
+      .order('date_inscription', { ascending: false }),
+    fetchDocumentPresenceSets(true),
+  ]);
 
-  if (isMissingQuotaColumn(res.error)) {
-    return supabase
+  if (isMissingColumnError(res.error)) {
+    const fallbackRes = await supabase
       .from('athletes')
       .select(ATHLETE_BASE_SELECT_LEGACY)
       .eq('est_actif', true)
       .order('date_inscription', { ascending: false });
+    if (fallbackRes.error) return fallbackRes;
+    return { ...fallbackRes, data: attachDocFlags(fallbackRes.data, docSets) };
   }
-  return res;
+
+  if (res.error) return res;
+  return { ...res, data: attachDocFlags(res.data, docSets) };
 }
 
 /**
- * Récupère tous les athlètes (actifs + archivés).
+ * Récupère tous les athlètes (actifs + archivés) sans les blobs Base64.
  * @returns {Promise<{ data: Array, error: object|null }>}
  */
 export async function fetchAllAthletes() {
-  const res = await supabase
-    .from('athletes')
-    .select(ATHLETE_BASE_SELECT)
-    .order('date_inscription', { ascending: false });
+  const [res, docSets] = await Promise.all([
+    supabase
+      .from('athletes')
+      .select(ATHLETE_BASE_SELECT)
+      .order('date_inscription', { ascending: false }),
+    fetchDocumentPresenceSets(false),
+  ]);
 
-  if (isMissingQuotaColumn(res.error)) {
-    return supabase
+  if (isMissingColumnError(res.error)) {
+    const fallbackRes = await supabase
       .from('athletes')
       .select(ATHLETE_BASE_SELECT_LEGACY)
       .order('date_inscription', { ascending: false });
+    if (fallbackRes.error) return fallbackRes;
+    return { ...fallbackRes, data: attachDocFlags(fallbackRes.data, docSets) };
   }
-  return res;
+
+  if (res.error) return res;
+  return { ...res, data: attachDocFlags(res.data, docSets) };
 }
 
 /**
- * Récupère les athlètes archivés (est_actif = false).
+ * Récupère les athlètes archivés (est_actif = false) sans les blobs Base64.
  * @returns {Promise<{ data: Array, error: object|null }>}
  */
 export async function fetchArchivedAthletes() {
-  return supabase
+  const res = await supabase
     .from('athletes')
     .select(`
-      *,
+      ${ATHLETE_LIST_COLUMNS},
       cartes_acces (statut, date_dernier_paiement),
       cotisations (periode_couverte_fin, date_paiement, montant_paye),
       groupes(id, nom)
     `)
     .eq('est_actif', false)
     .order('date_inscription', { ascending: false });
+
+  if (isMissingColumnError(res.error)) {
+    return supabase
+      .from('athletes')
+      .select(`
+        ${ATHLETE_LIST_COLUMNS_MINIMAL},
+        cartes_acces (statut, date_dernier_paiement),
+        cotisations (periode_couverte_fin, date_paiement, montant_paye),
+        groupes(id, nom)
+      `)
+      .eq('est_actif', false)
+      .order('date_inscription', { ascending: false });
+  }
+  return res;
 }
 
 /**
- * Récupère un athlète par son ID.
+ * Récupère un athlète par son ID (avec tous ses documents Base64).
  * @param {string} id
  * @returns {Promise<{ data: object|null, error: object|null }>}
  */
@@ -116,7 +202,7 @@ export async function fetchAthleteById(id) {
     .select(ATHLETE_FULL_SELECT)
     .eq('id', id)
     .single();
-  if (isMissingQuotaColumn(res.error)) {
+  if (isMissingColumnError(res.error)) {
     return supabase
       .from('athletes')
       .select(ATHLETE_FULL_SELECT_LEGACY)
@@ -137,7 +223,7 @@ export async function fetchAthleteByToken(token) {
     .select(ATHLETE_FULL_SELECT)
     .eq('token_qr', token)
     .single();
-  if (isMissingQuotaColumn(res.error)) {
+  if (isMissingColumnError(res.error)) {
     return supabase
       .from('athletes')
       .select(ATHLETE_FULL_SELECT_LEGACY)

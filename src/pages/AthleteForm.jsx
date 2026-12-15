@@ -14,6 +14,8 @@ import { useGroupes } from "../hooks/useGroupes";
 import { compressImageFile } from "../utils/imageCompressor";
 import { getSwimmingCategory } from "../utils/swimmingCategories";
 import { uploadAthleteMedia } from "../utils/storageHelper";
+import { invalidateAthletesCache } from "../hooks/useAthletes";
+import { invalidateDashboardCache } from "../services/dashboard.service";
 
 export default function AthleteForm() {
   const navigate = useNavigate();
@@ -297,6 +299,8 @@ export default function AthleteForm() {
         toast.success("Athlète enregistré avec succès !");
       }
 
+      invalidateAthletesCache();
+      invalidateDashboardCache();
       navigate("/athletes");
     } catch (error) {
       console.error("Error saving athlete:", error);
