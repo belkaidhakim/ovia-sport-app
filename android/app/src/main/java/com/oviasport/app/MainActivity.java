@@ -40,12 +40,16 @@ public class MainActivity extends BridgeActivity {
             });
         }
 
-        // Optimisations natives WebView Android : audio Scanner instantané, zéro glow overscroll, zéro zoom accidentel
+        // Optimisations natives WebView Android : échelle 1:1 stricte, zéro zoom système déformant, audio Scanner instantané
         if (this.bridge != null && this.bridge.getWebView() != null) {
             android.webkit.WebView webView = this.bridge.getWebView();
             webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
             webView.setHorizontalScrollBarEnabled(false);
+            webView.setInitialScale(0);
             WebSettings settings = webView.getSettings();
+            settings.setTextZoom(100);
+            settings.setUseWideViewPort(true);
+            settings.setLoadWithOverviewMode(true);
             settings.setMediaPlaybackRequiresUserGesture(false);
             settings.setDomStorageEnabled(true);
             settings.setDatabaseEnabled(true);

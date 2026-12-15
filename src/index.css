@@ -1,5 +1,9 @@
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap');
 
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 :root, [data-theme="dark"], html.dark, .dark {
   /* Thème Exécutif Slate & Bleu Royal (Harmonisé avec ClubProAppShell) */
   --bg-primary: #090d16;
@@ -110,11 +114,23 @@
   --shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.10);
 }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  -webkit-tap-highlight-color: transparent;
+@layer base {
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  svg {
+    max-width: 100%;
+  }
 }
 
 html, body {
