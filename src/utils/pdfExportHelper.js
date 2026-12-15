@@ -64,3 +64,122 @@ export async function saveOrSharePdf(doc, filename) {
   doc.save(safeName);
   return true;
 }
+
+/**
+ * Convertit une Data URL (ex: data:application/pdf;base64,...) en Blob + Object URL
+ * (évite le blocage Chrome sur les `data:` dans iframe / target="_blank").
+ * @param {string} dataUrl
+ * @returns {{ blob: Blob, url: string } | null}
+ */
+export function dataUrlToObjectUrl(dataUrl) {
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) return null;
+  try {
+    const [header, base64Part] = dataUrl.split(',');
+    if (!base64Part) return null;
+    const mimeMatch = header.match(/data:([^;]+);/i);
+    const mime = mimeMatch ? mimeMatch[1] : 'application/pdf';
+    const binary = atob(base64Part);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const blob = new Blob([bytes], { type: mime });
+    return { blob, url: URL.createObjectURL(blob) };
+  } catch (err) {
+    console.warn('[pdfExportHelper] dataUrlToObjectUrl error:', err);
+    return null;
+  }
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const res = String(reader.result || '');
+      resolve(res.includes(',') ? res.split(',')[1] : res);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+/**
+ * Ouvre ou partage un document (PDF ou image) depuis une Data URL ou une URL HTTPS.
+ * - Sur Android APK natif : écrit dans le cache Capacitor et ouvre le sélecteur Android (Lecteur PDF, Drive, Imprimer, WhatsApp).
+ * - Sur navigateur PC / Mobile : convertit en Blob URL si besoin et ouvre dans un onglet ou déclenche le téléchargement.
+ * @param {string} src
+ * @param {string} filename
+ * @param {{ forceDownload?: boolean }} [options]
+ */
+export async function openOrDownloadDocument(src, filename = 'Document_Ovia_Sport.pdf', options = {}) {
+  if (!src) return false;
+  const isPdf = typeof src === 'string' && (src.startsWith('data:application/pdf') || /\.pdf(\?|$)/i.test(src));
+  const safeName = isPdf
+    ? sanitizePdfFilename(filename)
+    : String(filename || 'Document_Ovia_Sport.jpg').replace(/[^a-zA-Z0-9._-]/g, '_');
+
+  // 1. APK Android natif (Capacitor Filesystem + Share)
+  if (Capacitor.isNativePlatform()) {
+    try {
+      let base64Data = null;
+      if (src.startsWith('data:')) {
+        base64Data = src.includes(',') ? src.split(',')[1] : src;
+      } else if (/^https?:\/\//i.test(src)) {
+        const resp = await fetch(src);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const blob = await resp.blob();
+        base64Data = await blobToBase64(blob);
+      }
+
+      if (base64Data) {
+        const writeRes = await Filesystem.writeFile({
+          path: safeName,
+          data: base64Data,
+          directory: Directory.Cache,
+        });
+
+        await Share.share({
+          title: safeName.replace(/\.[^.]+$/, '').replace(/_/g, ' '),
+          text: 'Document dossier adhérent OVIA SPORT',
+          url: writeRes.uri,
+          dialogTitle: 'Ouvrir avec un lecteur PDF ou partager',
+        });
+        return true;
+      }
+    } catch (err) {
+      const msg = String(err?.message || '').toLowerCase();
+      if (msg.includes('cancel') || msg.includes('dismiss')) return false;
+      console.warn('[pdfExportHelper] Native open fallback:', err);
+    }
+  }
+
+  // 2. Navigateur Web (PC & Mobile)
+  const converted = src.startsWith('data:') ? dataUrlToObjectUrl(src) : null;
+  const targetUrl = converted ? converted.url : src;
+
+  if (options.forceDownload) {
+    const link = document.createElement('a');
+    link.href = targetUrl;
+    link.download = safeName;
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  } else {
+    const win = window.open(targetUrl, '_blank', 'noopener,noreferrer');
+    if (!win) {
+      // Si bloqué par popup blocker, déclenche un téléchargement direct
+      const link = document.createElement('a');
+      link.href = targetUrl;
+      link.download = safeName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  }
+
+  if (converted) {
+    setTimeout(() => URL.revokeObjectURL(converted.url), 60_000);
+  }
+  return true;
+}

@@ -17,10 +17,9 @@ import {
   RotateCcw,
   FileText,
   Eye,
-  ShieldCheck,
   AlertCircle,
-  Download,
 } from 'lucide-react';
+import DocumentViewerModal from '../DocumentViewerModal';
 import { supabase } from '../../supabaseClient';
 import { resetPresences } from '../../services/finances.service';
 import { getCyclePresencesCount } from '../../utils/athleteHelpers';
@@ -376,61 +375,19 @@ export default function AthleteQuickDrawer() {
         </div>
       </aside>
 
-      {/* Modale Aperçu Document (100% compatible PC & Android WebView) */}
-      {viewerDoc && (
-        <div
-          className="fixed inset-0 z-[130] bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
-          onClick={() => setViewerDoc(null)}
-        >
-          <div
-            className="bg-slate-900 border border-slate-700 rounded-2xl sm:rounded-3xl p-4 max-w-2xl w-full max-h-[92vh] flex flex-col gap-3 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h4 className="text-sm font-extrabold text-white m-0 flex items-center gap-2 truncate">
-                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                {viewerDoc.title} · {athlete.prenom} {athlete.nom?.toUpperCase()}
-              </h4>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <a
-                  href={viewerDoc.src}
-                  download={`${viewerDoc.title.replace(/\s+/g, '_')}_${athlete.nom || 'Membre'}.${viewerDoc.isPdf ? 'pdf' : 'jpg'}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="p-2 rounded-lg bg-slate-800 text-sky-400 hover:bg-slate-700 transition"
-                  title="Télécharger / Ouvrir"
-                >
-                  <Download className="w-4 h-4" />
-                </a>
-                <button
-                  type="button"
-                  aria-label="Fermer"
-                  onClick={() => setViewerDoc(null)}
-                  className="p-2 rounded-lg bg-slate-800 text-slate-300 hover:text-white cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex-1 overflow-auto rounded-xl bg-slate-950 flex items-center justify-center min-h-[260px]">
-              {viewerDoc.isPdf ? (
-                <iframe
-                  src={viewerDoc.src}
-                  title={viewerDoc.title}
-                  className="w-full h-[68vh] border-0 rounded-xl bg-white"
-                />
-              ) : (
-                <img
-                  src={viewerDoc.src}
-                  alt={viewerDoc.title}
-                  className="max-w-full max-h-[72vh] object-contain rounded-xl"
-                />
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Modale Aperçu Document (Images & PDF, 100% compatible PC & Android APK) */}
+      <DocumentViewerModal
+        doc={
+          viewerDoc
+            ? {
+                ...viewerDoc,
+                title: `${viewerDoc.title} · ${athlete.prenom} ${athlete.nom?.toUpperCase()}`,
+              }
+            : null
+        }
+        filePrefix={`${viewerDoc?.title || 'Document'}_${athlete.nom || 'Membre'}`}
+        onClose={() => setViewerDoc(null)}
+      />
 
       <style>{`
         @keyframes slideInRight {

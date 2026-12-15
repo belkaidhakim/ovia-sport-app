@@ -16,6 +16,7 @@ import { getSwimmingCategory } from "../utils/swimmingCategories";
 import { uploadAthleteMedia } from "../utils/storageHelper";
 import { invalidateAthletesCache } from "../hooks/useAthletes";
 import { invalidateDashboardCache } from "../services/dashboard.service";
+import DocumentViewerModal from "../components/DocumentViewerModal";
 
 export default function AthleteForm() {
   const navigate = useNavigate();
@@ -764,45 +765,12 @@ export default function AthleteForm() {
         </div>
       </form>
 
-      {/* Modale Aperçu Document intégrée (compatible PC & Android APK) */}
-      {viewerDoc && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
-          onClick={() => setViewerDoc(null)}
-        >
-          <div
-            className="bg-slate-900 border border-slate-700 rounded-2xl p-4 max-w-2xl w-full max-h-[92vh] flex flex-col gap-3 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-extrabold text-white m-0 truncate">{viewerDoc.title}</h3>
-              <button
-                type="button"
-                aria-label="Fermer"
-                onClick={() => setViewerDoc(null)}
-                className="px-3 py-1 rounded-lg bg-slate-800 text-slate-200 text-xs font-bold cursor-pointer"
-              >
-                Fermer
-              </button>
-            </div>
-            <div className="flex-1 overflow-auto rounded-xl bg-slate-950 flex items-center justify-center min-h-[260px]">
-              {viewerDoc.isPdf ? (
-                <iframe
-                  src={viewerDoc.src}
-                  title={viewerDoc.title}
-                  className="w-full h-[68vh] border-0 rounded-xl bg-white"
-                />
-              ) : (
-                <img
-                  src={viewerDoc.src}
-                  alt={viewerDoc.title}
-                  className="max-w-full max-h-[72vh] object-contain rounded-xl"
-                />
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Modale Aperçu Document universelle (Images & PDF — PC & Android APK) */}
+      <DocumentViewerModal
+        doc={viewerDoc}
+        filePrefix={`${viewerDoc?.title || "Document"}_${formData.nom || "Athlete"}`}
+        onClose={() => setViewerDoc(null)}
+      />
     </div>
   );
 }

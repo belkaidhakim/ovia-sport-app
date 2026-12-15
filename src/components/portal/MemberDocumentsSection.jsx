@@ -9,9 +9,9 @@ import {
   MessageCircle,
   Loader2,
   Eye,
-  X,
   FileCheck2,
 } from 'lucide-react';
+import DocumentViewerModal from '../DocumentViewerModal';
 import toast from 'react-hot-toast';
 import { supabase } from '../../supabaseClient';
 import { compressImageFile } from '../../utils/imageCompressor';
@@ -374,16 +374,14 @@ export default function MemberDocumentsSection({
                     </div>
                   </div>
 
-                  {!isPdf && (
-                    <button
-                      type="button"
-                      onClick={() => setPreviewDoc({ title: docItem.title, src: docItem.value })}
-                      className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer border border-slate-700"
-                    >
-                      <Eye size={13} />
-                      <span>{isAr ? 'معاينة' : 'Voir'}</span>
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setPreviewDoc({ title: docItem.title, src: docItem.value, isPdf })}
+                    className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer border border-slate-700"
+                  >
+                    <Eye size={13} />
+                    <span>{isAr ? 'معاينة' : 'Voir'}</span>
+                  </button>
                 </div>
               )}
 
@@ -456,35 +454,12 @@ export default function MemberDocumentsSection({
         </button>
       </div>
 
-      {/* Modale Aperçu Image */}
-      {previewDoc && (
-        <div
-          className="fixed inset-0 z-[120] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setPreviewDoc(null)}
-        >
-          <div
-            className="bg-slate-900 border border-slate-700 rounded-3xl p-4 max-w-lg w-full max-h-[90vh] overflow-y-auto relative"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <h4 className="text-sm font-extrabold text-white m-0 truncate">{previewDoc.title}</h4>
-              <button
-                type="button"
-                aria-label="Fermer"
-                onClick={() => setPreviewDoc(null)}
-                className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white cursor-pointer"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <img
-              src={previewDoc.src}
-              alt={previewDoc.title}
-              className="w-full max-h-[70vh] object-contain rounded-2xl bg-slate-950"
-            />
-          </div>
-        </div>
-      )}
+      {/* Modale Aperçu Document (Images & PDF — PC & Android APK) */}
+      <DocumentViewerModal
+        doc={previewDoc}
+        filePrefix={`${previewDoc?.title || 'Document'}_${session?.nom || 'Adherent'}`}
+        onClose={() => setPreviewDoc(null)}
+      />
     </div>
   );
 }
