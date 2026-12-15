@@ -127,6 +127,15 @@ button, a, [role="button"] {
   touch-action: manipulation;
 }
 
+nav, header, button, [role="button"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+img {
+  -webkit-user-drag: none;
+}
+
 /* Safe-area Android / iOS (Edge-to-Edge status bar & navigation bar) */
 .safe-top {
   padding-top: env(safe-area-inset-top, 0px);
@@ -788,6 +797,16 @@ table tbody td {
   :where(h2) { font-size: 1.25rem; }
   
   .stat-value { font-size: 1.75rem; }
+
+  /* Réduit la charge GPU sur Android pour un défilement 60/120Hz fluide */
+  body::before {
+    animation: none;
+  }
+
+  /* Évite le zoom automatique involontaire sur les champs mobiles */
+  :where(input, select, textarea) {
+    font-size: 16px;
+  }
 }
 
 /* ─── Print ─── */

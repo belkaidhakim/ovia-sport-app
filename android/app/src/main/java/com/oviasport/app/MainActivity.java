@@ -40,12 +40,18 @@ public class MainActivity extends BridgeActivity {
             });
         }
 
-        // Permet aux bips audio du Scanner QR de jouer instantanément sans blocage WebView
+        // Optimisations natives WebView Android : audio Scanner instantané, zéro glow overscroll, zéro zoom accidentel
         if (this.bridge != null && this.bridge.getWebView() != null) {
-            WebSettings settings = this.bridge.getWebView().getSettings();
+            android.webkit.WebView webView = this.bridge.getWebView();
+            webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            webView.setHorizontalScrollBarEnabled(false);
+            WebSettings settings = webView.getSettings();
             settings.setMediaPlaybackRequiresUserGesture(false);
             settings.setDomStorageEnabled(true);
             settings.setDatabaseEnabled(true);
+            settings.setSupportZoom(false);
+            settings.setBuiltInZoomControls(false);
+            settings.setDisplayZoomControls(false);
         }
     }
 }

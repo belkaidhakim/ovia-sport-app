@@ -201,10 +201,10 @@ export default function GroupsManagement() {
         title="Gestion des Groupes"
         subtitle="Configurez les catégories d'âge, les entraîneurs référents, les jauges de bassin et les créneaux hebdomadaires."
         actions={
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <Link to="/planning" className="no-underline">
               <Button variant="secondary">
-                <CalendarDays size={16} /> Voir l'emploi du temps
+                <CalendarDays size={16} /> Emploi du temps
               </Button>
             </Link>
             <Button variant="primary" onClick={() => handleOpenModal()}>
@@ -292,12 +292,12 @@ export default function GroupsManagement() {
               <Card 
                 key={groupe.id} 
                 style={{ 
-                  padding: '1.5rem', 
+                  padding: '1.25rem', 
                   display: 'flex', 
                   flexDirection: 'column', 
-                  justify: 'space-between',
+                  justifyContent: 'space-between',
                   height: '100%',
-                  minHeight: '270px'
+                  minHeight: '260px'
                 }}
               >
                 <div className="flex-1 flex flex-col justify-between">

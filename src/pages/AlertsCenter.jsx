@@ -15,6 +15,7 @@ import {
 import { Link } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { fetchActiveAthletes } from '../services/athletes.service';
+import { openWhatsAppChat } from '../utils/whatsappHelper';
 import { toast } from 'react-hot-toast';
 
 export default function AlertsCenter() {
@@ -225,23 +226,24 @@ export default function AlertsCenter() {
     }
   }, [activeTab, cotisationsAlerts, medicalAlerts, inscriptionsAlerts, dropoutAlerts]);
 
-  // Relance WhatsApp
+  // Relance WhatsApp (normalisation +213 Algérie)
   const handleWhatsApp = (item) => {
     if (!item.telephone) {
       toast.error('Aucun numéro de téléphone renseigné pour cet athlète.');
       return;
     }
-    const cleanPhone = item.telephone.replace(/[^0-9+]/g, '');
     let msg = `Bonjour ${item.prenom}, le secrétariat du club vous informe que votre dossier nécessite une mise à jour.`;
     if (item.type.includes('cotisation')) {
-      msg = `Bonjour ${item.prenom}, le secrétariat du club vous informe que votre cotisation est arrivée à échéance. Merci de régulariser la situation à l'accueil du club.`;
+      msg = `Bonjour ${item.prenom}, le secrétariat du club OVIA SPORT vous informe que votre cotisation est arrivée à échéance. Merci de régulariser la situation à l'accueil du club.`;
     } else if (item.type.includes('medical')) {
-      msg = `Bonjour ${item.prenom}, merci de fournir un certificat médical d'aptitude sportive à jour au secrétariat du club.`;
+      msg = `Bonjour ${item.prenom}, merci de fournir un certificat médical d'aptitude sportive à jour depuis votre Espace Adhérent ou au secrétariat du club.`;
     } else if (item.type === 'dropout_risk') {
       msg = `Bonjour ${item.prenom}, nous avons remarqué que vous n'êtes pas venu(e) au bassin depuis ${item.daysAbsent || 14} jours. Tout va bien ? Toute l'équipe Ovia Sport espère vous revoir très prochainement ! 🏊‍♂️`;
     }
-    const url = `https://wa.me/${cleanPhone.replace('+', '')}?text=${encodeURIComponent(msg)}`;
-    window.open(url, '_blank');
+    const ok = openWhatsAppChat(item.telephone, msg);
+    if (!ok) {
+      toast.error('Format de numéro WhatsApp invalide.');
+    }
   };
 
   const totalCount = cotisationsAlerts.length + medicalAlerts.length + inscriptionsAlerts.length + dropoutAlerts.length;
@@ -273,61 +275,64 @@ export default function AlertsCenter() {
         </button>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              Total Alertes
-            </span>
-            <span className={`w-2.5 h-2.5 rounded-full ${totalCount > 0 ? 'bg-rose-500 animate-pulse' : 'bg-emerald-500'}`} />
+      {/* KPI Cards (Grille compacte 2 colonnes sur Android) */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-4">
+        <div className="col-span-2 lg:col-span-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm flex items-center justify-between lg:block">
+          <div>
+            <div className="flex items-center gap-2 lg:justify-between mb-1 lg:mb-2">
+              <span className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                Total Alertes
+              </span>
+              <span className={`w-2.5 h-2.5 rounded-full ${totalCount > 0 ? 'bg-rose-500 animate-pulse' : 'bg-emerald-500'}`} />
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 m-0 lg:hidden">Éléments nécessitant une action</p>
           </div>
           <div className="text-2xl font-black text-slate-900 dark:text-white">{totalCount}</div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Éléments nécessitant une action</p>
+          <p className="hidden lg:block text-[11px] text-slate-500 dark:text-slate-400 mt-1">Éléments nécessitant une action</p>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm">
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">
               Cotisations
             </span>
-            <CreditCard className="w-4 h-4 text-rose-500" />
+            <CreditCard className="w-4 h-4 text-rose-500 shrink-0" />
           </div>
-          <div className="text-2xl font-black text-rose-600 dark:text-rose-400">{cotisationsAlerts.length}</div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Expirées ou imminentes</p>
+          <div className="text-xl sm:text-2xl font-black text-rose-600 dark:text-rose-400">{cotisationsAlerts.length}</div>
+          <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Expirées ou imminentes</p>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-900/50 rounded-2xl p-4 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">
+        <div className="bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-900/50 rounded-2xl p-3.5 sm:p-4 shadow-sm">
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-[11px] sm:text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider truncate">
               Décrochage 14j+
             </span>
-            <Clock className="w-4 h-4 text-indigo-500" />
+            <Clock className="w-4 h-4 text-indigo-500 shrink-0" />
           </div>
-          <div className="text-2xl font-black text-indigo-600 dark:text-indigo-400">{dropoutAlerts.length}</div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Sans séance &gt; 14 jours</p>
+          <div className="text-xl sm:text-2xl font-black text-indigo-600 dark:text-indigo-400">{dropoutAlerts.length}</div>
+          <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Sans séance &gt; 14 jours</p>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              Médical & Dossiers
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm">
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">
+              Médical
             </span>
-            <ShieldAlert className="w-4 h-4 text-amber-500" />
+            <ShieldAlert className="w-4 h-4 text-amber-500 shrink-0" />
           </div>
-          <div className="text-2xl font-black text-amber-600 dark:text-amber-400">{medicalAlerts.length}</div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Certificats à régulariser</p>
+          <div className="text-xl sm:text-2xl font-black text-amber-600 dark:text-amber-400">{medicalAlerts.length}</div>
+          <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Certificats manquants</p>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              Inscriptions Web
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm">
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">
+              Inscriptions
             </span>
-            <UserPlus className="w-4 h-4 text-blue-500" />
+            <UserPlus className="w-4 h-4 text-blue-500 shrink-0" />
           </div>
-          <div className="text-2xl font-black text-blue-600 dark:text-cyan-400">{inscriptionsAlerts.length}</div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Dossiers en attente</p>
+          <div className="text-xl sm:text-2xl font-black text-blue-600 dark:text-cyan-400">{inscriptionsAlerts.length}</div>
+          <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Dossiers en attente</p>
         </div>
       </div>
 

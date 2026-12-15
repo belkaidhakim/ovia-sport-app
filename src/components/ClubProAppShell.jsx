@@ -34,7 +34,8 @@ import {
   AlertTriangle,
   CheckCircle2,
   Smartphone,
-  Download
+  Download,
+  WifiOff
 } from "lucide-react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
@@ -42,6 +43,8 @@ import ThemeToggle from "./ThemeToggle";
 import ConfirmModal from "./ConfirmModal";
 import AthleteQuickDrawer from "./layout/AthleteQuickDrawer";
 import CommandPaletteModal from "./layout/CommandPaletteModal";
+import PullToRefresh from "./layout/PullToRefresh";
+import { hapticTap } from "../utils/nativeBridge";
 import {
   ROLE_LABELS,
   CURRENT_SEASON,
@@ -57,6 +60,20 @@ export default function ClubProAppShell({ children }) {
   const { user, role, signOut } = useAuth();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== "undefined" ? navigator.onLine : true
+  );
+
+  useEffect(() => {
+    const goOnline = () => setIsOnline(true);
+    const goOffline = () => setIsOnline(false);
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    return () => {
+      window.removeEventListener("online", goOnline);
+      window.removeEventListener("offline", goOffline);
+    };
+  }, []);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try {
       return localStorage.getItem("ovia_sidebar_collapsed") === "true";
@@ -568,76 +585,121 @@ export default function ClubProAppShell({ children }) {
           </div>
         </header>
 
-        {/* Contenu de la page (dégagement Bottom Tab Bar + Safe Area Android) */}
+        {/* Bandeau statut hors-ligne (Mobile / Terrain) */}
+        {!isOnline && (
+          <div className="bg-amber-500/15 border-b border-amber-500/30 px-3 py-1.5 flex items-center justify-center gap-2 text-[11px] font-bold text-amber-700 dark:text-amber-300">
+            <WifiOff className="w-3.5 h-3.5 shrink-0" />
+            <span>Mode Hors-Ligne · Données en cache affichées · Le Scanner QR reste opérationnel</span>
+          </div>
+        )}
+
+        {/* Contenu de la page (dégagement Bottom Tab Bar + Safe Area Android + Pull-to-Refresh) */}
         <main className="flex-1 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:pb-0" id="main-content">
-          {children}
+          <PullToRefresh
+            onRefresh={async () => {
+              window.location.reload();
+            }}
+          >
+            {children}
+          </PullToRefresh>
         </main>
 
         {/* ══════════════════════════════════════════════════════════
-            BARRE DE NAVIGATION BASSE MOBILE (TERRAIN / ANDROID SAFE-AREA)
+            BARRE DE NAVIGATION BASSE MOBILE (MATERIAL 3 / ANDROID)
         ══════════════════════════════════════════════════════════ */}
         <nav
           aria-label="Navigation mobile rapide"
-          className="lg:hidden fixed bottom-0 inset-x-0 z-30 safe-bottom bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 shadow-lg"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 safe-bottom bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800 px-1.5 shadow-[0_-6px_24px_rgba(0,0,0,0.08)] dark:shadow-[0_-8px_28px_rgba(0,0,0,0.45)]"
         >
           <div className="h-16 flex items-center justify-around">
           <Link
             to={isEntraineur ? "/planning" : "/dashboard"}
-            className={`flex flex-col items-center justify-center gap-0.5 py-1 px-3 rounded-xl no-underline transition ${
+            onClick={() => hapticTap()}
+            className={`flex flex-col items-center justify-center gap-0.5 py-1 px-2 rounded-xl no-underline transition active:scale-95 ${
               activeMenu === "dashboard" || (isEntraineur && activeMenu === "planning")
-                ? "text-blue-600 dark:text-sky-400 font-bold"
+                ? "text-blue-600 dark:text-sky-400 font-extrabold"
                 : "text-slate-500 dark:text-slate-400"
             }`}
           >
-            {isEntraineur ? <Calendar className="w-5 h-5" /> : <LayoutDashboard className="w-5 h-5" />}
-            <span className="text-[10px]">{isEntraineur ? "Planning" : "Pilotage"}</span>
+            <div className={`px-3 py-1 rounded-full transition-colors ${
+              activeMenu === "dashboard" || (isEntraineur && activeMenu === "planning")
+                ? "bg-blue-600/12 dark:bg-sky-500/20"
+                : ""
+            }`}>
+              {isEntraineur ? <Calendar className="w-5 h-5" /> : <LayoutDashboard className="w-5 h-5" />}
+            </div>
+            <span className="text-[10px] leading-none">{isEntraineur ? "Planning" : "Pilotage"}</span>
           </Link>
 
           <Link
             to="/athletes"
-            className={`flex flex-col items-center justify-center gap-0.5 py-1 px-3 rounded-xl no-underline transition ${
+            onClick={() => hapticTap()}
+            className={`relative flex flex-col items-center justify-center gap-0.5 py-1 px-2 rounded-xl no-underline transition active:scale-95 ${
               activeMenu === "membres"
-                ? "text-blue-600 dark:text-sky-400 font-bold"
+                ? "text-blue-600 dark:text-sky-400 font-extrabold"
                 : "text-slate-500 dark:text-slate-400"
             }`}
           >
-            <Users className="w-5 h-5" />
-            <span className="text-[10px]">Membres</span>
+            <div className={`relative px-3 py-1 rounded-full transition-colors ${
+              activeMenu === "membres" ? "bg-blue-600/12 dark:bg-sky-500/20" : ""
+            }`}>
+              <Users className="w-5 h-5" />
+              {counts.inscriptions > 0 && (
+                <span className="absolute -top-0.5 right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-amber-500 text-slate-950 text-[9px] font-black flex items-center justify-center">
+                  {counts.inscriptions > 9 ? "9+" : counts.inscriptions}
+                </span>
+              )}
+            </div>
+            <span className="text-[10px] leading-none">Membres</span>
           </Link>
 
           {/* Bouton Central Flottant Scanner QR */}
           <Link
             to="/scanner"
+            onClick={() => hapticTap()}
             className="flex flex-col items-center justify-center -mt-5 no-underline group"
             aria-label="Scanner Carte Accès"
           >
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-cyan-500 text-white flex items-center justify-center shadow-lg shadow-blue-600/35 border-2 border-white dark:border-slate-900 group-active:scale-95 transition-transform">
+            <div className="w-13 h-13 rounded-2xl bg-gradient-to-tr from-blue-600 to-cyan-500 text-white flex items-center justify-center shadow-lg shadow-blue-600/40 border-2 border-white dark:border-slate-900 group-active:scale-90 transition-transform">
               <QrCode className="w-6 h-6" />
             </div>
-            <span className="text-[10px] font-extrabold text-blue-600 dark:text-cyan-400 mt-0.5">
+            <span className="text-[10px] font-black text-blue-600 dark:text-cyan-400 mt-0.5 leading-none">
               Scan QR
             </span>
           </Link>
 
           <Link
             to="/performances"
-            className={`flex flex-col items-center justify-center gap-0.5 py-1 px-3 rounded-xl no-underline transition ${
+            onClick={() => hapticTap()}
+            className={`flex flex-col items-center justify-center gap-0.5 py-1 px-2 rounded-xl no-underline transition active:scale-95 ${
               activeMenu === "chronos"
-                ? "text-blue-600 dark:text-sky-400 font-bold"
+                ? "text-blue-600 dark:text-sky-400 font-extrabold"
                 : "text-slate-500 dark:text-slate-400"
             }`}
           >
-            <Timer className="w-5 h-5" />
-            <span className="text-[10px]">Chronos</span>
+            <div className={`px-3 py-1 rounded-full transition-colors ${
+              activeMenu === "chronos" ? "bg-blue-600/12 dark:bg-sky-500/20" : ""
+            }`}>
+              <Timer className="w-5 h-5" />
+            </div>
+            <span className="text-[10px] leading-none">Chronos</span>
           </Link>
 
           <button
             type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            className="flex flex-col items-center justify-center gap-0.5 py-1 px-3 rounded-xl text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer"
+            onClick={() => {
+              hapticTap();
+              setMobileMenuOpen(true);
+            }}
+            className="relative flex flex-col items-center justify-center gap-0.5 py-1 px-2 rounded-xl text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer active:scale-95 transition"
           >
-            <Menu className="w-5 h-5" />
-            <span className="text-[10px]">Menu</span>
+            <div className="relative px-3 py-1 rounded-full">
+              <Menu className="w-5 h-5" />
+              {totalAlertCount > 0 && (
+                <span className="absolute top-0.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+              )}
+            </div>
+            <span className="text-[10px] leading-none">Menu</span>
           </button>
           </div>
         </nav>

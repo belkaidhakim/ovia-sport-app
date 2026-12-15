@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Copy, ShieldCheck, Plus } from 'lucide-react';
+import { Copy, ShieldCheck, Plus, QrCode, CreditCard } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Skeleton } from '../components/ui';
 import { dashboardService } from '../services';
+import { hapticTap } from '../utils/nativeBridge';
 import toast from 'react-hot-toast';
 
 // Sous-composants modulaires du Dashboard
@@ -97,8 +98,8 @@ export default function Dashboard() {
           </p>
         </div>
 
-        {/* Barre d'actions */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        {/* Barre d'actions Desktop */}
+        <div className="hidden md:flex flex-wrap items-center gap-2.5">
           <button 
             type="button"
             onClick={handleCopyPublicLink}
@@ -125,6 +126,45 @@ export default function Dashboard() {
             </button>
           </Link>
         </div>
+      </div>
+
+      {/* DOCK D'ACTIONS RAPIDES ANDROID / MOBILE (4 TILES TACTILES 1-TAP) */}
+      <div className="md:hidden grid grid-cols-4 gap-2 mb-5">
+        <Link
+          to="/scanner"
+          onClick={() => hapticTap()}
+          className="p-2.5 rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white flex flex-col items-center justify-center gap-1 shadow-md shadow-blue-600/25 active:scale-95 transition no-underline"
+        >
+          <QrCode size={18} />
+          <span className="text-[10px] font-extrabold leading-tight">Scanner</span>
+        </Link>
+
+        <Link
+          to="/athletes/new"
+          onClick={() => hapticTap()}
+          className="p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-white flex flex-col items-center justify-center gap-1 shadow-xs active:scale-95 transition no-underline"
+        >
+          <Plus size={18} className="text-sky-500" />
+          <span className="text-[10px] font-extrabold leading-tight">+ Membre</span>
+        </Link>
+
+        <Link
+          to="/finances"
+          onClick={() => hapticTap()}
+          className="p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-white flex flex-col items-center justify-center gap-1 shadow-xs active:scale-95 transition no-underline"
+        >
+          <CreditCard size={18} className="text-emerald-500" />
+          <span className="text-[10px] font-extrabold leading-tight">Finances</span>
+        </Link>
+
+        <Link
+          to="/assurances"
+          onClick={() => hapticTap()}
+          className="p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-white flex flex-col items-center justify-center gap-1 shadow-xs active:scale-95 transition no-underline"
+        >
+          <ShieldCheck size={18} className="text-indigo-500" />
+          <span className="text-[10px] font-extrabold leading-tight">Assurances</span>
+        </Link>
       </div>
 
       {loading ? (
