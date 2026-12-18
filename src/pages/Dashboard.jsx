@@ -135,55 +135,37 @@ export default function Dashboard() {
   const isLiveNow = Boolean(stats.currentSession);
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
-      {/* 1. EN-TÊTE EXÉCUTIF + SÉLECTEUR BASSIN / SITE */}
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 pb-5 border-b border-slate-200 dark:border-slate-800/80">
-        <div>
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-sky-500/10 border border-sky-500/20 text-sky-600 dark:text-sky-400 text-[11px] font-bold tracking-wider uppercase mb-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse" />
-            <span>Direction Générale &amp; Supervision</span>
-          </div>
-          <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-0">
-              Tableau de bord de Gestion
-            </h1>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              Inscriptions Ouvertes
-            </span>
-          </div>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 mb-0 font-normal">
-            Supervision, assiduité et recouvrement financier · Saison 2026 / 2027
-          </p>
-        </div>
+    <div className="pb-6 max-w-7xl mx-auto">
+      {/* 1. EN-TÊTE IMMERSIF LÉGER OVIA SPORT + VAGUE SVG */}
+      <div className="relative overflow-hidden bg-gradient-to-br from-[#06152e] via-[#0b254a] to-[#083a59] text-white sm:rounded-b-3xl shadow-lg">
+        {/* Halo aquatique discret */}
+        <div
+          className="absolute -top-16 -right-12 w-72 h-72 rounded-full bg-cyan-400/20 blur-3xl pointer-events-none"
+          aria-hidden="true"
+        />
 
-        {/* Filtre Global par Bassin / Site + Actions Desktop */}
-        <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
-            <Waves size={14} className="text-sky-500 shrink-0" />
-            <select
-              aria-label="Filtrer par bassin ou site"
-              value={selectedPool}
-              onChange={(e) => {
-                hapticTap();
-                setSelectedPool(e.target.value);
-              }}
-              className="bg-transparent border-0 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none cursor-pointer pr-1"
-            >
-              <option value="ALL" className="bg-white dark:bg-slate-900">Tous les bassins ({baseStats?.total || 0})</option>
-              {availablePools.map((pool) => (
-                <option key={pool} value={pool} className="bg-white dark:bg-slate-900">
-                  {pool}
-                </option>
-              ))}
-            </select>
+        <div className="relative z-10 px-4 sm:px-6 lg:px-8 pt-5 pb-9 sm:pt-6 sm:pb-11 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+          <div>
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-cyan-400/15 border border-cyan-300/30 text-cyan-200 text-[10px] font-extrabold tracking-wider uppercase mb-2">
+              <Waves size={12} className="text-cyan-300" />
+              <span>Direction &amp; Bassin · Saison 2026 / 2027</span>
+            </div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-xl sm:text-3xl font-black tracking-tight text-white mb-0">
+                Tableau de bord de Gestion
+              </h1>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                Inscriptions Ouvertes
+              </span>
+            </div>
           </div>
 
           <div className="hidden md:flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleCopyPublicLink}
-              className="px-3 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+              className="px-3 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition cursor-pointer inline-flex items-center gap-1.5"
             >
               <Copy size={14} /> Copier Lien
             </button>
@@ -191,13 +173,13 @@ export default function Dashboard() {
             <Link to="/assurances" className="no-underline">
               <button
                 type="button"
-                className="relative px-3 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+                className="relative px-3 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition cursor-pointer inline-flex items-center gap-1.5"
                 title={stats.uninsuredCount > 0 ? `${stats.uninsuredCount} assurance(s) expirée(s) ou manquante(s)` : 'Assurances à jour'}
               >
-                <ShieldCheck size={14} className={stats.uninsuredCount > 0 ? 'text-rose-500' : 'text-emerald-500'} />
+                <ShieldCheck size={14} className={stats.uninsuredCount > 0 ? 'text-rose-300' : 'text-emerald-300'} />
                 <span>Assurances</span>
                 {stats.uninsuredCount > 0 ? (
-                  <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-black leading-tight">
+                  <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-black leading-tight">
                     {stats.uninsuredCount}
                   </span>
                 ) : null}
@@ -207,14 +189,69 @@ export default function Dashboard() {
             <Link to="/athletes/new" className="no-underline">
               <button
                 type="button"
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white shadow-xs shadow-sky-600/20 transition cursor-pointer inline-flex items-center gap-1.5"
+                className="px-4 py-2 rounded-xl text-xs font-black bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow-md transition cursor-pointer inline-flex items-center gap-1.5"
               >
                 <Plus size={14} /> Nouvel Athlète
               </button>
             </Link>
           </div>
         </div>
+
+        {/* Vague SVG de transition vers le fond clair/sombre */}
+        <svg
+          viewBox="0 0 1440 44"
+          preserveAspectRatio="none"
+          className="w-full h-6 sm:h-8 block pointer-events-none select-none -mb-px"
+          aria-hidden="true"
+        >
+          <path
+            d="M0,22 C320,46 640,2 960,26 C1180,42 1340,14 1440,22 L1440,44 L0,44 Z"
+            className="fill-[#F8FAFC] dark:fill-slate-950"
+          />
+        </svg>
       </div>
+
+      {/* CONTENU PRINCIPAL */}
+      <div className="px-4 sm:px-6 lg:px-8 pt-3 sm:pt-5 space-y-5">
+        {/* Filtre Bassin en Puces Tactiles Horizontales (Chips) */}
+        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-1">
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap();
+              setSelectedPool('ALL');
+            }}
+            className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap border transition cursor-pointer inline-flex items-center gap-1.5 shrink-0 ${
+              selectedPool === 'ALL'
+                ? 'bg-[#071a38] dark:bg-cyan-500 text-white dark:text-slate-950 border-[#071a38] dark:border-cyan-400 shadow-xs'
+                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-cyan-500/40'
+            }`}
+          >
+            <Waves size={13} className={selectedPool === 'ALL' ? 'text-cyan-300 dark:text-slate-950' : 'text-cyan-600'} />
+            <span>Tous ({baseStats?.total || 0})</span>
+          </button>
+
+          {availablePools.map((pool) => {
+            const active = selectedPool === pool;
+            return (
+              <button
+                key={pool}
+                type="button"
+                onClick={() => {
+                  hapticTap();
+                  setSelectedPool(pool);
+                }}
+                className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap border transition cursor-pointer shrink-0 ${
+                  active
+                    ? 'bg-[#071a38] dark:bg-cyan-500 text-white dark:text-slate-950 border-[#071a38] dark:border-cyan-400 shadow-xs'
+                    : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-cyan-500/40'
+                }`}
+              >
+                {pool}
+              </button>
+            );
+          })}
+        </div>
 
       {/* BANDEAU DISCRET « SÉANCE EN COURS » / PROCHAINE SÉANCE AU BASSIN */}
       {!loading && activeSession ? (
@@ -385,6 +422,7 @@ export default function Dashboard() {
           </motion.div>
         </motion.div>
       )}
+      </div>
     </div>
   );
 }

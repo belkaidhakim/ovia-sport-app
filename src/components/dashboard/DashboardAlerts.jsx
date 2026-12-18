@@ -42,11 +42,44 @@ export default function DashboardAlerts({ stats }) {
     return [...insc, ...never];
   }, [stats.pendingInscriptionsList, stats.neverScannedList]);
 
-  const athletesWithPhoneToExpire = useMemo(() => {
-    return (stats.expiredList || []).filter(
-      (a) => a.telephone || a.contact_urgence || a.telephone_tuteur
-    );
-  }, [stats.expiredList]);
+  const athletesWithPhoneBlocked = useMemo(() => {
+    return blockedList
+      .map((item) => {
+        const a = item.athlete || item;
+        const phone = formatWhatsAppPhone(a.telephone || a.contact_urgence || a.telephone_tuteur);
+        if (!phone) return null;
+        return {
+          id: item.id,
+          nom: a.nom,
+          prenom: a.prenom,
+          phone,
+          motif: item.motif || 'Dossier bloqué',
+          msg: `Bonjour ${a.prenom || ''}, votre accès bassin OVIA SPORT est suspendu (${item.motif}). Merci de régulariser votre situation au secrétariat.`,
+        };
+      })
+      .filter(Boolean);
+  }, [blockedList]);
+
+  const athletesWithPhoneToRenew = useMemo(() => {
+    return renewList
+      .map((a) => {
+        const phone = formatWhatsAppPhone(a.telephone || a.contact_urgence || a.telephone_tuteur);
+        if (!phone) return null;
+        const motif = a.motif || `Expire dans ${a.daysLeft}j`;
+        return {
+          id: a.id,
+          nom: a.nom,
+          prenom: a.prenom,
+          phone,
+          motif,
+          msg: `Bonjour ${a.prenom || ''}, rappel OVIA SPORT : votre échéance arrive à terme (${motif}). Pensez à renouveler votre cotisation à l'accueil.`,
+        };
+      })
+      .filter(Boolean);
+  }, [renewList]);
+
+  const bulkWhatsAppTargets =
+    activeTab === 'renouveler' ? athletesWithPhoneToRenew : athletesWithPhoneBlocked;
 
   const tabs = [
     {
@@ -117,26 +150,30 @@ export default function DashboardAlerts({ stats }) {
           </div>
 
           <div className="flex items-center gap-2">
-            {athletesWithPhoneToExpire.length > 0 ? (
+            {bulkWhatsAppTargets.length > 0 ? (
               <button
                 type="button"
                 onClick={() => setShowBulkWA(!showBulkWA)}
-                className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[#25D366] hover:bg-[#20bd5a] text-slate-950 shadow-xs inline-flex items-center gap-1.5 transition cursor-pointer"
+                className="min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#25D366] hover:bg-[#20bd5a] text-slate-950 shadow-xs inline-flex items-center gap-1.5 transition cursor-pointer border-0"
               >
-                <MessageCircle size={13} />
-                <span>{showBulkWA ? 'Fermer' : `Relances (${athletesWithPhoneToExpire.length})`}</span>
+                <MessageCircle size={14} />
+                <span>
+                  {showBulkWA
+                    ? 'Fermer'
+                    : `Relancer tout (${bulkWhatsAppTargets.length})`}
+                </span>
               </button>
             ) : null}
             <Link
               to="/alertes"
-              className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition no-underline"
+              className="min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition no-underline inline-flex items-center"
             >
               Tout voir →
             </Link>
           </div>
         </div>
 
-        {/* Relance groupée WhatsApp */}
+        {/* Relance groupée WhatsApp (Bloqués / Non assurés ou À renouveler) */}
         <AnimatePresence>
           {showBulkWA ? (
             <motion.div
@@ -145,34 +182,31 @@ export default function DashboardAlerts({ stats }) {
               exit={{ height: 0, opacity: 0 }}
               className="mb-3 overflow-hidden"
             >
-              <div className="p-3.5 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/40">
+              <div className="p-3.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/40">
                 <h4 className="text-xs font-bold mb-2 flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 uppercase tracking-wide">
-                  <MessageCircle size={14} /> Envoi en chaîne WhatsApp ({athletesWithPhoneToExpire.length})
+                  <MessageCircle size={14} />
+                  <span>
+                    Relance en chaîne WhatsApp ({bulkWhatsAppTargets.length}) — cliquer chaque pastille
+                  </span>
                 </h4>
-                <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
-                  {athletesWithPhoneToExpire.map((athlete) => {
-                    const wpPhone = formatWhatsAppPhone(
-                      athlete.telephone || athlete.contact_urgence || athlete.telephone_tuteur
-                    );
-                    if (!wpPhone) return null;
-                    const msg = `Bonjour ${athlete.prenom || ''}, votre adhésion à Ovia Sport a expiré le ${athlete.endDateStr || ''}. Merci de régulariser votre cotisation à la réception. Cordialement.`;
-                    return (
-                      <a
-                        key={`bulk-${athlete.id}`}
-                        href={`https://wa.me/${wpPhone}?text=${encodeURIComponent(msg)}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#25D366] text-slate-950 hover:opacity-90 transition no-underline"
-                        onClick={(e) => {
-                          e.currentTarget.style.opacity = '0.5';
-                        }}
-                      >
-                        <span className="uppercase">{athlete.nom}</span>
-                        <span className="capitalize">{athlete.prenom?.toLowerCase()}</span>
-                        <ExternalLink size={11} />
-                      </a>
-                    );
-                  })}
+                <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
+                  {bulkWhatsAppTargets.map((target) => (
+                    <a
+                      key={`bulk-${target.id}`}
+                      href={`https://wa.me/${target.phone}?text=${encodeURIComponent(target.msg)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={target.motif}
+                      className="min-h-[34px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#25D366] text-slate-950 hover:opacity-90 transition no-underline"
+                      onClick={(e) => {
+                        e.currentTarget.style.opacity = '0.5';
+                      }}
+                    >
+                      <span className="uppercase">{target.nom}</span>
+                      <span className="capitalize">{target.prenom?.toLowerCase()}</span>
+                      <ExternalLink size={11} />
+                    </a>
+                  ))}
                 </div>
               </div>
             </motion.div>

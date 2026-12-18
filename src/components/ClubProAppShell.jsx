@@ -33,13 +33,14 @@ import {
   ArrowRight,
   AlertTriangle,
   CheckCircle2,
-  Smartphone,
-  Download,
-  WifiOff
+  WifiOff,
+  Sun,
+  Moon,
+  ChevronDown,
 } from "lucide-react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import ThemeToggle from "./ThemeToggle";
+import { useTheme } from "../contexts/ThemeContext";
 import ConfirmModal from "./ConfirmModal";
 import AthleteQuickDrawer from "./layout/AthleteQuickDrawer";
 import CommandPaletteModal from "./layout/CommandPaletteModal";
@@ -59,8 +60,12 @@ export default function ClubProAppShell({ children }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, role, signOut } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+  const isDark = theme === "dark";
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
+  const avatarMenuRef = useRef(null);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== "undefined" ? navigator.onLine : true
   );
@@ -137,18 +142,26 @@ export default function ClubProAppShell({ children }) {
   useEffect(() => {
     setMobileMenuOpen(false);
     setNotifPopoverOpen(false);
+    setAvatarMenuOpen(false);
   }, [location.pathname, location.search]);
 
   useEffect(() => {
-    if (!notifPopoverOpen) return;
+    if (!notifPopoverOpen && !avatarMenuOpen) return;
     const handleClickOutside = (e) => {
       if (notifRef.current && !notifRef.current.contains(e.target)) {
         setNotifPopoverOpen(false);
       }
+      if (avatarMenuRef.current && !avatarMenuRef.current.contains(e.target)) {
+        setAvatarMenuOpen(false);
+      }
     };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [notifPopoverOpen]);
+    document.addEventListener("touchstart", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
+    };
+  }, [notifPopoverOpen, avatarMenuOpen]);
 
   // ── Lien actif ────────────────────────────────────────────────────
   const getActiveMenuId = () => {
@@ -175,7 +188,6 @@ export default function ClubProAppShell({ children }) {
 
   const isEntraineur = role === "entraineur";
   const isAdmin = role === "admin";
-  const isNativeAndroid = typeof window !== "undefined" && Boolean(window.Capacitor?.isNativePlatform?.());
 
   // ── Définition du menu selon le rôle ──────────────────────────────
   const navigation = [
@@ -373,39 +385,6 @@ export default function ClubProAppShell({ children }) {
           ))}
         </nav>
 
-        {/* Téléchargement Direct App Android (APK) — masqué si déjà dans l'APK */}
-        {!isNativeAndroid && (
-          <div className={`${sidebarCollapsed ? "px-2 py-2.5 flex justify-center" : "px-3 py-2.5"} border-t border-slate-800/80`}>
-            <a
-              href="/downloads/Ovia-Sport.apk"
-              download="Ovia-Sport.apk"
-              title="Télécharger l'application Android OVIA SPORT (Mises à jour automatiques)"
-              className={`w-full flex items-center ${
-                sidebarCollapsed ? "justify-center p-2.5" : "justify-between px-3 py-2.5"
-              } rounded-xl bg-gradient-to-r from-emerald-600/20 to-cyan-600/20 hover:from-emerald-600/35 hover:to-cyan-600/35 border border-emerald-500/30 text-emerald-300 hover:text-white transition no-underline group`}
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-                  <Smartphone className="w-4 h-4" />
-                </div>
-                {!sidebarCollapsed && (
-                  <div className="min-w-0">
-                    <span className="text-xs font-extrabold text-white block leading-tight truncate">
-                      App Android (APK)
-                    </span>
-                    <span className="text-[10px] text-emerald-400 font-semibold block truncate">
-                      Mises à jour auto
-                    </span>
-                  </div>
-                )}
-              </div>
-              {!sidebarCollapsed && (
-                <Download className="w-4 h-4 text-emerald-400 group-hover:translate-y-0.5 transition-transform shrink-0" />
-              )}
-            </a>
-          </div>
-        )}
-
         {/* Profil admin */}
         <div className={`p-3 border-t border-slate-800 flex items-center ${sidebarCollapsed ? "flex-col gap-2" : "justify-between gap-2"} bg-slate-950/40`}>
           <Link
@@ -441,61 +420,90 @@ export default function ClubProAppShell({ children }) {
       ══════════════════════════════════════════════════════════ */}
       <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
 
-        {/* Topbar Exécutive (Compatible Android Edge-to-Edge & écrans 360px+) */}
+        {/* Topbar Exécutive Allégée (Mobile Material 3 & Desktop) */}
         <header className="safe-top bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-20 shadow-xs">
-          <div className="h-16 px-3 sm:px-6 flex items-center justify-between gap-2">
+          <div className="h-14 sm:h-16 px-3 sm:px-6 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
-              {/* Burger mobile */}
+              {/* Burger mobile (accès aux modules secondaires) */}
               <button
-                className="lg:hidden p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer shrink-0"
+                className="lg:hidden min-w-[42px] min-h-[42px] flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer shrink-0 border-0 bg-transparent"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Ouvrir le menu de navigation"
               >
                 <Menu className="w-5 h-5" />
               </button>
 
-              {/* Déclencheur Spotlight Universel (Ctrl + K) */}
+              {/* Marque compacte visible uniquement sur mobile */}
+              <Link
+                to={isEntraineur ? "/scanner" : "/dashboard"}
+                className="sm:hidden flex items-center gap-2 no-underline min-w-0"
+              >
+                <img
+                  src="/logo.jpg"
+                  alt={CLUB_NAME}
+                  className="w-7 h-7 rounded-lg object-cover border border-cyan-500/40 bg-white shrink-0"
+                />
+                <span className="font-black text-sm tracking-wide text-slate-900 dark:text-white truncate">
+                  OVIA <span className="text-cyan-600 dark:text-cyan-400">SPORT</span>
+                </span>
+              </Link>
+
+              {/* Recherche Desktop (avec Ctrl+K masqué sur mobile) */}
               <button
                 type="button"
                 onClick={() => setCommandPaletteOpen(true)}
-                className="flex items-center justify-between flex-1 min-w-0 max-w-xs sm:max-w-none sm:w-80 lg:w-96 px-3 py-2 bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-sky-500/40 rounded-xl text-xs text-slate-500 dark:text-slate-400 transition cursor-pointer group"
-                title="Ouvrir la recherche et palette de commandes rapide (Ctrl+K)"
+                className="hidden sm:flex items-center justify-between flex-1 min-w-0 max-w-md px-3 py-2 bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-sky-500/40 rounded-xl text-xs text-slate-500 dark:text-slate-400 transition cursor-pointer group"
+                title="Rechercher un athlète ou une action"
               >
                 <span className="flex items-center gap-2 truncate">
                   <Search className="w-4 h-4 text-slate-400 group-hover:text-sky-500 transition-colors shrink-0" />
                   <span className="truncate">Rechercher athlète ou action…</span>
                 </span>
-                <kbd className="hidden sm:inline-block text-[10px] font-bold text-slate-400 bg-white dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 shrink-0">
+                <kbd className="hidden lg:inline-block text-[10px] font-bold text-slate-400 bg-white dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 shrink-0">
                   Ctrl K
                 </kbd>
               </button>
             </div>
 
-            {/* Actions rapides topbar */}
+            {/* Actions rapides topbar : Recherche (mobile) · Cloche · Avatar (HA) */}
             <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-              {/* Masqué sur très petit mobile car le bouton flottant central Scan QR est dans la barre basse */}
+              {/* Icône recherche mobile uniquement */}
+              <button
+                type="button"
+                onClick={() => {
+                  hapticTap();
+                  setCommandPaletteOpen(true);
+                }}
+                aria-label="Rechercher"
+                className="sm:hidden w-10 h-10 flex items-center justify-center rounded-full text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border-0 bg-transparent cursor-pointer transition"
+              >
+                <Search className="w-4.5 h-4.5" />
+              </button>
+
               <Link
                 to="/scanner"
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-500 transition shadow-sm cursor-pointer no-underline"
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-500 transition shadow-sm cursor-pointer no-underline"
               >
                 <QrCode className="w-3.5 h-3.5 text-cyan-400 dark:text-white" />
                 <span>Scanner Carte Accès</span>
               </Link>
 
-              <ThemeToggle />
-
               {/* Cloche de Notifications avec Popover Interactif */}
               <div className="relative" ref={notifRef}>
                 <button
                   type="button"
-                  onClick={() => setNotifPopoverOpen((prev) => !prev)}
-                  className="relative p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer transition"
+                  onClick={() => {
+                    hapticTap();
+                    setAvatarMenuOpen(false);
+                    setNotifPopoverOpen((prev) => !prev);
+                  }}
+                  className="relative w-10 h-10 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full cursor-pointer transition border-0 bg-transparent"
                   title="Centre de notifications rapide"
                   aria-label="Notifications"
                 >
-                  <Bell className="w-4 h-4" />
+                  <Bell className="w-4.5 h-4.5" />
                   {pendingNotifications && (
-                    <span className="w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5 animate-pulse" aria-hidden="true" />
+                    <span className="w-2 h-2 rounded-full bg-rose-500 absolute top-2 right-2 animate-pulse" aria-hidden="true" />
                   )}
                 </button>
 
@@ -590,6 +598,93 @@ export default function ClubProAppShell({ children }) {
                 </div>
                 )}
               </div>
+
+              {/* Avatar Admin (HA) : Mode Sombre, Configuration Club, Archives, Profil & Déconnexion */}
+              <div className="relative" ref={avatarMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticTap();
+                    setNotifPopoverOpen(false);
+                    setAvatarMenuOpen((prev) => !prev);
+                  }}
+                  aria-label="Menu compte & réglages"
+                  className="min-h-[40px] pl-1.5 pr-2 py-1 rounded-full bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer transition"
+                >
+                  <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-[#061836] to-cyan-600 text-white font-black text-[11px] flex items-center justify-center shrink-0">
+                    {initials}
+                  </div>
+                  <ChevronDown className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-300 transition-transform ${avatarMenuOpen ? "rotate-180" : ""}`} />
+                </button>
+
+                {avatarMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-60 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden z-50 p-1.5 space-y-1">
+                    <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800">
+                      <div className="text-xs font-black text-slate-900 dark:text-white truncate">{displayName}</div>
+                      <div className="text-[10px] font-semibold text-cyan-600 dark:text-cyan-400 truncate">{displayRole}</div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        hapticTap();
+                        toggleTheme();
+                      }}
+                      className="w-full px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between cursor-pointer border-0 bg-transparent transition"
+                    >
+                      <span className="flex items-center gap-2">
+                        {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-sky-600" />}
+                        <span>{isDark ? "Passer en Mode Clair" : "Passer en Mode Sombre"}</span>
+                      </span>
+                    </button>
+
+                    {isAdmin && (
+                      <Link
+                        to="/users"
+                        onClick={() => setAvatarMenuOpen(false)}
+                        className="w-full px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 no-underline transition"
+                      >
+                        <Settings className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
+                        <span>Configuration Club</span>
+                      </Link>
+                    )}
+
+                    {!isEntraineur && (
+                      <Link
+                        to="/archives"
+                        onClick={() => setAvatarMenuOpen(false)}
+                        className="w-full px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 no-underline transition"
+                      >
+                        <Archive className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+                        <span>Archives</span>
+                      </Link>
+                    )}
+
+                    <Link
+                      to="/profil"
+                      onClick={() => setAvatarMenuOpen(false)}
+                      className="w-full px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 no-underline transition"
+                    >
+                      <UserCheck className="w-4 h-4 text-emerald-500" />
+                      <span>Mon Profil</span>
+                    </Link>
+
+                    <div className="pt-1 border-t border-slate-100 dark:border-slate-800">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAvatarMenuOpen(false);
+                          handleSignOut();
+                        }}
+                        className="w-full px-3 py-2.5 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 flex items-center gap-2 cursor-pointer border-0 bg-transparent transition"
+                      >
+                        <LogOut className="w-4 h-4" />
+                        <span>Se déconnecter</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </header>
@@ -614,102 +709,124 @@ export default function ClubProAppShell({ children }) {
         </main>
 
         {/* ══════════════════════════════════════════════════════════
-            BARRE DE NAVIGATION BASSE MOBILE (MATERIAL 3 / ANDROID)
+            BOTTOM NAVIGATION BAR MATERIAL 3 : 4 ONGLETS + FAB SCAN
+            (Pilotage · Athlètes · [Scan FAB] · Bassin · Caisse)
         ══════════════════════════════════════════════════════════ */}
         <nav
           aria-label="Navigation mobile rapide"
           className="lg:hidden fixed bottom-0 inset-x-0 z-30 safe-bottom bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800 px-1.5 shadow-[0_-6px_24px_rgba(0,0,0,0.08)] dark:shadow-[0_-8px_28px_rgba(0,0,0,0.45)]"
         >
-          <div className="h-16 flex items-center justify-around">
-          <Link
-            to={isEntraineur ? "/planning" : "/dashboard"}
-            onClick={() => hapticTap()}
-            className={`flex flex-col items-center justify-center gap-0.5 py-1 px-2 rounded-xl no-underline transition active:scale-95 ${
-              activeMenu === "dashboard" || (isEntraineur && activeMenu === "planning")
-                ? "text-blue-600 dark:text-sky-400 font-extrabold"
-                : "text-slate-500 dark:text-slate-400"
-            }`}
-          >
-            <div className={`px-3 py-1 rounded-full transition-colors ${
-              activeMenu === "dashboard" || (isEntraineur && activeMenu === "planning")
-                ? "bg-blue-600/12 dark:bg-sky-500/20"
-                : ""
-            }`}>
-              {isEntraineur ? <Calendar className="w-5 h-5" /> : <LayoutDashboard className="w-5 h-5" />}
-            </div>
-            <span className="text-[10px] leading-none">{isEntraineur ? "Planning" : "Pilotage"}</span>
-          </Link>
+          <div className="h-16 grid grid-cols-5 items-center">
+            {/* 1. Pilotage */}
+            <Link
+              to={isEntraineur ? "/planning" : "/dashboard"}
+              onClick={() => hapticTap()}
+              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl no-underline transition active:scale-95 ${
+                activeMenu === "dashboard" || (isEntraineur && activeMenu === "planning")
+                  ? "text-cyan-700 dark:text-cyan-400 font-extrabold"
+                  : "text-slate-500 dark:text-slate-400"
+              }`}
+            >
+              <div
+                className={`px-3 py-1 rounded-full transition-colors ${
+                  activeMenu === "dashboard" || (isEntraineur && activeMenu === "planning")
+                    ? "bg-cyan-500/15 dark:bg-cyan-500/20"
+                    : ""
+                }`}
+              >
+                {isEntraineur ? <Calendar className="w-5 h-5" /> : <LayoutDashboard className="w-5 h-5" />}
+              </div>
+              <span className="text-[10px] leading-none">{isEntraineur ? "Planning" : "Pilotage"}</span>
+            </Link>
 
-          <Link
-            to="/athletes"
-            onClick={() => hapticTap()}
-            className={`relative flex flex-col items-center justify-center gap-0.5 py-1 px-2 rounded-xl no-underline transition active:scale-95 ${
-              activeMenu === "membres"
-                ? "text-blue-600 dark:text-sky-400 font-extrabold"
-                : "text-slate-500 dark:text-slate-400"
-            }`}
-          >
-            <div className={`relative px-3 py-1 rounded-full transition-colors ${
-              activeMenu === "membres" ? "bg-blue-600/12 dark:bg-sky-500/20" : ""
-            }`}>
-              <Users className="w-5 h-5" />
-              {counts.inscriptions > 0 && (
-                <span className="absolute -top-0.5 right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-amber-500 text-slate-950 text-[9px] font-black flex items-center justify-center">
-                  {counts.inscriptions > 9 ? "9+" : counts.inscriptions}
-                </span>
-              )}
-            </div>
-            <span className="text-[10px] leading-none">Membres</span>
-          </Link>
+            {/* 2. Athlètes */}
+            <Link
+              to="/athletes"
+              onClick={() => hapticTap()}
+              className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl no-underline transition active:scale-95 ${
+                activeMenu === "membres" || activeMenu === "inscriptions"
+                  ? "text-cyan-700 dark:text-cyan-400 font-extrabold"
+                  : "text-slate-500 dark:text-slate-400"
+              }`}
+            >
+              <div
+                className={`relative px-3 py-1 rounded-full transition-colors ${
+                  activeMenu === "membres" || activeMenu === "inscriptions"
+                    ? "bg-cyan-500/15 dark:bg-cyan-500/20"
+                    : ""
+                }`}
+              >
+                <Users className="w-5 h-5" />
+                {counts.inscriptions > 0 && (
+                  <span className="absolute -top-0.5 right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-amber-500 text-slate-950 text-[9px] font-black flex items-center justify-center">
+                    {counts.inscriptions > 9 ? "9+" : counts.inscriptions}
+                  </span>
+                )}
+              </div>
+              <span className="text-[10px] leading-none">Athlètes</span>
+            </Link>
 
-          {/* Bouton Central Flottant Scanner QR */}
-          <Link
-            to="/scanner"
-            onClick={() => hapticTap()}
-            className="flex flex-col items-center justify-center -mt-5 no-underline group"
-            aria-label="Scanner Carte Accès"
-          >
-            <div className="w-13 h-13 rounded-2xl bg-gradient-to-tr from-blue-600 to-cyan-500 text-white flex items-center justify-center shadow-lg shadow-blue-600/40 border-2 border-white dark:border-slate-900 group-active:scale-90 transition-transform">
-              <QrCode className="w-6 h-6" />
-            </div>
-            <span className="text-[10px] font-black text-blue-600 dark:text-cyan-400 mt-0.5 leading-none">
-              Scan QR
-            </span>
-          </Link>
+            {/* FAB Central Bleu Turquoise : Scan (Smart Access) */}
+            <Link
+              to="/scanner"
+              onClick={() => hapticTap()}
+              className="flex flex-col items-center justify-center -mt-5 no-underline group"
+              aria-label="Smart Access (Scan QR)"
+            >
+              <div className="w-13 h-13 rounded-2xl bg-gradient-to-tr from-[#06b6d4] via-cyan-500 to-blue-600 text-white flex items-center justify-center shadow-lg shadow-cyan-500/45 border-2 border-white dark:border-slate-900 group-active:scale-90 transition-transform">
+                <QrCode className="w-6 h-6" />
+              </div>
+              <span className="text-[10px] font-black text-cyan-700 dark:text-cyan-400 mt-0.5 leading-none">
+                Scan
+              </span>
+            </Link>
 
-          <Link
-            to="/performances"
-            onClick={() => hapticTap()}
-            className={`flex flex-col items-center justify-center gap-0.5 py-1 px-2 rounded-xl no-underline transition active:scale-95 ${
-              activeMenu === "chronos"
-                ? "text-blue-600 dark:text-sky-400 font-extrabold"
-                : "text-slate-500 dark:text-slate-400"
-            }`}
-          >
-            <div className={`px-3 py-1 rounded-full transition-colors ${
-              activeMenu === "chronos" ? "bg-blue-600/12 dark:bg-sky-500/20" : ""
-            }`}>
-              <Timer className="w-5 h-5" />
-            </div>
-            <span className="text-[10px] leading-none">Chronos</span>
-          </Link>
+            {/* 3. Bassin */}
+            <Link
+              to="/groupes"
+              onClick={() => hapticTap()}
+              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl no-underline transition active:scale-95 ${
+                activeMenu === "groupes" || activeMenu === "planning"
+                  ? "text-cyan-700 dark:text-cyan-400 font-extrabold"
+                  : "text-slate-500 dark:text-slate-400"
+              }`}
+            >
+              <div
+                className={`px-3 py-1 rounded-full transition-colors ${
+                  activeMenu === "groupes" || activeMenu === "planning"
+                    ? "bg-cyan-500/15 dark:bg-cyan-500/20"
+                    : ""
+                }`}
+              >
+                <Waves className="w-5 h-5" />
+              </div>
+              <span className="text-[10px] leading-none">Bassin</span>
+            </Link>
 
-          <button
-            type="button"
-            onClick={() => {
-              hapticTap();
-              setMobileMenuOpen(true);
-            }}
-            className="relative flex flex-col items-center justify-center gap-0.5 py-1 px-2 rounded-xl text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer active:scale-95 transition"
-          >
-            <div className="relative px-3 py-1 rounded-full">
-              <Menu className="w-5 h-5" />
-              {totalAlertCount > 0 && (
-                <span className="absolute top-0.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
-              )}
-            </div>
-            <span className="text-[10px] leading-none">Menu</span>
-          </button>
+            {/* 4. Caisse (ou Chronos pour entraîneur) */}
+            <Link
+              to={isEntraineur ? "/performances" : "/finances"}
+              onClick={() => hapticTap()}
+              className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl no-underline transition active:scale-95 ${
+                activeMenu === "cotisations" || (isEntraineur && activeMenu === "chronos")
+                  ? "text-cyan-700 dark:text-cyan-400 font-extrabold"
+                  : "text-slate-500 dark:text-slate-400"
+              }`}
+            >
+              <div
+                className={`relative px-3 py-1 rounded-full transition-colors ${
+                  activeMenu === "cotisations" || (isEntraineur && activeMenu === "chronos")
+                    ? "bg-cyan-500/15 dark:bg-cyan-500/20"
+                    : ""
+                }`}
+              >
+                {isEntraineur ? <Timer className="w-5 h-5" /> : <CreditCard className="w-5 h-5" />}
+                {!isEntraineur && counts.pendingCotis > 0 && (
+                  <span className="w-2 h-2 rounded-full bg-rose-500 absolute top-0.5 right-1.5" />
+                )}
+              </div>
+              <span className="text-[10px] leading-none">{isEntraineur ? "Chronos" : "Caisse"}</span>
+            </Link>
           </div>
         </nav>
       </div>

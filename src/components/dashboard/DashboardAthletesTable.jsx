@@ -1,9 +1,11 @@
 import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { CreditCard, X, Filter } from 'lucide-react';
+import { CreditCard, X, Filter, MessageCircle, Eye } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { calculateAge } from '../../utils/formatters';
 import { getSwimmingCategory } from '../../utils/swimmingCategories';
 import { evaluateAthleteAccess } from '../../utils/athleteHelpers';
+import { getAthleteParentPhone, openWhatsAppChat } from '../../utils/whatsappHelper';
 import { APP_EVENTS } from '../../config/constants';
 
 const KPI_FILTER_LABELS = {
@@ -124,7 +126,7 @@ export default function DashboardAthletesTable({
         </div>
       </div>
 
-      {/* Vue Cartes Mobile / Android (< md) */}
+      {/* Vue Cartes Tactiles Mobile-First (< md) */}
       <div className="md:hidden space-y-2.5">
         {filteredAthletes.length === 0 ? (
           <div className="text-center text-slate-500 dark:text-slate-400 py-8 text-xs">
@@ -133,46 +135,102 @@ export default function DashboardAthletesTable({
         ) : (
           filteredAthletes.slice(0, 15).map((athlete) => {
             const grp = Array.isArray(athlete.groupes) ? athlete.groupes[0] : athlete.groupes;
-            const swimmingCat = getSwimmingCategory(athlete);
+            const swimmingCat = getSwimmingCategory(athlete.date_naissance, athlete.sexe);
             const evalAccess = evaluateAthleteAccess(athlete);
-            const expirationDisplay = evalAccess.cotisStatus?.dateStr
-              || (evalAccess.code === 'AUTORISE' ? 'À jour' : evalAccess.code === 'TOLERANCE' ? 'Essai' : 'Non réglé');
+            const expirationDisplay =
+              evalAccess.cotisStatus?.dateStr ||
+              (evalAccess.code === 'AUTORISE' ? 'À jour' : evalAccess.code === 'TOLERANCE' ? 'Essai' : 'Non réglé');
             const isBlocked = evalAccess.code === 'BLOQUE';
+            const isNonCompliant = nonCompliantSet.has(String(athlete.id));
+            const waPhone = getAthleteParentPhone(athlete);
+
+            const statusBadge = isBlocked
+              ? { label: 'BLOQUÉ', cls: 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300 border-rose-200 dark:border-rose-800/40' }
+              : isNonCompliant
+                ? { label: 'Non assuré', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300 border-amber-200 dark:border-amber-700/40' }
+                : { label: 'À JOUR', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/40' };
 
             return (
               <div
                 key={`dash-mob-${athlete.id}`}
                 onClick={() => handleOpenDrawer(athlete)}
-                className={`p-3 rounded-xl border cursor-pointer flex items-center justify-between gap-2 transition ${
+                className={`p-3.5 rounded-2xl border cursor-pointer transition space-y-2.5 ${
                   isBlocked
                     ? 'bg-rose-50/40 dark:bg-rose-950/15 border-rose-200/80 dark:border-rose-900/40'
-                    : 'bg-slate-50/60 dark:bg-slate-950/40 border-slate-200 dark:border-slate-800'
+                    : isNonCompliant
+                      ? 'bg-amber-50/35 dark:bg-amber-950/10 border-amber-200/80 dark:border-amber-900/35'
+                      : 'bg-slate-50/70 dark:bg-slate-950/40 border-slate-200 dark:border-slate-800'
                 }`}
               >
-                <div className="min-w-0">
-                  <div className="text-xs font-black text-slate-900 dark:text-white truncate">
-                    {athlete.nom?.toUpperCase()} {athlete.prenom}
+                {/* Ligne 1 : Nom + Badge Catégorie + Pastille Statut */}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-xs font-black text-slate-900 dark:text-white uppercase truncate max-w-[175px]">
+                        {athlete.nom} <span className="capitalize font-bold">{athlete.prenom?.toLowerCase()}</span>
+                      </span>
+                      <span
+                        className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wide shrink-0"
+                        style={{
+                          backgroundColor: swimmingCat.badgeBg || 'rgba(14,165,233,0.12)',
+                          color: swimmingCat.color || '#0284c7',
+                        }}
+                      >
+                        {swimmingCat.catBadge || swimmingCat.simpleName || 'ÉCOLE'}
+                      </span>
+                    </div>
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                    {grp?.nom || athlete.groupe || '-'} · {swimmingCat.simpleName || 'ÉCOLE'} · {expirationDisplay}
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                    isBlocked
-                      ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-400'
-                      : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400'
-                  }`}>
-                    {isBlocked ? 'BLOQUÉ' : 'À JOUR'}
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border shrink-0 ${statusBadge.cls}`}>
+                    {statusBadge.label}
                   </span>
-                  <Link
-                    to={`/finances?search=${encodeURIComponent(athlete.nom)}`}
-                    onClick={(e) => e.stopPropagation()}
-                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300"
-                    title="Cotisations"
-                  >
-                    <CreditCard size={13} />
-                  </Link>
+                </div>
+
+                {/* Ligne 2 : Groupe · Échéance + Boutons Rapides Fiche & WhatsApp */}
+                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70 dark:border-slate-800/70">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate font-medium">
+                    <strong className="text-slate-700 dark:text-slate-200">{grp?.nom || athlete.groupe || '-'}</strong> · {expirationDisplay}
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenDrawer(athlete);
+                      }}
+                      className="min-h-[36px] px-2.5 py-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Eye size={12} className="text-sky-500" />
+                      <span>Fiche</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (!waPhone) {
+                          toast.error(`Numéro manquant pour ${athlete.prenom}`);
+                          return;
+                        }
+                        const msg = `Bonjour ${athlete.prenom || ''}, message de l'administration OVIA SPORT concernant votre dossier (${statusBadge.label}).`;
+                        openWhatsAppChat(waPhone, msg);
+                      }}
+                      className="min-h-[36px] px-2.5 py-1 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-slate-950 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer border-0"
+                      title="Relancer sur WhatsApp"
+                    >
+                      <MessageCircle size={12} />
+                      <span>WA</span>
+                    </button>
+
+                    <Link
+                      to={`/finances?search=${encodeURIComponent(athlete.nom)}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="min-h-[36px] px-2 py-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 inline-flex items-center justify-center"
+                      title="Cotisations"
+                    >
+                      <CreditCard size={13} />
+                    </Link>
+                  </div>
                 </div>
               </div>
             );
@@ -204,7 +262,7 @@ export default function DashboardAthletesTable({
               filteredAthletes.slice(0, 15).map((athlete) => {
                 const age = calculateAge(athlete.date_naissance);
                 const grp = Array.isArray(athlete.groupes) ? athlete.groupes[0] : athlete.groupes;
-                const swimmingCat = getSwimmingCategory(athlete);
+                const swimmingCat = getSwimmingCategory(athlete.date_naissance, athlete.sexe);
                 const evalAccess = evaluateAthleteAccess(athlete);
                 const expirationDisplay = evalAccess.cotisStatus?.dateStr
                   || (evalAccess.code === 'AUTORISE' ? 'À jour (Saison)' : evalAccess.code === 'TOLERANCE' ? 'Essai' : 'Non réglé');

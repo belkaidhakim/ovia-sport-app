@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Activity } from 'lucide-react';
+import { Activity, Waves } from 'lucide-react';
 import {
   AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer,
   CartesianGrid, Legend
@@ -140,15 +140,16 @@ export default function DashboardCharts({
         )}
       </div>
 
-      {/* Jauge de Remplissage */}
+      {/* Jauge de Remplissage façon Couloirs de Bassin */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
         <div className="flex justify-between items-center mb-4">
           <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-white mb-0">
-              Remplissage Groupes
+            <h3 className="text-base font-bold text-slate-900 dark:text-white mb-0 flex items-center gap-2">
+              <Waves size={17} className="text-cyan-500" />
+              <span>Couloirs &amp; Remplissage</span>
             </h3>
             <span className="text-xs text-slate-500 dark:text-slate-400">
-              Taux d'occupation global : {globalFillRate}%
+              Taux d&apos;occupation global : <strong className="text-cyan-600 dark:text-cyan-400">{globalFillRate}%</strong>
             </span>
           </div>
         </div>
@@ -158,34 +159,56 @@ export default function DashboardCharts({
               Aucun groupe configuré
             </div>
           ) : (
-            groupCapacityStats.map((g) => (
-              <div
-                key={g.id}
-                className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/40 border border-slate-200/60 dark:border-slate-800/60"
-              >
-                <div className="flex justify-between items-center text-xs mb-1.5">
-                  <span className="font-bold text-slate-900 dark:text-white">{g.nom}</span>
-                  <span
-                    className="font-extrabold"
-                    style={{
-                      color: g.fillRate >= 90 ? '#ef4444' : g.fillRate >= 70 ? '#f59e0b' : '#10b981'
-                    }}
-                  >
-                    {g.count}/{g.max} ({g.fillRate}%)
-                  </span>
+            groupCapacityStats.map((g, laneIdx) => {
+              const pct = Math.min(100, Math.max(0, Number(g.fillRate || 0)));
+              const laneGradient =
+                pct >= 90
+                  ? 'linear-gradient(90deg, #9f1239 0%, #f43f5e 65%, #fb7185 100%)'
+                  : pct >= 70
+                    ? 'linear-gradient(90deg, #0c2d5e 0%, #0284c7 60%, #f59e0b 100%)'
+                    : 'linear-gradient(90deg, #071e46 0%, #0284c7 52%, #22d3ee 100%)';
+
+              return (
+                <div
+                  key={g.id}
+                  className="p-3 rounded-xl bg-[#f4fbff] dark:bg-slate-950/60 border border-cyan-500/20"
+                >
+                  <div className="flex justify-between items-center text-xs mb-2">
+                    <span className="font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <span className="w-5 h-5 rounded-md bg-[#071e46] text-cyan-300 font-black text-[10px] inline-flex items-center justify-center shrink-0">
+                        L{laneIdx + 1}
+                      </span>
+                      <span className="truncate">{g.nom}</span>
+                    </span>
+                    <span
+                      className={`font-black ${
+                        pct >= 90
+                          ? 'text-rose-600 dark:text-rose-400'
+                          : pct >= 70
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-cyan-700 dark:text-cyan-300'
+                      }`}
+                    >
+                      {g.count}/{g.max} ({pct}%)
+                    </span>
+                  </div>
+
+                  {/* Ligne d'eau avec repères de capacité 25% / 50% / 75% */}
+                  <div className="relative w-full h-3.5 bg-slate-200/80 dark:bg-slate-800/90 rounded-lg overflow-hidden border border-cyan-500/15">
+                    <div
+                      className="h-full rounded-lg transition-all duration-500"
+                      style={{
+                        width: `${pct}%`,
+                        background: laneGradient,
+                      }}
+                    />
+                    <span className="absolute inset-y-0 left-1/4 w-px bg-white/35 dark:bg-white/15 pointer-events-none" />
+                    <span className="absolute inset-y-0 left-1/2 w-px bg-white/45 dark:bg-white/20 pointer-events-none" />
+                    <span className="absolute inset-y-0 left-3/4 w-px bg-white/35 dark:bg-white/15 pointer-events-none" />
+                  </div>
                 </div>
-                <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all duration-300"
-                    style={{
-                      width: `${Math.min(100, g.fillRate)}%`,
-                      backgroundColor:
-                        g.fillRate >= 90 ? '#ef4444' : g.fillRate >= 70 ? '#f59e0b' : '#10b981'
-                    }}
-                  />
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </div>
