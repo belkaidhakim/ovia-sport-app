@@ -17,7 +17,7 @@ import { supabase } from '../supabaseClient';
 // demande dans AthleteQuickDrawer et AthleteForm.
 const ATHLETE_LIST_COLUMNS = `
   id, nom, prenom, sexe, date_naissance, lieu_naissance,
-  telephone, contact_urgence, groupe, groupe_id, numero_licence,
+  telephone, contact_urgence, groupe, groupe_id,
   est_actif, date_inscription, token_qr, certificat_medical_valide, photo
 `;
 
@@ -38,6 +38,14 @@ const ATHLETE_BASE_SELECT = `
 const ATHLETE_BASE_SELECT_LEGACY = `
   ${ATHLETE_LIST_COLUMNS_MINIMAL},
   cartes_acces (statut, date_dernier_paiement),
+  cotisations (periode_couverte_fin),
+  groupes(id, nom),
+  presences (id, date_scan)
+`;
+
+const ATHLETE_BASE_SELECT_MINIMAL_WITH_RESET = `
+  ${ATHLETE_LIST_COLUMNS_MINIMAL},
+  cartes_acces (statut, date_dernier_paiement, quota_reset_at),
   cotisations (periode_couverte_fin),
   groupes(id, nom),
   presences (id, date_scan)
@@ -66,6 +74,11 @@ const isMissingColumnError = (err) =>
         err.message?.includes('quota_reset_at') ||
         err.message?.includes('column'))
   );
+
+const getBaseFallbackSelect = (err) =>
+  err?.message?.includes('quota_reset_at')
+    ? ATHLETE_BASE_SELECT_LEGACY
+    : ATHLETE_BASE_SELECT_MINIMAL_WITH_RESET;
 
 /**
  * Récupère uniquement les IDs des athlètes ayant déposé chaque pièce administrative
@@ -123,7 +136,7 @@ export async function fetchActiveAthletes() {
   if (isMissingColumnError(res.error)) {
     const fallbackRes = await supabase
       .from('athletes')
-      .select(ATHLETE_BASE_SELECT_LEGACY)
+      .select(getBaseFallbackSelect(res.error))
       .eq('est_actif', true)
       .order('date_inscription', { ascending: false });
     if (fallbackRes.error) return fallbackRes;
@@ -150,7 +163,7 @@ export async function fetchAllAthletes() {
   if (isMissingColumnError(res.error)) {
     const fallbackRes = await supabase
       .from('athletes')
-      .select(ATHLETE_BASE_SELECT_LEGACY)
+      .select(getBaseFallbackSelect(res.error))
       .order('date_inscription', { ascending: false });
     if (fallbackRes.error) return fallbackRes;
     return { ...fallbackRes, data: attachDocFlags(fallbackRes.data, docSets) };

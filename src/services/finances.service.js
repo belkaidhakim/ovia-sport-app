@@ -130,12 +130,23 @@ export async function createPresence(athleteId) {
  */
 export async function resetPresences(athleteId) {
   const nowIso = new Date().toISOString();
-  const { error: updateErr } = await supabase
+  const { data: updatedRows, error: updateErr } = await supabase
     .from('cartes_acces')
     .update({ quota_reset_at: nowIso, statut: 'ACTIVE' })
-    .eq('athlete_id', athleteId);
+    .eq('athlete_id', athleteId)
+    .select('athlete_id');
 
   if (!updateErr) {
+    // Crée la ligne cartes_acces si l'athlète n'en avait pas encore
+    if (Array.isArray(updatedRows) && updatedRows.length === 0) {
+      const { error: insertErr } = await supabase
+        .from('cartes_acces')
+        .insert([{ athlete_id: athleteId, statut: 'ACTIVE', quota_reset_at: nowIso }]);
+      if (insertErr) {
+        console.error('[finances.service] Erreur création carte lors resetPresences:', insertErr);
+        throw insertErr;
+      }
+    }
     return true;
   }
 
@@ -160,12 +171,24 @@ export async function resetPresences(athleteId) {
 export async function bulkResetPresences(athleteIds) {
   if (!athleteIds?.length) return true;
   const nowIso = new Date().toISOString();
-  const { error: updateErr } = await supabase
+  const { data: updatedRows, error: updateErr } = await supabase
     .from('cartes_acces')
     .update({ quota_reset_at: nowIso, statut: 'ACTIVE' })
-    .in('athlete_id', athleteIds);
+    .in('athlete_id', athleteIds)
+    .select('athlete_id');
 
   if (!updateErr) {
+    const updatedSet = new Set((updatedRows || []).map((r) => r.athlete_id));
+    const missingIds = athleteIds.filter((id) => !updatedSet.has(id));
+    if (missingIds.length > 0) {
+      const { error: insertErr } = await supabase
+        .from('cartes_acces')
+        .insert(missingIds.map((id) => ({ athlete_id: id, statut: 'ACTIVE', quota_reset_at: nowIso })));
+      if (insertErr) {
+        console.error('[finances.service] Erreur création cartes lors bulkResetPresences:', insertErr);
+        throw insertErr;
+      }
+    }
     return true;
   }
 
