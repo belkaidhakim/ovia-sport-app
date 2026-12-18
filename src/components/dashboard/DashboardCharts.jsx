@@ -44,7 +44,7 @@ export default function DashboardCharts({
   const periodDesc = PERIOD_OPTIONS.find((p) => p.id === period)?.desc || '7 derniers jours';
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6">
       {/* Assiduité par groupe unifié */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs lg:col-span-2">
         <div className="flex flex-wrap justify-between items-center gap-3 mb-4">

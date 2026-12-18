@@ -4,7 +4,6 @@ import {
   ShieldCheck,
   Plus,
   QrCode,
-  CreditCard,
   Waves,
   Radio,
   Clock,
@@ -135,16 +134,16 @@ export default function Dashboard() {
   const isLiveNow = Boolean(stats.currentSession);
 
   return (
-    <div className="pb-6 max-w-7xl mx-auto">
-      {/* 1. EN-TÊTE IMMERSIF LÉGER OVIA SPORT + VAGUE SVG */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-[#06152e] via-[#0b254a] to-[#083a59] text-white sm:rounded-b-3xl shadow-lg">
+    <div className="pb-6 w-full">
+      {/* 1. EN-TÊTE IMMERSIF LÉGER OVIA SPORT + VAGUE SVG (PLEINE LARGEUR) */}
+      <div className="relative overflow-hidden bg-gradient-to-br from-[#06152e] via-[#0b254a] to-[#083a59] text-white shadow-md">
         {/* Halo aquatique discret */}
         <div
           className="absolute -top-16 -right-12 w-72 h-72 rounded-full bg-cyan-400/20 blur-3xl pointer-events-none"
           aria-hidden="true"
         />
 
-        <div className="relative z-10 px-4 sm:px-6 lg:px-8 pt-5 pb-9 sm:pt-6 sm:pb-11 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-8 sm:pt-6 sm:pb-10 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3.5">
           <div>
             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-cyan-400/15 border border-cyan-300/30 text-cyan-200 text-[10px] font-extrabold tracking-wider uppercase mb-2">
               <Waves size={12} className="text-cyan-300" />
@@ -179,7 +178,7 @@ export default function Dashboard() {
                 <ShieldCheck size={14} className={stats.uninsuredCount > 0 ? 'text-rose-300' : 'text-emerald-300'} />
                 <span>Assurances</span>
                 {stats.uninsuredCount > 0 ? (
-                  <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-black leading-tight">
+                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black leading-tight">
                     {stats.uninsuredCount}
                   </span>
                 ) : null}
@@ -212,45 +211,72 @@ export default function Dashboard() {
       </div>
 
       {/* CONTENU PRINCIPAL */}
-      <div className="px-4 sm:px-6 lg:px-8 pt-3 sm:pt-5 space-y-5">
-        {/* Filtre Bassin en Puces Tactiles Horizontales (Chips) */}
-        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-1">
-          <button
-            type="button"
-            onClick={() => {
-              hapticTap();
-              setSelectedPool('ALL');
-            }}
-            className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap border transition cursor-pointer inline-flex items-center gap-1.5 shrink-0 ${
-              selectedPool === 'ALL'
-                ? 'bg-[#071a38] dark:bg-cyan-500 text-white dark:text-slate-950 border-[#071a38] dark:border-cyan-400 shadow-xs'
-                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-cyan-500/40'
-            }`}
-          >
-            <Waves size={13} className={selectedPool === 'ALL' ? 'text-cyan-300 dark:text-slate-950' : 'text-cyan-600'} />
-            <span>Tous ({baseStats?.total || 0})</span>
-          </button>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 sm:pt-5 space-y-4 sm:space-y-5">
+        {/* Filtre Bassin en Puces Tactiles Horizontales + Raccourcis mobiles compacts */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-1 flex-1 min-w-0">
+            <button
+              type="button"
+              onClick={() => {
+                hapticTap();
+                setSelectedPool('ALL');
+              }}
+              className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap border transition cursor-pointer inline-flex items-center gap-1.5 shrink-0 ${
+                selectedPool === 'ALL'
+                  ? 'bg-[#071a38] dark:bg-cyan-500 text-white dark:text-slate-950 border-[#071a38] dark:border-cyan-400 shadow-xs'
+                  : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-cyan-500/40'
+              }`}
+            >
+              <Waves size={13} className={selectedPool === 'ALL' ? 'text-cyan-300 dark:text-slate-950' : 'text-cyan-600'} />
+              <span>Tous ({baseStats?.total || 0})</span>
+            </button>
 
-          {availablePools.map((pool) => {
-            const active = selectedPool === pool;
-            return (
-              <button
-                key={pool}
-                type="button"
-                onClick={() => {
-                  hapticTap();
-                  setSelectedPool(pool);
-                }}
-                className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap border transition cursor-pointer shrink-0 ${
-                  active
-                    ? 'bg-[#071a38] dark:bg-cyan-500 text-white dark:text-slate-950 border-[#071a38] dark:border-cyan-400 shadow-xs'
-                    : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-cyan-500/40'
-                }`}
-              >
-                {pool}
-              </button>
-            );
-          })}
+            {availablePools.map((pool) => {
+              const active = selectedPool === pool;
+              return (
+                <button
+                  key={pool}
+                  type="button"
+                  onClick={() => {
+                    hapticTap();
+                    setSelectedPool(pool);
+                  }}
+                  className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap border transition cursor-pointer shrink-0 ${
+                    active
+                      ? 'bg-[#071a38] dark:bg-cyan-500 text-white dark:text-slate-950 border-[#071a38] dark:border-cyan-400 shadow-xs'
+                      : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-cyan-500/40'
+                  }`}
+                >
+                  {pool}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="md:hidden flex items-center gap-1.5 shrink-0 pb-1">
+            <Link
+              to="/assurances"
+              onClick={() => hapticTap()}
+              className="min-h-[38px] px-2.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-white text-[11px] font-extrabold inline-flex items-center gap-1 no-underline shadow-xs"
+              title="Assurances"
+            >
+              <ShieldCheck size={14} className={stats.uninsuredCount > 0 ? 'text-rose-500' : 'text-emerald-500'} />
+              {stats.uninsuredCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-black leading-none">
+                  {stats.uninsuredCount}
+                </span>
+              )}
+            </Link>
+            <Link
+              to="/athletes/new"
+              onClick={() => hapticTap()}
+              className="min-h-[38px] px-3 rounded-full bg-cyan-500 text-slate-950 text-[11px] font-black inline-flex items-center gap-1 no-underline shadow-xs"
+              title="Nouvel Athlète"
+            >
+              <Plus size={14} />
+              <span>Membre</span>
+            </Link>
+          </div>
         </div>
 
       {/* BANDEAU DISCRET « SÉANCE EN COURS » / PROCHAINE SÉANCE AU BASSIN */}
@@ -323,62 +349,19 @@ export default function Dashboard() {
         </div>
       ) : null}
 
-      {/* DOCK D'ACTIONS RAPIDES ANDROID / MOBILE (4 TILES TACTILES 1-TAP) */}
-      <div className="md:hidden grid grid-cols-4 gap-2 mb-5">
-        <Link
-          to="/scanner"
-          onClick={() => hapticTap()}
-          className="p-2.5 rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white flex flex-col items-center justify-center gap-1 shadow-md shadow-blue-600/25 active:scale-95 transition no-underline"
-        >
-          <QrCode size={18} />
-          <span className="text-[10px] font-extrabold leading-tight">Scanner</span>
-        </Link>
-
-        <Link
-          to="/athletes/new"
-          onClick={() => hapticTap()}
-          className="p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-white flex flex-col items-center justify-center gap-1 shadow-xs active:scale-95 transition no-underline"
-        >
-          <Plus size={18} className="text-sky-500" />
-          <span className="text-[10px] font-extrabold leading-tight">+ Membre</span>
-        </Link>
-
-        <Link
-          to="/finances"
-          onClick={() => hapticTap()}
-          className="p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-white flex flex-col items-center justify-center gap-1 shadow-xs active:scale-95 transition no-underline"
-        >
-          <CreditCard size={18} className="text-emerald-500" />
-          <span className="text-[10px] font-extrabold leading-tight">Finances</span>
-        </Link>
-
-        <Link
-          to="/assurances"
-          onClick={() => hapticTap()}
-          className="relative p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-white flex flex-col items-center justify-center gap-1 shadow-xs active:scale-95 transition no-underline"
-        >
-          <ShieldCheck size={18} className={stats.uninsuredCount > 0 ? 'text-rose-500' : 'text-indigo-500'} />
-          <span className="text-[10px] font-extrabold leading-tight">Assurances</span>
-          {stats.uninsuredCount > 0 ? (
-            <span className="absolute top-1.5 right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-600 text-white text-[9px] font-black flex items-center justify-center">
-              {stats.uninsuredCount > 99 ? '99+' : stats.uninsuredCount}
-            </span>
-          ) : null}
-        </Link>
-      </div>
-
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-8">
-          <Skeleton height="130px" className="rounded-2xl" />
-          <Skeleton height="130px" className="rounded-2xl" />
-          <Skeleton height="130px" className="rounded-2xl" />
-          <Skeleton height="130px" className="rounded-2xl" />
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5 mb-6">
+          <Skeleton height="115px" className="rounded-2xl" />
+          <Skeleton height="115px" className="rounded-2xl" />
+          <Skeleton height="115px" className="rounded-2xl" />
+          <Skeleton height="115px" className="rounded-2xl" />
         </div>
       ) : (
         <motion.div
           variants={containerVariants}
           initial="hidden"
           animate="visible"
+          className="space-y-5 sm:space-y-6"
         >
           {/* 2. LES 4 CARTES KPI CLIQUABLES */}
           <motion.div variants={itemVariants}>
@@ -390,7 +373,7 @@ export default function Dashboard() {
           </motion.div>
 
           {/* 3. CENTRE D'ALERTES (4 ONGLETS D'URGENCE) & PLANNING BASSIN */}
-          <motion.div variants={itemVariants} className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-8">
+          <motion.div variants={itemVariants} className="grid grid-cols-1 xl:grid-cols-3 gap-5 sm:gap-6">
             <DashboardAlerts stats={stats} />
             <DashboardPlanning
               planningToday={stats.planningToday}

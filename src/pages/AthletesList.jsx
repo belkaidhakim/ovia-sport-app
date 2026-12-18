@@ -798,7 +798,7 @@ export default function AthletesList() {
                   }`}
                 >
                   <span>{v.label}</span>
-                  <span className={`px-1.5 py-0.2 text-[10px] rounded-full ${
+                  <span className={`px-1.5 py-0.5 text-[10px] rounded-full ${
                     quickView === v.id ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
                   }`}>
                     {v.count}

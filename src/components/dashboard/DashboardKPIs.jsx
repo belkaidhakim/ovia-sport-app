@@ -77,12 +77,12 @@ export default function DashboardKPIs({
       ),
       footerNode: (
         <div className="mt-1.5 space-y-1">
-          <div className="flex items-center justify-between gap-1 text-[10px] sm:text-xs">
-            <span className={`font-bold truncate ${hasCashIn ? 'text-slate-600 dark:text-slate-300' : 'text-slate-400 dark:text-slate-500'}`}>
-              {hasCashIn ? `${recoveryPct}% recouvré` : 'Aucun encaiss.'}
+          <div className="flex items-center justify-between flex-wrap gap-x-1.5 gap-y-0.5 text-[10px] sm:text-xs">
+            <span className={`font-bold ${hasCashIn ? 'text-slate-600 dark:text-slate-300' : 'text-slate-400 dark:text-slate-500'}`}>
+              {hasCashIn ? `${recoveryPct}% recouvré` : '0% ce mois'}
             </span>
             {missingMonth > 0 ? (
-              <span className="font-bold text-rose-600 dark:text-rose-400 truncate">
+              <span className="font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">
                 -{formatDA(missingMonth)} ({stats.suspended || 0})
               </span>
             ) : null}
@@ -176,7 +176,7 @@ export default function DashboardKPIs({
   ];
 
   return (
-    <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4 mb-5 sm:mb-7">
+    <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
       {cards.map((card) => {
         const Icon = card.icon;
         const isSelected = activeFilter === card.id;

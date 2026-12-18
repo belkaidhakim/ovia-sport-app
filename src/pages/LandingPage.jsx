@@ -300,7 +300,7 @@ export default function HomePage() {
         className={`fixed top-0 left-0 right-0 z-50 safe-top transition-all duration-300 ${
           scrolled
             ? isDark
-              ? 'bg-[#061024]/92 backdrop-blur-xl border-b border-cyan-500/20 shadow-lg shadow-black/30'
+              ? 'bg-[#061024]/95 backdrop-blur-xl border-b border-cyan-500/20 shadow-lg shadow-black/30'
               : 'bg-white/95 backdrop-blur-xl border-b border-cyan-600/20 shadow-md shadow-cyan-950/5'
             : isDark
               ? 'bg-[#061024]/45 backdrop-blur-md border-b border-white/10'
@@ -358,7 +358,7 @@ export default function HomePage() {
           </nav>
 
           {/* Actions Desktop */}
-          <div className="hidden md:flex items-center gap-2.5">
+          <div className="hidden md:flex items-center gap-2 lg:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -367,7 +367,7 @@ export default function HomePage() {
               }}
               aria-label={isDark ? 'Passer en Mode Clair Extérieur' : 'Passer en Mode Nuit'}
               title={isDark ? 'Mode Clair Extérieur (Soleil / Piscine)' : 'Mode Nuit'}
-              className={`min-h-[48px] px-3 rounded-xl border transition cursor-pointer flex items-center gap-1.5 text-xs font-bold ${
+              className={`min-h-[42px] px-2.5 lg:px-3 rounded-xl border transition cursor-pointer flex items-center gap-1.5 text-xs font-bold shrink-0 ${
                 !scrolled || isDark
                   ? 'border-white/20 bg-white/10 text-amber-300 hover:bg-white/20'
                   : 'border-cyan-600/30 bg-cyan-50 text-[#071a38] hover:bg-cyan-100'
@@ -380,7 +380,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={handleQrPassOneTap}
-              className={`min-h-[48px] rounded-xl border px-3.5 text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+              className={`min-h-[42px] rounded-xl border px-3 text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
                 !scrolled || isDark
                   ? 'border-cyan-400/40 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25'
                   : 'border-[#0891b2]/40 bg-[#ecfeff] text-[#071a38] hover:bg-cyan-100'
@@ -393,7 +393,7 @@ export default function HomePage() {
 
             <Link
               to="/adherent"
-              className={`min-h-[48px] rounded-xl border px-4 text-xs font-bold transition no-underline flex items-center gap-1.5 ${
+              className={`min-h-[42px] rounded-xl border px-3 lg:px-3.5 text-xs font-bold transition no-underline flex items-center gap-1.5 shrink-0 ${
                 !scrolled || isDark
                   ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
                   : 'border-slate-300 bg-white text-[#071a38] hover:border-[#0891b2] hover:text-[#0891b2]'
@@ -405,7 +405,7 @@ export default function HomePage() {
 
             <Link
               to="/login"
-              className={`min-h-[48px] rounded-xl border px-3 text-xs font-bold transition no-underline flex items-center gap-1.5 ${
+              className={`min-h-[42px] rounded-xl border px-2.5 lg:px-3 text-xs font-bold transition no-underline flex items-center gap-1.5 shrink-0 ${
                 !scrolled || isDark
                   ? 'border-white/15 bg-slate-900/60 text-slate-300 hover:text-white'
                   : 'border-slate-200 bg-slate-50 text-[#071a38]/80 hover:text-[#071a38]'
@@ -418,7 +418,7 @@ export default function HomePage() {
 
             <Link
               to="/inscription"
-              className="min-h-[48px] inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 px-5 text-xs font-extrabold text-white shadow-lg shadow-cyan-500/25 transition no-underline"
+              className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 px-4 lg:px-5 text-xs font-extrabold text-white shadow-lg shadow-cyan-500/25 transition no-underline shrink-0"
             >
               <span>S&apos;inscrire</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -466,7 +466,7 @@ export default function HomePage() {
           className="absolute inset-0 bg-cover bg-center opacity-40 scale-105"
           style={{ backgroundImage: "url('/hero-bg.jpg')" }}
         />
-        <div className="absolute inset-0 bg-gradient-to-br from-[#040d21]/92 via-[#071a38]/82 to-[#06324d]/78" />
+        <div className="absolute inset-0 bg-gradient-to-br from-[#040d21]/95 via-[#071a38]/85 to-[#06324d]/80" />
 
         {/* Reflets aquatiques & caustics doux animés */}
         <motion.div

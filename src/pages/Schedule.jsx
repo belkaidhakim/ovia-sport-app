@@ -247,7 +247,7 @@ export default function Schedule() {
                     }`}
                   >
                     <span>{d.short}</span>
-                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                    <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${
                       isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
                     }`}>
                       {count}

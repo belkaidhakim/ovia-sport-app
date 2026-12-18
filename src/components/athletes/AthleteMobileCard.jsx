@@ -108,7 +108,7 @@ const AthleteMobileCard = React.memo(function AthleteMobileCard({
               </span>
               {swimCat?.simpleName && swimCat.simpleName !== 'N/A' && (
                 <span
-                  className="px-1.5 py-0.2 rounded text-[10px] font-extrabold uppercase"
+                  className="px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase"
                   style={{ backgroundColor: swimCat.badgeBg, color: swimCat.color }}
                 >
                   {swimCat.simpleName}{age ? ` · ${age}a` : ''}

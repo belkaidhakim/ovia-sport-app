@@ -1097,7 +1097,7 @@ export default function MemberPortal() {
 
               {profileMenuOpen && (
                 <div
-                  className={`absolute ${lang === 'ar' ? 'left-0' : 'right-0'} mt-2 w-56 rounded-2xl bg-slate-900/98 border border-cyan-400/30 shadow-2xl p-2 backdrop-blur-xl z-50 space-y-1`}
+                  className={`absolute ${lang === 'ar' ? 'left-0' : 'right-0'} mt-2 w-56 rounded-2xl bg-slate-900/95 border border-cyan-400/30 shadow-2xl p-2 backdrop-blur-xl z-50 space-y-1`}
                 >
                   <div className="px-3 py-2 border-b border-slate-800">
                     <div className="text-xs font-black text-white truncate">
@@ -2129,7 +2129,7 @@ export default function MemberPortal() {
       {!showFullscreenQR && (
         <nav
           aria-label="Navigation adhérent"
-          className="md:hidden fixed bottom-0 inset-x-0 z-40 safe-bottom bg-[#081224]/96 backdrop-blur-xl border-t border-cyan-400/20 shadow-2xl"
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 safe-bottom bg-[#081224]/95 backdrop-blur-xl border-t border-cyan-400/20 shadow-2xl"
         >
           <div className="h-16 px-2 grid grid-cols-4 items-center gap-1">
             {[

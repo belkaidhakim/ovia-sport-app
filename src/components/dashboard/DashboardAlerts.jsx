@@ -231,7 +231,7 @@ export default function DashboardAlerts({ stats }) {
                 <span className={`w-2 h-2 rounded-full ${isActive ? 'bg-current opacity-80' : tab.dot}`} />
                 <span>{tab.label}</span>
                 <span
-                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
                     isActive ? 'bg-black/15' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
                   }`}
                 >

@@ -256,7 +256,7 @@ export default function ClubProAppShell({ children }) {
           SIDEBAR (Rétractable sur Desktop w-64 <-> w-20)
       ══════════════════════════════════════════════════════════ */}
       <aside
-        className={`fixed lg:static top-0 bottom-0 left-0 z-50 safe-top safe-bottom ${
+        className={`fixed lg:sticky top-0 lg:top-0 bottom-0 lg:h-screen left-0 z-50 safe-top safe-bottom ${
           sidebarCollapsed ? "lg:w-20" : "lg:w-64"
         } w-64 bg-slate-900 text-slate-300 flex flex-col shrink-0 border-r border-slate-800 select-none transform transition-all duration-200 ease-in-out ${
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
@@ -418,7 +418,7 @@ export default function ClubProAppShell({ children }) {
       {/* ══════════════════════════════════════════════════════════
           ZONE CENTRALE (TOPBAR + CONTENU + BOTTOM BAR MOBILE)
       ══════════════════════════════════════════════════════════ */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
+      <div className="flex-1 flex flex-col min-w-0 overflow-x-clip">
 
         {/* Topbar Exécutive Allégée (Mobile Material 3 & Desktop) */}
         <header className="safe-top bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-20 shadow-xs">
@@ -477,7 +477,7 @@ export default function ClubProAppShell({ children }) {
                 aria-label="Rechercher"
                 className="sm:hidden w-10 h-10 flex items-center justify-center rounded-full text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border-0 bg-transparent cursor-pointer transition"
               >
-                <Search className="w-4.5 h-4.5" />
+                <Search className="w-5 h-5" />
               </button>
 
               <Link
@@ -501,7 +501,7 @@ export default function ClubProAppShell({ children }) {
                   title="Centre de notifications rapide"
                   aria-label="Notifications"
                 >
-                  <Bell className="w-4.5 h-4.5" />
+                  <Bell className="w-5 h-5" />
                   {pendingNotifications && (
                     <span className="w-2 h-2 rounded-full bg-rose-500 absolute top-2 right-2 animate-pulse" aria-hidden="true" />
                   )}
@@ -773,7 +773,7 @@ export default function ClubProAppShell({ children }) {
               className="flex flex-col items-center justify-center -mt-5 no-underline group"
               aria-label="Smart Access (Scan QR)"
             >
-              <div className="w-13 h-13 rounded-2xl bg-gradient-to-tr from-[#06b6d4] via-cyan-500 to-blue-600 text-white flex items-center justify-center shadow-lg shadow-cyan-500/45 border-2 border-white dark:border-slate-900 group-active:scale-90 transition-transform">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#06b6d4] via-cyan-500 to-blue-600 text-white flex items-center justify-center shadow-lg shadow-cyan-500/45 border-2 border-white dark:border-slate-900 group-active:scale-90 transition-transform">
                 <QrCode className="w-6 h-6" />
               </div>
               <span className="text-[10px] font-black text-cyan-700 dark:text-cyan-400 mt-0.5 leading-none">
