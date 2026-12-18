@@ -40,6 +40,9 @@ import { supabase } from '../supabaseClient';
 import { getSwimmingCategory } from '../utils/swimmingCategories';
 import { getSmartAccess } from '../utils/athleteHelpers';
 import { hapticTap, hapticSuccess } from '../utils/nativeBridge';
+import { DEFAULT_SOCIAL_LINKS } from '../config/constants';
+import { fetchClubSocialLinks } from '../utils/socialHelper';
+import SocialQrCards, { FacebookBrandIcon, InstagramBrandIcon } from '../components/SocialQrCards';
 
 const fadeUp = {
   hidden: { opacity: 0, y: 20 },
@@ -96,6 +99,7 @@ export default function HomePage() {
     groupesCount: 6,
     inscriptionsOpen: true,
   });
+  const [socialLinks, setSocialLinks] = useState(DEFAULT_SOCIAL_LINKS);
 
   // Lecture directe de la session adhérent mémorisée pour ouverture QR Pass 1-tap bord de bassin
   const [savedMember] = useState(() => {
@@ -143,6 +147,9 @@ export default function HomePage() {
       }
     };
     fetchPublicOverview();
+    fetchClubSocialLinks().then((links) => {
+      if (active && links) setSocialLinks(links);
+    });
     return () => {
       active = false;
     };
@@ -1647,6 +1654,11 @@ export default function HomePage() {
               </div>
             </div>
           </div>
+
+          {/* Réseaux Sociaux Officiels Facebook & Instagram avec QR Codes */}
+          <div id="reseaux-sociaux" className="mt-10 sm:mt-12">
+            <SocialQrCards socialLinks={socialLinks} isDark={isDark} />
+          </div>
         </div>
       </section>
 
@@ -1720,6 +1732,36 @@ export default function HomePage() {
                   <span>0770 71 98 68 (WhatsApp)</span>
                 </li>
               </ul>
+              <div className="flex items-center gap-2 mt-4">
+                <a
+                  href={socialLinks.facebook}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Page Facebook Ôvia Swim"
+                  className={`min-h-[40px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 no-underline transition ${
+                    isDark
+                      ? 'bg-slate-900 border-slate-800 text-sky-300 hover:border-[#1877F2]'
+                      : 'bg-[#f8fdff] border-cyan-200 text-[#1877F2] hover:border-[#1877F2]'
+                  }`}
+                >
+                  <FacebookBrandIcon className="w-3.5 h-3.5" />
+                  <span>Facebook</span>
+                </a>
+                <a
+                  href={socialLinks.instagram}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Page Instagram @oviaswim"
+                  className={`min-h-[40px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 no-underline transition ${
+                    isDark
+                      ? 'bg-slate-900 border-slate-800 text-pink-300 hover:border-pink-400'
+                      : 'bg-[#f8fdff] border-cyan-200 text-[#dd2a7b] hover:border-pink-400'
+                  }`}
+                >
+                  <InstagramBrandIcon className="w-3.5 h-3.5" />
+                  <span>Instagram</span>
+                </a>
+              </div>
             </div>
 
             <div>

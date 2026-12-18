@@ -84,5 +84,11 @@ export const CURRENT_SEASON = '2026 / 2027';
 export const CLUB_NAME = 'OVIA SPORT';
 export const CLUB_SUBTITLE = 'Aquatic Club ERP';
 
+// ─── Réseaux Sociaux Officiels ────────────────────────────
+export const DEFAULT_SOCIAL_LINKS = {
+  facebook: 'https://www.facebook.com/p/%25C3%2594via-Swim-61589840152674/',
+  instagram: 'https://www.instagram.com/oviaswim/',
+};
+
 // ─── Délai de rafraîchissement des compteurs sidebar (ms) ─
 export const SIDEBAR_REFRESH_INTERVAL = 30_000;

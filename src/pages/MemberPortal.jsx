@@ -17,13 +17,15 @@ import {
 import jsPDF from 'jspdf';
 import { getSwimmingCategory, getAthleteStoredPerformances, fetchAthleteCloudPerformances } from '../utils/swimmingCategories';
 import { getCyclePresencesCount, getSmartAccess } from '../utils/athleteHelpers';
-import { DEFAULT_SESSION_QUOTA } from '../config/constants';
+import { DEFAULT_SESSION_QUOTA, DEFAULT_SOCIAL_LINKS } from '../config/constants';
 import { formatDA } from '../utils/formatters';
 import { loadClubLogoBase64 } from '../utils/pdfHelpers';
 import { saveOrSharePdf } from '../utils/pdfExportHelper';
 import { portalTranslations } from '../config/portalTranslations';
 import MemberDocumentsSection from '../components/portal/MemberDocumentsSection';
 import { DEFAULT_CLUB_WHATSAPP, fetchClubWhatsAppNumber, PARENT_WHATSAPP_TOPICS, openWhatsAppChat, buildWhatsAppUrl } from '../utils/whatsappHelper';
+import { fetchClubSocialLinks } from '../utils/socialHelper';
+import SocialQrCards from '../components/SocialQrCards';
 import { calculateAge } from '../utils/formatters';
 import { hapticTap, hapticSuccess, hapticError } from '../utils/nativeBridge';
 
@@ -120,11 +122,15 @@ export default function MemberPortal() {
   const [copiedMatricule, setCopiedMatricule] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [clubWhatsapp, setClubWhatsapp] = useState(DEFAULT_CLUB_WHATSAPP);
+  const [socialLinks, setSocialLinks] = useState(DEFAULT_SOCIAL_LINKS);
   const [parentWaMessage, setParentWaMessage] = useState('');
 
   useEffect(() => {
     fetchClubWhatsAppNumber().then((num) => {
       if (num) setClubWhatsapp(num);
+    });
+    fetchClubSocialLinks().then((links) => {
+      if (links) setSocialLinks(links);
     });
     if (session?.id) {
       fetchAthleteData(session.id);
@@ -2121,6 +2127,9 @@ export default function MemberPortal() {
                 </button>
               </div>
             </div>
+
+            {/* Réseaux Sociaux Officiels & QR Codes */}
+            <SocialQrCards socialLinks={socialLinks} isDark={true} />
           </div>
         )}
       </main>

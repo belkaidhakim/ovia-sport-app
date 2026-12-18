@@ -17,8 +17,9 @@ import {
   MessageCircle,
   QrCode
 } from 'lucide-react';
-import { ROLE_LABELS, CLUB_NAME } from '../config/constants';
+import { ROLE_LABELS, CLUB_NAME, DEFAULT_SOCIAL_LINKS } from '../config/constants';
 import { fetchClubWhatsAppNumber, saveClubWhatsAppNumber } from '../utils/whatsappHelper';
+import { fetchClubSocialLinks, saveClubSocialLinks } from '../utils/socialHelper';
 
 export default function AdminProfile() {
   const { user, role } = useAuth();
@@ -37,11 +38,17 @@ export default function AdminProfile() {
   const canManageClubSettings = role === 'admin' || role === 'secretaire';
   const [clubWhatsapp, setClubWhatsapp] = useState('');
   const [scannerPin, setScannerPin] = useState('');
+  const [clubFacebook, setClubFacebook] = useState(DEFAULT_SOCIAL_LINKS.facebook);
+  const [clubInstagram, setClubInstagram] = useState(DEFAULT_SOCIAL_LINKS.instagram);
   const [savingClubSettings, setSavingClubSettings] = useState(false);
 
   useEffect(() => {
     if (!canManageClubSettings) return;
     fetchClubWhatsAppNumber().then((num) => setClubWhatsapp(num || ''));
+    fetchClubSocialLinks().then((links) => {
+      if (links?.facebook) setClubFacebook(links.facebook);
+      if (links?.instagram) setClubInstagram(links.instagram);
+    });
     supabase
       .from('club_settings')
       .select('value')
@@ -72,7 +79,13 @@ export default function AdminProfile() {
           .upsert({ key: 'scanner_pin', value: scannerPin.trim() }, { onConflict: 'key' });
         if (pinErr) throw pinErr;
       }
-      toast.success('Paramètres WhatsApp Club & Scanner enregistrés !');
+      const savedSocial = await saveClubSocialLinks({
+        facebook: clubFacebook,
+        instagram: clubInstagram,
+      });
+      setClubFacebook(savedSocial.facebook);
+      setClubInstagram(savedSocial.instagram);
+      toast.success('Paramètres Club, Réseaux & Scanner enregistrés !');
     } catch (err) {
       toast.error(err.message || 'Erreur lors de la sauvegarde.');
     } finally {
@@ -325,6 +338,32 @@ export default function AdminProfile() {
                     <p className="text-[11px] text-slate-500 mt-1">
                       Utilisé sur la tablette d&apos;entrée lorsqu&apos;aucun compte staff n&apos;est connecté.
                     </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                      Page Facebook (lien + QR Code)
+                    </label>
+                    <input
+                      type="url"
+                      value={clubFacebook}
+                      onChange={(e) => setClubFacebook(e.target.value)}
+                      placeholder="https://www.facebook.com/..."
+                      className="w-full px-3.5 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:border-blue-500 outline-none text-slate-900 dark:text-white transition"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                      Compte Instagram (lien ou @pseudo + QR Code)
+                    </label>
+                    <input
+                      type="text"
+                      value={clubInstagram}
+                      onChange={(e) => setClubInstagram(e.target.value)}
+                      placeholder="https://www.instagram.com/oviaswim/"
+                      className="w-full px-3.5 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:border-pink-500 outline-none text-slate-900 dark:text-white transition"
+                    />
                   </div>
                 </div>
 
