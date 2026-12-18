@@ -7,9 +7,9 @@ import {
   User, Shield, ShieldCheck, Phone, Calendar, Megaphone,
   TrendingUp, Timer, Award, FileText, Waves, Download, 
   Maximize2, Copy, Check, Clock, Sparkles, RefreshCw, X,
-  ArrowRight, Info, Flame, Smartphone, MessageCircle, Upload, Send
+  ArrowRight, Info, Flame, Smartphone, MessageCircle, Upload, Send, QrCode
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { 
   LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid 
 } from 'recharts';
@@ -34,6 +34,10 @@ import { calculateAge } from '../utils/formatters';
 const translations = portalTranslations;
 
 export default function MemberPortal() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const wantsQrLaunch = searchParams.get('qr') === '1';
+  const requestedTab = searchParams.get('tab');
+
   const [lang, setLang] = useState(() => {
     try {
       return localStorage.getItem('ovs_member_lang') || 'fr';
@@ -62,11 +66,15 @@ export default function MemberPortal() {
 
   const [loginData, setLoginData] = useState({ identifiant: '', date_naissance: '' });
   const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState('card');
+  const [activeTab, setActiveTab] = useState(() =>
+    ['card', 'documents', 'performances', 'cotisations', 'annonces', 'info'].includes(requestedTab)
+      ? requestedTab
+      : 'card'
+  );
   const [performances, setPerformances] = useState([]);
   const [presences, setPresences] = useState([]);
   const [familySiblings, setFamilySiblings] = useState([]);
-  const [showFullscreenQR, setShowFullscreenQR] = useState(false);
+  const [showFullscreenQR, setShowFullscreenQR] = useState(() => Boolean(wantsQrLaunch && session?.id));
   const [selectedPerfEvent, setSelectedPerfEvent] = useState('');
   const [copiedMatricule, setCopiedMatricule] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -250,6 +258,14 @@ export default function MemberPortal() {
         loadPerformances(matched.id);
         fetchPresences(matched.id);
         fetchFamilySiblings(matched);
+        if (wantsQrLaunch) {
+          setShowFullscreenQR(true);
+          setSearchParams((prev) => {
+            const next = new URLSearchParams(prev);
+            next.delete('qr');
+            return next;
+          }, { replace: true });
+        }
         toast.success(`${t.welcome} ${matched.prenom} !`);
       } else {
         toast.error(t.loginError);
@@ -1737,6 +1753,19 @@ export default function MemberPortal() {
         )}
 
       </main>
+
+      {/* BOUTON FLOTTANT 1-TAP QR PASS TERRAIN (LUMINOSITÉ MAXIMALE) */}
+      {!showFullscreenQR && (
+        <button
+          type="button"
+          onClick={() => setShowFullscreenQR(true)}
+          className="fixed left-4 bottom-5 z-40 min-h-[48px] px-4 py-3 rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs flex items-center gap-2 shadow-2xl shadow-cyan-500/40 border border-white/25 cursor-pointer transition-transform active:scale-95"
+          title="Ouvrir le QR Pass en plein écran"
+        >
+          <QrCode size={18} />
+          <span>{lang === 'ar' ? 'بطاقة QR' : 'QR Pass'}</span>
+        </button>
+      )}
 
       {/* BOUTON FLOTTANT RAPIDE WHATSAPP ADMINISTRATION */}
       {!showFullscreenQR && activeTab !== 'info' && (
