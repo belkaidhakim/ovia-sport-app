@@ -481,13 +481,13 @@ export default function HomePage() {
         />
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Colonne Gauche : Identité Club + UN SEUL CTA FORT */}
             <motion.div
               initial="hidden"
               animate="visible"
               variants={staggerContainer}
-              className="lg:col-span-7 text-center lg:text-left"
+              className="lg:col-span-7 min-w-0 w-full text-center lg:text-left"
             >
               {/* Pills Statut Bassin */}
               <motion.div
@@ -568,9 +568,9 @@ export default function HomePage() {
               initial={{ opacity: 0, y: 24, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1], delay: 0.12 }}
-              className="lg:col-span-5"
+              className="lg:col-span-5 min-w-0 w-full"
             >
-              <div className="relative rounded-3xl bg-slate-900/55 border border-cyan-400/30 backdrop-blur-xl p-5 sm:p-6 shadow-2xl shadow-cyan-950/60 ring-1 ring-white/10">
+              <div className="relative w-full max-w-full overflow-hidden rounded-3xl bg-slate-900/55 border border-cyan-400/30 backdrop-blur-xl p-4 sm:p-6 shadow-2xl shadow-cyan-950/60 ring-1 ring-white/10">
                 {/* En-tête Bassin Live */}
                 <div className="flex items-center justify-between pb-4 border-b border-cyan-300/15">
                   <div className="flex items-center gap-3 min-w-0">
@@ -596,23 +596,23 @@ export default function HomePage() {
                 </div>
 
                 {/* 3 Repères Visuels Eau & Verre */}
-                <div className="grid grid-cols-3 gap-2.5 my-4">
-                  <div className="p-3 rounded-2xl bg-white/5 border border-cyan-300/15 backdrop-blur-md text-center">
-                    <div className="text-base sm:text-lg font-black text-cyan-300">4 Nages</div>
-                    <div className="text-[10px] text-slate-300 font-semibold mt-0.5">Grille FAN</div>
+                <div className="grid grid-cols-3 gap-2 sm:gap-2.5 my-4">
+                  <div className="p-2.5 sm:p-3 rounded-2xl bg-white/5 border border-cyan-300/15 backdrop-blur-md text-center min-w-0">
+                    <div className="text-sm sm:text-lg font-black text-cyan-300">4 Nages</div>
+                    <div className="text-[10px] text-slate-300 font-semibold mt-0.5 truncate">Grille FAN</div>
                   </div>
-                  <div className="p-3 rounded-2xl bg-white/5 border border-cyan-300/15 backdrop-blur-md text-center">
-                    <div className="text-base sm:text-lg font-black text-emerald-300">-20%</div>
-                    <div className="text-[10px] text-slate-300 font-semibold mt-0.5">Remise Fratrie</div>
+                  <div className="p-2.5 sm:p-3 rounded-2xl bg-white/5 border border-cyan-300/15 backdrop-blur-md text-center min-w-0">
+                    <div className="text-sm sm:text-lg font-black text-emerald-300">-20%</div>
+                    <div className="text-[10px] text-slate-300 font-semibold mt-0.5 truncate">Remise Fratrie</div>
                   </div>
-                  <div className="p-3 rounded-2xl bg-white/5 border border-cyan-300/15 backdrop-blur-md text-center">
-                    <div className="text-base sm:text-lg font-black text-white">QR Pass</div>
-                    <div className="text-[10px] text-slate-300 font-semibold mt-0.5">Accès Bassin</div>
+                  <div className="p-2.5 sm:p-3 rounded-2xl bg-white/5 border border-cyan-300/15 backdrop-blur-md text-center min-w-0">
+                    <div className="text-sm sm:text-lg font-black text-white">QR Pass</div>
+                    <div className="text-[10px] text-slate-300 font-semibold mt-0.5 truncate">Accès Bassin</div>
                   </div>
                 </div>
 
                 {/* Simulateur Catégorie FANA 100% TACTILE (- / + et molette rapide) */}
-                <div className="p-4 rounded-2xl bg-cyan-950/45 border border-cyan-400/30 backdrop-blur-lg">
+                <div className="p-3.5 sm:p-4 rounded-2xl bg-cyan-950/45 border border-cyan-400/30 backdrop-blur-lg min-w-0 w-full max-w-full overflow-hidden">
                   <div className="flex items-center justify-between gap-2 mb-3">
                     <span className="text-[11px] font-extrabold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5" />
@@ -665,7 +665,7 @@ export default function HomePage() {
                   </div>
 
                   {/* Molette défilante rapide des années (pouce) */}
-                  <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-2 mt-1.5">
+                  <div className="w-full max-w-full flex items-center gap-1.5 overflow-x-auto scrollbar-none py-2 mt-1.5">
                     {QUICK_YEARS.map((yr) => {
                       const activeYr = Number(birthYear) === yr;
                       return (
@@ -734,26 +734,26 @@ export default function HomePage() {
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.25 }}
-              className="mt-8 rounded-2xl bg-slate-900/75 border border-emerald-400/35 backdrop-blur-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-lg"
+              className="mt-8 rounded-2xl bg-slate-900/75 border border-emerald-400/35 backdrop-blur-xl px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg"
             >
-              <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-3 flex-1 min-w-0">
                 <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 flex items-center justify-center shrink-0">
                   <Smartphone className="w-5 h-5" />
                 </div>
-                <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-extrabold text-white m-0 truncate">
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs sm:text-sm font-extrabold text-white m-0 leading-snug">
                     Application Android Ovia Sport (Mode Terrain &amp; QR Pass)
                   </p>
-                  <p className="text-[11px] text-emerald-200/80 m-0 truncate">
+                  <p className="text-[11px] text-emerald-200/80 m-0 leading-snug mt-0.5">
                     Accès direct bord de bassin · Mises à jour automatiques
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2 ml-auto">
+              <div className="flex items-center gap-2 sm:ml-auto shrink-0">
                 <a
                   href="/downloads/Ovia-Sport.apk"
                   download="Ovia-Sport.apk"
-                  className="min-h-[48px] px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs inline-flex items-center gap-1.5 no-underline transition"
+                  className="min-h-[48px] flex-1 sm:flex-initial px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs inline-flex items-center justify-center gap-1.5 no-underline transition"
                 >
                   <Download className="w-4 h-4" />
                   <span>Télécharger APK</span>
@@ -812,7 +812,7 @@ export default function HomePage() {
           whileInView="visible"
           viewport={{ once: true, amount: 0.15 }}
           variants={staggerContainer}
-          className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"
         >
           {[
             {
@@ -891,7 +891,7 @@ export default function HomePage() {
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-8 sm:mb-12">
-            <div>
+            <div className="min-w-0">
               <span className={`font-extrabold text-xs uppercase tracking-widest ${isDark ? 'text-cyan-400' : 'text-[#0891b2]'}`}>
                 Filières de Formation
               </span>
@@ -905,7 +905,7 @@ export default function HomePage() {
 
             {/* Puces de filtre rapides tactiles >= 48px */}
             <div
-              className={`flex items-center gap-1.5 p-1.5 rounded-2xl border overflow-x-auto scrollbar-none ${
+              className={`max-w-full flex items-center gap-1.5 p-1.5 rounded-2xl border overflow-x-auto scrollbar-none ${
                 isDark
                   ? 'bg-slate-900/90 border-cyan-500/20'
                   : 'bg-white border-cyan-600/25 shadow-sm'
@@ -1130,13 +1130,13 @@ export default function HomePage() {
       {/* ==================== MODE TERRAIN & CHRONOS ANIMÉS ==================== */}
       <section id="digital" className="py-14 sm:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div
-          className={`rounded-3xl border p-6 sm:p-10 lg:p-14 grid lg:grid-cols-12 gap-8 lg:gap-10 items-center transition-all backdrop-blur-xl ${
+          className={`rounded-3xl border p-5 sm:p-10 lg:p-14 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center transition-all backdrop-blur-xl ${
             isDark
               ? 'bg-gradient-to-br from-slate-900/90 via-slate-900/80 to-cyan-950/50 border-cyan-400/25 shadow-2xl'
               : 'bg-gradient-to-br from-white via-[#f8fdff] to-[#ecfeff] border-cyan-600/25 shadow-xl shadow-cyan-950/5'
           }`}
         >
-          <div className="lg:col-span-6">
+          <div className="lg:col-span-6 min-w-0 w-full">
             <span
               className={`px-3 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider border inline-block ${
                 isDark
@@ -1225,7 +1225,7 @@ export default function HomePage() {
           </div>
 
           {/* Écran Interactif Dynamique (s'adapte en Mode Clair haute lisibilité extérieur) */}
-          <div className="lg:col-span-6">
+          <div className="lg:col-span-6 min-w-0 w-full">
             <div
               className={`rounded-3xl p-5 sm:p-7 shadow-2xl border backdrop-blur-xl transition-colors ${
                 isDark
@@ -1496,10 +1496,10 @@ export default function HomePage() {
             </h2>
           </div>
 
-          <div className="grid lg:grid-cols-12 gap-8 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Carte Complexe Aquatique */}
             <div
-              className={`lg:col-span-5 rounded-3xl border p-6 sm:p-8 backdrop-blur-lg transition-all ${
+              className={`lg:col-span-5 min-w-0 w-full rounded-3xl border p-6 sm:p-8 backdrop-blur-lg transition-all ${
                 isDark
                   ? 'bg-slate-900/80 border-cyan-500/20 shadow-xl'
                   : 'bg-white border-cyan-600/25 shadow-lg'
@@ -1575,7 +1575,7 @@ export default function HomePage() {
             </div>
 
             {/* Accordéon FAQ (boutons >= 48px) */}
-            <div className="lg:col-span-7 space-y-3">
+            <div className="lg:col-span-7 min-w-0 w-full space-y-3">
               {faqItems.map((item, idx) => {
                 const isOpen = openFaqIndex === idx;
                 return (
