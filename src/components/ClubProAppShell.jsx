@@ -51,6 +51,7 @@ import {
   CLUB_NAME,
   CLUB_SUBTITLE,
   SIDEBAR_REFRESH_INTERVAL,
+  APP_EVENTS,
 } from "../config/constants";
 import { fetchSidebarCounts } from "../services/athletes.service";
 
@@ -98,7 +99,7 @@ export default function ClubProAppShell({ children }) {
     });
   };
 
-  // ── Charger les compteurs sidebar ─────────────────────────────────
+  // ── Charger les compteurs sidebar (et réagir aux mises à jour en temps réel)
   useEffect(() => {
     const loadCounts = async () => {
       try {
@@ -111,7 +112,13 @@ export default function ClubProAppShell({ children }) {
     };
     loadCounts();
     const interval = setInterval(loadCounts, SIDEBAR_REFRESH_INTERVAL);
-    return () => clearInterval(interval);
+    window.addEventListener(APP_EVENTS.INSCRIPTIONS_UPDATED, loadCounts);
+    window.addEventListener(APP_EVENTS.ATHLETES_UPDATED, loadCounts);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener(APP_EVENTS.INSCRIPTIONS_UPDATED, loadCounts);
+      window.removeEventListener(APP_EVENTS.ATHLETES_UPDATED, loadCounts);
+    };
   }, [role]);
 
   // ── Raccourci Ctrl+K → ouverture Palette Spotlight ────────────────
@@ -183,7 +190,7 @@ export default function ClubProAppShell({ children }) {
       section: "ACADÉMIE & MEMBRES",
       items: [
         { id: "membres", label: "Annuaire Athlètes", icon: Users, path: "/athletes", badge: counts.athletes ? String(counts.athletes) : null },
-        ...(!isEntraineur ? [{ id: "inscriptions", label: "Demandes en ligne", icon: UserPlus, path: "/athletes?tab=inscriptions", badge: counts.inscriptions ? String(counts.inscriptions) : null }] : []),
+        ...(!isEntraineur ? [{ id: "inscriptions", label: "Demandes en ligne", icon: UserPlus, path: "/athletes?tab=inscriptions", badge: counts.inscriptions > 0 ? String(counts.inscriptions) : null, badgeHighlight: counts.inscriptions > 0 }] : []),
         ...(!isEntraineur ? [{ id: "assurances", label: "Médical & Assurances", icon: ShieldCheck, path: "/assurances", badge: null }] : []),
       ],
     },
@@ -340,10 +347,12 @@ export default function ClubProAppShell({ children }) {
                         {Icon && <Icon className="w-4 h-4 shrink-0" />}
                         {!sidebarCollapsed && <span>{item.label}</span>}
                       </div>
-                      {!sidebarCollapsed && item.badge && (
+                      {!sidebarCollapsed && Boolean(item.badge) && (
                         <span
                           className={`px-1.5 py-0.5 text-[10px] rounded-full font-black ${
-                            isActive
+                            item.badgeHighlight
+                              ? "bg-amber-500 text-slate-950 shadow-xs"
+                              : isActive
                               ? "bg-blue-800 text-white"
                               : item.badge === "Live"
                               ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useMemo } from 'react';
 import { Activity } from 'lucide-react';
 import {
   AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer,
@@ -6,46 +6,87 @@ import {
 } from 'recharts';
 import { useTheme } from '../../contexts/ThemeContext';
 
+const PERIOD_OPTIONS = [
+  { id: '7d', label: '7j', desc: '7 derniers jours' },
+  { id: '30d', label: '30j', desc: '30 derniers jours' },
+  { id: 'season', label: 'Saison', desc: 'Depuis septembre' },
+];
+
 export default function DashboardCharts({
   dailyPresenceTrend = [],
+  presenceTrends = null,
+  groupSeries = [],
   groupCapacityStats = [],
   globalFillRate = 0
 }) {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
+  const [period, setPeriod] = useState('7d');
+
+  const activeData = useMemo(() => {
+    if (presenceTrends && Array.isArray(presenceTrends[period])) {
+      return presenceTrends[period];
+    }
+    return dailyPresenceTrend;
+  }, [presenceTrends, period, dailyPresenceTrend]);
+
+  const effectiveSeries = useMemo(() => {
+    if (Array.isArray(groupSeries) && groupSeries.length > 0) {
+      return groupSeries;
+    }
+    return [
+      { key: 'Initiation', label: 'Initiation', color: '#10b981' },
+      { key: 'Apprentissage', label: 'Apprentissage', color: '#3b82f6' },
+      { key: 'Entraînement', label: 'Entraînement', color: '#8b5cf6' },
+    ];
+  }, [groupSeries]);
+
+  const periodDesc = PERIOD_OPTIONS.find((p) => p.id === period)?.desc || '7 derniers jours';
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-      {/* Assiduité par type de groupe */}
+      {/* Assiduité par groupe unifié */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs lg:col-span-2">
-        <div className="flex justify-between items-center mb-4">
+        <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-white mb-0 flex items-center gap-2">
               <Activity size={18} className="text-sky-500" />
-              Assiduité par type de groupe
+              Assiduité par groupe
             </h3>
             <span className="text-xs text-slate-500 dark:text-slate-400">
-              Répartition des passages (Initiation, Apprentissage, Élite)
+              Passages au bassin · {periodDesc}
             </span>
+          </div>
+
+          {/* Sélecteur de période rapide (FEAT-04) */}
+          <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+            {PERIOD_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setPeriod(opt.id)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer border-0 ${
+                  period === opt.id
+                    ? 'bg-white dark:bg-slate-800 text-sky-600 dark:text-sky-400 shadow-xs'
+                    : 'bg-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
         </div>
 
-        {dailyPresenceTrend && dailyPresenceTrend.length > 0 ? (
+        {activeData && activeData.length > 0 ? (
           <ResponsiveContainer width="100%" height={260}>
-            <AreaChart data={dailyPresenceTrend} margin={{ top: 10, right: 15, left: -15, bottom: 0 }}>
+            <AreaChart data={activeData} margin={{ top: 10, right: 15, left: -15, bottom: 0 }}>
               <defs>
-                <linearGradient id="colorInit" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
-                </linearGradient>
-                <linearGradient id="colorAppr" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.0} />
-                </linearGradient>
-                <linearGradient id="colorElite" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0.0} />
-                </linearGradient>
+                {effectiveSeries.map((s, idx) => (
+                  <linearGradient key={s.key} id={`gradGroup${idx}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={s.color} stopOpacity={0.32} />
+                    <stop offset="95%" stopColor={s.color} stopOpacity={0.0} />
+                  </linearGradient>
+                ))}
               </defs>
               <CartesianGrid
                 strokeDasharray="3 3"
@@ -54,8 +95,9 @@ export default function DashboardCharts({
               />
               <XAxis
                 dataKey="name"
+                interval={period === '7d' ? 0 : 'preserveStartEnd'}
                 stroke={isDark ? '#94a3b8' : '#64748b'}
-                fontSize={11}
+                fontSize={10}
                 tickLine={false}
                 axisLine={false}
               />
@@ -77,33 +119,18 @@ export default function DashboardCharts({
                 }}
               />
               <Legend iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
-              <Area
-                type="monotone"
-                name="Initiation"
-                dataKey="Initiation"
-                stackId="1"
-                stroke="#10b981"
-                strokeWidth={2}
-                fill="url(#colorInit)"
-              />
-              <Area
-                type="monotone"
-                name="Apprentissage"
-                dataKey="Apprentissage"
-                stackId="1"
-                stroke="#3b82f6"
-                strokeWidth={2}
-                fill="url(#colorAppr)"
-              />
-              <Area
-                type="monotone"
-                name="Élite / Perf"
-                dataKey="ElitePerf"
-                stackId="1"
-                stroke="#8b5cf6"
-                strokeWidth={2}
-                fill="url(#colorElite)"
-              />
+              {effectiveSeries.map((s, idx) => (
+                <Area
+                  key={s.key}
+                  type="monotone"
+                  name={s.label}
+                  dataKey={s.key}
+                  stackId="1"
+                  stroke={s.color}
+                  strokeWidth={2}
+                  fill={`url(#gradGroup${idx})`}
+                />
+              ))}
             </AreaChart>
           </ResponsiveContainer>
         ) : (
@@ -126,34 +153,40 @@ export default function DashboardCharts({
           </div>
         </div>
         <div className="flex flex-col gap-3 mt-2 overflow-y-auto pr-1" style={{ maxHeight: '250px' }}>
-          {groupCapacityStats.map((g) => (
-            <div
-              key={g.id}
-              className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/40 border border-slate-200/60 dark:border-slate-800/60"
-            >
-              <div className="flex justify-between items-center text-xs mb-1.5">
-                <span className="font-bold text-slate-900 dark:text-white">{g.nom}</span>
-                <span
-                  className="font-extrabold"
-                  style={{
-                    color: g.fillRate >= 90 ? '#ef4444' : g.fillRate >= 70 ? '#f59e0b' : '#10b981'
-                  }}
-                >
-                  {g.count}/{g.max} ({g.fillRate}%)
-                </span>
-              </div>
-              <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-300"
-                  style={{
-                    width: `${Math.min(100, g.fillRate)}%`,
-                    backgroundColor:
-                      g.fillRate >= 90 ? '#ef4444' : g.fillRate >= 70 ? '#f59e0b' : '#10b981'
-                  }}
-                />
-              </div>
+          {groupCapacityStats.length === 0 ? (
+            <div className="text-xs text-slate-400 text-center py-8">
+              Aucun groupe configuré
             </div>
-          ))}
+          ) : (
+            groupCapacityStats.map((g) => (
+              <div
+                key={g.id}
+                className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/40 border border-slate-200/60 dark:border-slate-800/60"
+              >
+                <div className="flex justify-between items-center text-xs mb-1.5">
+                  <span className="font-bold text-slate-900 dark:text-white">{g.nom}</span>
+                  <span
+                    className="font-extrabold"
+                    style={{
+                      color: g.fillRate >= 90 ? '#ef4444' : g.fillRate >= 70 ? '#f59e0b' : '#10b981'
+                    }}
+                  >
+                    {g.count}/{g.max} ({g.fillRate}%)
+                  </span>
+                </div>
+                <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{
+                      width: `${Math.min(100, g.fillRate)}%`,
+                      backgroundColor:
+                        g.fillRate >= 90 ? '#ef4444' : g.fillRate >= 70 ? '#f59e0b' : '#10b981'
+                    }}
+                  />
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
     </div>

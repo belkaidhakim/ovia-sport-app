@@ -104,7 +104,7 @@ export default function DashboardAlerts({ stats }) {
                 ❌ Expirées ({stats.expiredList?.length || 0})
               </span>
               <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-400">
-                BLOQUÉ
+                BLOQUÉS
               </span>
             </div>
             <div className="flex flex-col gap-2 max-h-44 overflow-y-auto pr-1">
@@ -155,7 +155,7 @@ export default function DashboardAlerts({ stats }) {
           <div>
             <div className="flex justify-between items-center mb-3">
               <span className="text-xs font-bold text-amber-600 dark:text-amber-400">
-                ⏳ Imminents ({stats.expiringSoon?.length || 0})
+                ⏳ Imminentes ({stats.expiringSoon?.length || 0})
               </span>
               <span className="text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-500/20 px-2 py-0.5 rounded-full">
                 &lt; 7 jours
@@ -219,8 +219,11 @@ export default function DashboardAlerts({ stats }) {
                         <span className="capitalize text-slate-700 dark:text-slate-300">
                           {athlete.prenom?.toLowerCase()}
                         </span>
-                        <div className="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium truncate">
-                          Absent depuis {athlete.daysAbsent}j ({athlete.lastScanDateStr})
+                        <div
+                          className="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium truncate"
+                          title={`Absent depuis ${athlete.daysAbsent} jour(s) · Dernier scan : ${athlete.lastScanDateStr}`}
+                        >
+                          {athlete.daysAbsent}j · {athlete.lastScanDateStr}
                         </div>
                       </div>
                       {wpPhone && (

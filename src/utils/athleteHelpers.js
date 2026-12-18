@@ -200,7 +200,8 @@ export const evaluateAthleteAccess = (athlete) => {
   }
 
   // Tolérance : autorise strictement 2 séances d'essai (index 0 et 1, bloque dès 2 effectuées)
-  if (presencesCount < 2) {
+  // uniquement pour les nouveaux adhérents sans cotisation antérieure expirée (`pending`).
+  if (presencesCount < 2 && cotisStatus.type !== 'expired') {
     return {
       code: 'TOLERANCE',
       scannerState: 'TOLERANCE',

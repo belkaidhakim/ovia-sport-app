@@ -15,14 +15,16 @@ import {
 import { Link } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { useAthletes } from '../hooks/useAthletes';
+import { useAssurances, calculateInsuranceStatus } from '../hooks/useAssurances';
 import { isDateCoveredToday } from '../utils/athleteHelpers';
 import { openWhatsAppChat } from '../utils/whatsappHelper';
 import { toast } from 'react-hot-toast';
 
 export default function AlertsCenter() {
   const { athletes, loading: loadingAthletes, fetchAthletes } = useAthletes();
+  const { assurances, fetchAssurances, getAthleteAssurance } = useAssurances();
   const [loadingInscriptions, setLoadingInscriptions] = useState(false);
-  const [activeTab, setActiveTab] = useState('all'); // 'all' | 'cotisations' | 'medical' | 'inscriptions'
+  const [activeTab, setActiveTab] = useState('all'); // 'all' | 'cotisations' | 'decrochage' | 'jamais_scanne' | 'medical' | 'inscriptions'
   const [inscriptions, setInscriptions] = useState([]);
 
   const loadAlertsData = async (force = false) => {
@@ -34,7 +36,8 @@ export default function AlertsCenter() {
           .from('inscriptions')
           .select('id, nom, prenom, telephone, groupe_souhaite, date_demande, statut')
           .eq('statut', 'EN_ATTENTE')
-          .order('date_demande', { ascending: false })
+          .order('date_demande', { ascending: false }),
+        fetchAssurances()
       ]);
 
       if (inscriptionsRes.data) setInscriptions(inscriptionsRes.data);
@@ -54,15 +57,22 @@ export default function AlertsCenter() {
   }, []);
 
   // Analyser et classifier les alertes
-  const { cotisationsAlerts, medicalAlerts, inscriptionsAlerts, dropoutAlerts } = useMemo(() => {
+  const {
+    cotisationsAlerts,
+    medicalAlerts,
+    inscriptionsAlerts,
+    dropoutAlerts,
+    neverScannedAlerts
+  } = useMemo(() => {
     const cotis = [];
-    const medical = [];
+    const medicalAndIns = [];
     const dropouts = [];
+    const neverScanned = [];
     const now = new Date();
     const in7Days = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
     const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
 
-    // 1. Athlètes : cotisations, certificats médicaux & décrochage (>14j sans scan)
+    // 1. Athlètes : cotisations, médical & assurances, décrochage (>14j) vs jamais scannés
     (athletes || []).forEach(athlete => {
       const rawCard = athlete.cartes_acces;
       const card = Array.isArray(rawCard) ? rawCard[0] : rawCard;
@@ -87,7 +97,7 @@ export default function AlertsCenter() {
             groupe: athlete.groupes?.nom || athlete.groupe || 'Sans groupe',
             type: 'cotisation_expired',
             priority: 'danger',
-            title: `Cotisation expirée (${daysExpired} j.)`,
+            title: `Cotisation expirée (${daysExpired}j)`,
             details: `Échéance le ${lastEndDate.toLocaleDateString('fr-FR')}`,
             date: lastEndDate
           });
@@ -102,7 +112,7 @@ export default function AlertsCenter() {
             groupe: athlete.groupes?.nom || athlete.groupe || 'Sans groupe',
             type: 'cotisation_expiring_soon',
             priority: 'warning',
-            title: `Échéance cotisation dans ${daysLeft} j.`,
+            title: `Échéance imminente (${daysLeft}j)`,
             details: `Expire le ${lastEndDate.toLocaleDateString('fr-FR')}`,
             date: lastEndDate
           });
@@ -123,24 +133,39 @@ export default function AlertsCenter() {
         });
       }
 
-      // 2. Alertes Médical & Dossier
-      if (!athlete.certificat_medical_valide) {
-        medical.push({
-          id: `med-${athlete.id}`,
+      // 2. Alertes Médicales & Assurances (FEAT-01)
+      const missingMed = !athlete.certificat_medical_valide;
+      const athAssurance = getAthleteAssurance(athlete.id);
+      const insStatus = calculateInsuranceStatus(athAssurance);
+      const missingIns = !insStatus.isCovered;
+
+      if (missingMed || missingIns) {
+        const missingParts = [];
+        if (missingMed) missingParts.push('Certificat médical manquant');
+        if (missingIns) {
+          missingParts.push(
+            insStatus.code === 'EXPIREE' ? `Assurance ${insStatus.label.toLowerCase()}` : 'Non assuré'
+          );
+        }
+        medicalAndIns.push({
+          id: `medins-${athlete.id}`,
           athleteId: athlete.id,
           nom: athlete.nom,
           prenom: athlete.prenom,
           telephone: athlete.telephone || athlete.contact_urgence || athlete.telephone_tuteur,
           groupe: athlete.groupes?.nom || athlete.groupe || 'Sans groupe',
-          type: 'medical_invalid',
-          priority: 'warning',
-          title: 'Certificat médical non validé',
-          details: 'Document manquant ou examen médical à renouveler',
+          type: missingIns && !missingMed ? 'insurance_invalid' : 'medical_invalid',
+          targetUrl: missingIns && !missingMed ? '/assurances' : `/athletes?search=${encodeURIComponent(athlete.nom)}`,
+          priority: missingIns ? 'danger' : 'warning',
+          title: missingParts.join(' · '),
+          details: missingIns
+            ? 'Couverture assurance non valide — Bloquer ou régulariser la police'
+            : 'Examen médical à valider ou déposer depuis le Portail Adhérent',
           date: new Date()
         });
       }
 
-      // 3. Détection proactive de décrochage (> 14 jours sans scan)
+      // 3. Séparation nette Décrochage (> 14 jours après dernier scan) vs Jamais scannés (UX-02 + UX-03)
       const presList = Array.isArray(athlete.presences) ? athlete.presences.filter(p => p && p.date_scan) : [];
       if (presList.length > 0) {
         const sortedPres = [...presList].sort((a, b) => new Date(b.date_scan) - new Date(a.date_scan));
@@ -157,30 +182,32 @@ export default function AlertsCenter() {
             type: 'dropout_risk',
             priority: 'warning',
             daysAbsent,
-            title: `Risque de décrochage (${daysAbsent} jours d'absence)`,
-            details: `Dernière présence au bassin le ${lastScanDate.toLocaleDateString('fr-FR')}`,
+            title: `Décrochage · ${daysAbsent}j sans scan`,
+            details: `Dernière présence le ${lastScanDate.toLocaleDateString('fr-FR')}`,
             date: lastScanDate
           });
         }
-      } else if (athlete.date_inscription) {
-        const inscDate = new Date(athlete.date_inscription);
-        if (!isNaN(inscDate.getTime()) && inscDate < fourteenDaysAgo) {
-          const daysAbsent = Math.floor((now - inscDate) / (1000 * 60 * 60 * 24));
-          dropouts.push({
-            id: `drop-${athlete.id}`,
-            athleteId: athlete.id,
-            nom: athlete.nom,
-            prenom: athlete.prenom,
-            telephone: athlete.telephone || athlete.contact_urgence || athlete.telephone_tuteur,
-            groupe: athlete.groupes?.nom || athlete.groupe || 'Sans groupe',
-            type: 'dropout_risk',
-            priority: 'warning',
-            daysAbsent,
-            title: `Aucune présence depuis l'inscription (${daysAbsent} j.)`,
-            details: `Inscrit le ${inscDate.toLocaleDateString('fr-FR')} sans pointage au bassin`,
-            date: inscDate
-          });
-        }
+      } else {
+        const inscDate = athlete.date_inscription ? new Date(athlete.date_inscription) : null;
+        const daysSinceInsc = inscDate && !isNaN(inscDate.getTime())
+          ? Math.max(0, Math.floor((now - inscDate) / (1000 * 60 * 60 * 24)))
+          : 0;
+        neverScanned.push({
+          id: `noscan-${athlete.id}`,
+          athleteId: athlete.id,
+          nom: athlete.nom,
+          prenom: athlete.prenom,
+          telephone: athlete.telephone || athlete.contact_urgence || athlete.telephone_tuteur,
+          groupe: athlete.groupes?.nom || athlete.groupe || 'Sans groupe',
+          type: 'never_scanned',
+          priority: 'info',
+          daysAbsent: daysSinceInsc,
+          title: `${daysSinceInsc}j · Jamais scanné`,
+          details: inscDate && !isNaN(inscDate.getTime())
+            ? `Inscrit le ${inscDate.toLocaleDateString('fr-FR')} · Badge non activé au scanner`
+            : 'Badge non encore scanné au bassin',
+          date: inscDate || now
+        });
       }
     });
 
@@ -206,11 +233,12 @@ export default function AlertsCenter() {
 
     return {
       cotisationsAlerts: cotis,
-      medicalAlerts: medical,
+      medicalAlerts: medicalAndIns,
       inscriptionsAlerts: insc,
-      dropoutAlerts: dropouts.sort((a, b) => (b.daysAbsent || 0) - (a.daysAbsent || 0))
+      dropoutAlerts: dropouts.sort((a, b) => (b.daysAbsent || 0) - (a.daysAbsent || 0)),
+      neverScannedAlerts: neverScanned.sort((a, b) => (b.daysAbsent || 0) - (a.daysAbsent || 0))
     };
-  }, [athletes, inscriptions]);
+  }, [athletes, inscriptions, assurances, getAthleteAssurance]);
 
   // Alertes filtrées selon l'onglet
   const filteredAlerts = useMemo(() => {
@@ -223,13 +251,15 @@ export default function AlertsCenter() {
         return inscriptionsAlerts;
       case 'decrochage':
         return dropoutAlerts;
+      case 'jamais_scanne':
+        return neverScannedAlerts;
       default:
-        return [...cotisationsAlerts, ...dropoutAlerts, ...medicalAlerts, ...inscriptionsAlerts].sort((a, b) => {
+        return [...cotisationsAlerts, ...medicalAlerts, ...dropoutAlerts, ...inscriptionsAlerts].sort((a, b) => {
           const pOrder = { danger: 0, warning: 1, info: 2 };
           return pOrder[a.priority] - pOrder[b.priority];
         });
     }
-  }, [activeTab, cotisationsAlerts, medicalAlerts, inscriptionsAlerts, dropoutAlerts]);
+  }, [activeTab, cotisationsAlerts, medicalAlerts, inscriptionsAlerts, dropoutAlerts, neverScannedAlerts]);
 
   // Relance WhatsApp (normalisation +213 Algérie)
   const handleWhatsApp = (item) => {
@@ -240,10 +270,14 @@ export default function AlertsCenter() {
     let msg = `Bonjour ${item.prenom}, le secrétariat du club vous informe que votre dossier nécessite une mise à jour.`;
     if (item.type.includes('cotisation')) {
       msg = `Bonjour ${item.prenom}, le secrétariat du club OVIA SPORT vous informe que votre cotisation est arrivée à échéance. Merci de régulariser la situation à l'accueil du club.`;
+    } else if (item.type === 'insurance_invalid') {
+      msg = `Bonjour ${item.prenom}, votre couverture d'assurance sportive OVIA SPORT est manquante ou expirée. Merci de la régulariser au secrétariat avant la prochaine séance.`;
     } else if (item.type.includes('medical')) {
       msg = `Bonjour ${item.prenom}, merci de fournir un certificat médical d'aptitude sportive à jour depuis votre Espace Adhérent ou au secrétariat du club.`;
     } else if (item.type === 'dropout_risk') {
       msg = `Bonjour ${item.prenom}, nous avons remarqué que vous n'êtes pas venu(e) au bassin depuis ${item.daysAbsent || 14} jours. Tout va bien ? Toute l'équipe Ovia Sport espère vous revoir très prochainement ! 🏊‍♂️`;
+    } else if (item.type === 'never_scanned') {
+      msg = `Bonjour ${item.prenom}, votre badge d'accès OVIA SPORT est prêt ! Pensez à le présenter au scanner à l'entrée du bassin lors de votre prochaine séance. 🏊‍♂️`;
     }
     const ok = openWhatsAppChat(item.telephone, msg);
     if (!ok) {
@@ -321,12 +355,12 @@ export default function AlertsCenter() {
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm">
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">
-              Médical
+              Médical & Assur.
             </span>
             <ShieldAlert className="w-4 h-4 text-amber-500 shrink-0" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-amber-600 dark:text-amber-400">{medicalAlerts.length}</div>
-          <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Certificats manquants</p>
+          <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Dossiers non conformes</p>
         </div>
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm">
@@ -377,6 +411,17 @@ export default function AlertsCenter() {
         </button>
 
         <button
+          onClick={() => setActiveTab('jamais_scanne')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+            activeTab === 'jamais_scanne'
+              ? 'bg-slate-800 text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+          }`}
+        >
+          🪪 Jamais scannés ({neverScannedAlerts.length})
+        </button>
+
+        <button
           onClick={() => setActiveTab('medical')}
           className={`px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
             activeTab === 'medical'
@@ -384,7 +429,7 @@ export default function AlertsCenter() {
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60'
           }`}
         >
-          Médical & Certificats ({medicalAlerts.length})
+          Médical &amp; Assurances ({medicalAlerts.length})
         </button>
 
         <button
@@ -480,10 +525,10 @@ export default function AlertsCenter() {
 
                   {item.athleteId && (
                     <Link
-                      to={`/athletes?search=${encodeURIComponent(item.nom)}`}
+                      to={item.targetUrl || `/athletes?search=${encodeURIComponent(item.nom)}`}
                       className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition cursor-pointer no-underline"
                     >
-                      <span>Voir fiche</span>
+                      <span>{item.targetUrl === '/assurances' ? 'Assurances' : 'Voir fiche'}</span>
                       <ChevronRight className="w-3.5 h-3.5" />
                     </Link>
                   )}

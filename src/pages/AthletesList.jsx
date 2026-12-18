@@ -397,12 +397,12 @@ export default function AthletesList() {
         if (presList.length > 0) {
           const latestTs = Math.max(...presList.map(p => new Date(p.date_scan).getTime()));
           matchesQuickView = !isNaN(latestTs) && latestTs < fourteenDaysAgo;
-        } else if (athlete.date_inscription) {
-          const inscTs = new Date(athlete.date_inscription).getTime();
-          matchesQuickView = !isNaN(inscTs) && inscTs < fourteenDaysAgo;
         } else {
           matchesQuickView = false;
         }
+      } else if (quickView === 'jamais_scanne') {
+        const presList = Array.isArray(athlete.presences) ? athlete.presences.filter(p => p && p.date_scan) : [];
+        matchesQuickView = presList.length === 0;
       }
 
       return matchesSearch && matchesGroup && matchesAccess && matchesCotisation && matchesGender && matchesQuickView;
@@ -414,21 +414,22 @@ export default function AthletesList() {
     const fourteenDaysAgo = Date.now() - 14 * 24 * 60 * 60 * 1000;
     let medicalMissing = 0;
     let dropoutCount = 0;
+    let neverScannedCount = 0;
     athletes.forEach(a => {
       if (!a.certificat_medical_valide) medicalMissing++;
       const presList = Array.isArray(a.presences) ? a.presences.filter(p => p && p.date_scan) : [];
       if (presList.length > 0) {
         const latestTs = Math.max(...presList.map(p => new Date(p.date_scan).getTime()));
         if (!isNaN(latestTs) && latestTs < fourteenDaysAgo) dropoutCount++;
-      } else if (a.date_inscription) {
-        const inscTs = new Date(a.date_inscription).getTime();
-        if (!isNaN(inscTs) && inscTs < fourteenDaysAgo) dropoutCount++;
+      } else {
+        neverScannedCount++;
       }
     });
     return {
       fratries: siblingMap.size,
       medicalMissing,
-      dropoutCount
+      dropoutCount,
+      neverScannedCount
     };
   }, [athletes, siblingMap]);
 
@@ -784,6 +785,7 @@ export default function AthletesList() {
                 { id: 'medical', label: 'Certificat manquant', count: quickViewCounts.medicalMissing, activeCls: 'bg-amber-600 text-white' },
                 { id: 'fratries', label: '👨‍👩‍👧‍👦 Fratries (Remise)', count: quickViewCounts.fratries, activeCls: 'bg-emerald-600 text-white' },
                 { id: 'decrochage', label: '🏃 Décrochage 14j+', count: quickViewCounts.dropoutCount, activeCls: 'bg-indigo-600 text-white' },
+                { id: 'jamais_scanne', label: '🪪 Badge non activé / Jamais scanné', count: quickViewCounts.neverScannedCount, activeCls: 'bg-slate-700 text-white' },
               ].map((v) => (
                 <button
                   key={v.id}

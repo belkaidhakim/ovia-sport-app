@@ -247,6 +247,18 @@ export default function DashboardAthletesTable({ athletes = [], groupStats = [] 
           </tbody>
         </table>
       </div>
+
+      {/* Pied de tableau clair (sans fuite de zéro) */}
+      {filteredAthletes.length > 0 ? (
+        <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <span>
+            Affichage de {Math.min(15, filteredAthletes.length)} sur {filteredAthletes.length} adhérent{filteredAthletes.length > 1 ? 's' : ''}
+          </span>
+          <Link to="/athletes" className="font-bold text-sky-600 dark:text-sky-400 hover:underline no-underline">
+            Voir tout l&apos;annuaire →
+          </Link>
+        </div>
+      ) : null}
     </div>
   );
 }

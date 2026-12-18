@@ -36,17 +36,23 @@ export default function Dashboard() {
         todayPresences: 0,
         expectedToday: 0,
         missingRevenue: 0,
+        collectedRevenueMonth: 0,
+        collectedRevenueSeason: 0,
+        recoveryRate: 0,
+        uninsuredCount: 0,
         absentTodayList: [],
         expiringSoon: [],
         expiredList: [],
         incompleteFiles: [],
         groupCapacityStats: [],
+        groupSeries: [],
         totalCapacity: 0,
         totalEnrolled: 0,
         globalFillRate: 0,
         recent: [],
         allAthletes: [],
         dailyPresenceTrend: [],
+        presenceTrends: { '7d': [], '30d': [], 'season': [] },
         planningToday: [],
         planningTomorrow: []
       }
@@ -118,9 +124,16 @@ export default function Dashboard() {
           <Link to="/assurances" className="no-underline">
             <button 
               type="button"
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+              className="relative px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+              title={stats.uninsuredCount > 0 ? `${stats.uninsuredCount} assurance(s) expirée(s) ou manquante(s)` : 'Assurances à jour'}
             >
-              <ShieldCheck size={14} /> Assurances
+              <ShieldCheck size={14} className={stats.uninsuredCount > 0 ? 'text-rose-500' : 'text-emerald-500'} />
+              <span>Assurances</span>
+              {stats.uninsuredCount > 0 && (
+                <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-black leading-tight">
+                  {stats.uninsuredCount}
+                </span>
+              )}
             </button>
           </Link>
           
@@ -167,10 +180,15 @@ export default function Dashboard() {
         <Link
           to="/assurances"
           onClick={() => hapticTap()}
-          className="p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-white flex flex-col items-center justify-center gap-1 shadow-xs active:scale-95 transition no-underline"
+          className="relative p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-white flex flex-col items-center justify-center gap-1 shadow-xs active:scale-95 transition no-underline"
         >
-          <ShieldCheck size={18} className="text-indigo-500" />
+          <ShieldCheck size={18} className={stats.uninsuredCount > 0 ? 'text-rose-500' : 'text-indigo-500'} />
           <span className="text-[10px] font-extrabold leading-tight">Assurances</span>
+          {stats.uninsuredCount > 0 && (
+            <span className="absolute top-1.5 right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-600 text-white text-[9px] font-black flex items-center justify-center">
+              {stats.uninsuredCount > 99 ? '99+' : stats.uninsuredCount}
+            </span>
+          )}
         </Link>
       </div>
 
@@ -205,6 +223,8 @@ export default function Dashboard() {
           <motion.div variants={itemVariants}>
             <DashboardCharts 
               dailyPresenceTrend={stats.dailyPresenceTrend}
+              presenceTrends={stats.presenceTrends}
+              groupSeries={stats.groupSeries}
               groupCapacityStats={stats.groupCapacityStats}
               globalFillRate={stats.globalFillRate}
             />
