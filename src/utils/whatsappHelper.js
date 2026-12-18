@@ -142,12 +142,77 @@ export function openWhatsAppChat(phone, message = '') {
   return true;
 }
 
+const escapeRegExp = (str) => String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const LEGACY_HARDCODED_NAME_RE = /\b(?:Ilyes\s+ZEMITI|ZEMITI\s+Ilyes)\b/gi;
+
+/**
+ * Répare automatiquement un modèle qui aurait stocké en dur "Ilyes ZEMITI"
+ * au lieu des variables dynamiques `{prenom} {nom}`.
+ */
+function sanitizeTemplateText(text) {
+  if (typeof text !== 'string' || !text) return text;
+  return text.replace(LEGACY_HARDCODED_NAME_RE, '{prenom} {nom}');
+}
+
+function sanitizeTemplatesStore(store) {
+  let repaired = false;
+  const nextOverrides = {};
+  for (const [k, val] of Object.entries(store?.overrides || {})) {
+    const clean = sanitizeTemplateText(val);
+    if (clean !== val) repaired = true;
+    nextOverrides[k] = clean;
+  }
+  const nextCustomList = (Array.isArray(store?.customList) ? store.customList : []).map((item) => {
+    const clean = sanitizeTemplateText(item?.text);
+    if (clean !== item?.text) repaired = true;
+    return { ...item, text: clean };
+  });
+  return { store: { overrides: nextOverrides, customList: nextCustomList }, repaired };
+}
+
+/**
+ * Reconvertit les données nominatives d'un message prévisualisé (pour un athlète donné)
+ * en variables dynamiques (`{prenom}`, `{nom}`, `{matricule}`, `{portal_url}`) avant
+ * de sauvegarder le texte comme modèle réutilisable pour tous les membres.
+ */
+export function extractTemplateFromRenderedMessage(rawText, athlete, { portalUrl = '' } = {}) {
+  let result = sanitizeTemplateText(String(rawText || '').trim());
+  if (!result || !athlete) return result;
+
+  const prenom = String(athlete.prenom || '').trim();
+  const nom = String(athlete.nom || '').trim();
+
+  if (prenom && nom) {
+    const fullNameVariants = [
+      `${escapeRegExp(prenom)}\\s+${escapeRegExp(nom)}`,
+      `${escapeRegExp(nom)}\\s+${escapeRegExp(prenom)}`,
+    ];
+    fullNameVariants.forEach((pattern) => {
+      result = result.replace(new RegExp(pattern, 'gi'), '{prenom} {nom}');
+    });
+  }
+
+  const qr = String(athlete.token_qr || '').trim();
+  if (qr.length >= 5) {
+    result = result.replace(new RegExp(escapeRegExp(qr), 'g'), '{matricule}');
+  }
+
+  const cleanPortalUrl = String(portalUrl || '').trim();
+  if (cleanPortalUrl) {
+    result = result.replace(new RegExp(escapeRegExp(cleanPortalUrl), 'g'), '{portal_url}');
+  }
+
+  return result;
+}
+
 /**
  * Remplace les balises dynamiques ({prenom}, {nom}, {groupe}, {matricule}, {portal_url}, {montant})
  */
 export function interpolateWhatsAppMessage(rawText, athlete, { montant = 3000, portalUrl = '' } = {}) {
   const grp = athlete?.groupes?.nom || athlete?.groupe || 'Section Natation';
-  return String(rawText || '')
+  const cleanTemplate = sanitizeTemplateText(String(rawText || ''));
+  return cleanTemplate
     .replace(/\{prenom\}/gi, athlete?.prenom || '')
     .replace(/\{nom\}/gi, (athlete?.nom || '').toUpperCase())
     .replace(/\{groupe\}/gi, grp)
@@ -157,23 +222,31 @@ export function interpolateWhatsAppMessage(rawText, athlete, { montant = 3000, p
 }
 
 /**
- * Charge les modèles personnalisés/modifiés (Supabase `club_settings` + cache local)
- * Structure : { overrides: { [tplId]: string }, customList: [{ id, label, text, updatedAt }] }
+ * Lecture synchrone (et auto-nettoyée) des modèles en cache localStorage
  */
-export async function fetchSavedWhatsAppTemplates() {
-  let localData = { overrides: {}, customList: [] };
+export function getCachedWhatsAppTemplates() {
   try {
     const raw = localStorage.getItem(WA_CUSTOM_TEMPLATES_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
-        localData = {
-          overrides: parsed.overrides || {},
-          customList: Array.isArray(parsed.customList) ? parsed.customList : [],
-        };
+        const { store, repaired } = sanitizeTemplatesStore(parsed);
+        if (repaired) {
+          localStorage.setItem(WA_CUSTOM_TEMPLATES_KEY, JSON.stringify(store));
+        }
+        return store;
       }
     }
   } catch {}
+  return { overrides: {}, customList: [] };
+}
+
+/**
+ * Charge les modèles personnalisés/modifiés (Supabase `club_settings` + cache local)
+ * Structure : { overrides: { [tplId]: string }, customList: [{ id, label, text, updatedAt }] }
+ */
+export async function fetchSavedWhatsAppTemplates() {
+  const localData = getCachedWhatsAppTemplates();
 
   try {
     const { data, error } = await supabase
@@ -186,13 +259,23 @@ export async function fetchSavedWhatsAppTemplates() {
       const parsed =
         typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
       if (parsed && typeof parsed === 'object') {
-        const merged = {
-          overrides: parsed.overrides || {},
-          customList: Array.isArray(parsed.customList) ? parsed.customList : [],
-        };
+        const { store: merged, repaired } = sanitizeTemplatesStore(parsed);
         try {
           localStorage.setItem(WA_CUSTOM_TEMPLATES_KEY, JSON.stringify(merged));
         } catch {}
+        // Répare automatiquement l'entrée Supabase dès qu'un admin authentifié charge le module
+        if (repaired) {
+          try {
+            await supabase
+              .from('club_settings')
+              .upsert(
+                { key: 'whatsapp_custom_templates', value: JSON.stringify(merged) },
+                { onConflict: 'key' }
+              );
+          } catch {
+            // Repli silencieux si non authentifié
+          }
+        }
         return merged;
       }
     }
@@ -207,10 +290,7 @@ export async function fetchSavedWhatsAppTemplates() {
  * Enregistre les modèles personnalisés/modifiés dans `localStorage` ET Supabase `club_settings`
  */
 export async function saveWhatsAppTemplates(payload) {
-  const normalized = {
-    overrides: payload?.overrides || {},
-    customList: Array.isArray(payload?.customList) ? payload.customList : [],
-  };
+  const { store: normalized } = sanitizeTemplatesStore(payload);
 
   try {
     localStorage.setItem(WA_CUSTOM_TEMPLATES_KEY, JSON.stringify(normalized));

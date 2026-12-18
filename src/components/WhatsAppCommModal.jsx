@@ -26,8 +26,10 @@ import {
   openWhatsAppChat,
   logWhatsAppDispatch,
   fetchSavedWhatsAppTemplates,
+  getCachedWhatsAppTemplates,
   saveWhatsAppTemplates,
   interpolateWhatsAppMessage,
+  extractTemplateFromRenderedMessage,
   getWhatsAppHistory,
   deleteWhatsAppHistoryItem,
 } from '../utils/whatsappHelper';
@@ -142,6 +144,12 @@ export default function WhatsAppCommModal({
 
     setSelectedTemplateId(defaultTemplateId);
 
+    // Pré-rendu immédiat depuis le cache local pour éviter tout affichage du destinataire précédent
+    const cachedStore = getCachedWhatsAppTemplates();
+    setSavedTemplates(cachedStore);
+    setMessageText(buildTextForTemplate(defaultTemplateId, cachedStore, primaryRecipient, isMulti));
+    setIsMessageDirty(false);
+
     fetchSavedWhatsAppTemplates().then((store) => {
       if (cancelled) return;
       setSavedTemplates(store);
@@ -221,11 +229,16 @@ export default function WhatsAppCommModal({
 
   // Sauvegarder la modification du modèle actuellement sélectionné
   const handleSaveCurrentTemplate = async () => {
-    const text = messageText.trim();
-    if (!text) {
+    const rawText = messageText.trim();
+    if (!rawText) {
       toast.error('Le message est vide.');
       return;
     }
+    const text =
+      !isMulti && primaryRecipient
+        ? extractTemplateFromRenderedMessage(rawText, primaryRecipient, { portalUrl })
+        : rawText;
+
     setSavingTemplate(true);
     try {
       const isCustom = (savedTemplates.customList || []).some((c) => c.id === selectedTemplateId);
@@ -253,7 +266,7 @@ export default function WhatsAppCommModal({
       setSavedTemplates(saved);
       setIsMessageDirty(false);
       hapticSuccess();
-      toast.success('Modèle modifié et enregistré pour vos prochains envois ✓');
+      toast.success('Modèle enregistré (le nom reste dynamique pour chaque adhérent) ✓');
     } catch {
       toast.error('Erreur lors de la sauvegarde du modèle');
     } finally {
@@ -265,11 +278,16 @@ export default function WhatsAppCommModal({
   const handleCreateCustomTemplate = async (e) => {
     e.preventDefault();
     const label = newTplLabel.trim();
-    const text = messageText.trim();
-    if (!label || !text) {
+    const rawText = messageText.trim();
+    if (!label || !rawText) {
       toast.error('Indiquez un nom de modèle et un message.');
       return;
     }
+    const text =
+      !isMulti && primaryRecipient
+        ? extractTemplateFromRenderedMessage(rawText, primaryRecipient, { portalUrl })
+        : rawText;
+
     setSavingTemplate(true);
     try {
       const newEntry = {
@@ -289,7 +307,7 @@ export default function WhatsAppCommModal({
       setNewTplLabel('');
       setIsMessageDirty(false);
       hapticSuccess();
-      toast.success(`Modèle « ${label} » enregistré !`);
+      toast.success(`Modèle « ${label} » enregistré pour tous les adhérents !`);
     } catch {
       toast.error("Impossible d'enregistrer le modèle");
     } finally {
