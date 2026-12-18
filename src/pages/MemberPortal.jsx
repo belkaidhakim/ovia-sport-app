@@ -1,14 +1,14 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { supabase } from '../supabaseClient';
 import toast from 'react-hot-toast';
 import { QRCodeSVG } from 'qrcode.react';
 import { 
-  LogOut, CreditCard, CheckCircle2, AlertTriangle, 
-  User, Shield, ShieldCheck, Phone, Calendar, Megaphone,
+  LogOut, CreditCard, CheckCircle2, 
+  User, ShieldCheck, Phone, Calendar, Megaphone,
   TrendingUp, Timer, Award, FileText, Waves, Download, 
   Maximize2, Copy, Check, Clock, Sparkles, RefreshCw, X,
-  ArrowRight, Info, Flame, Smartphone, MessageCircle, Upload, Send, QrCode
+  ArrowRight, Flame, Smartphone, MessageCircle, Upload, Send, QrCode, ChevronDown
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { 
@@ -99,11 +99,19 @@ export default function MemberPortal() {
     return { identifiant: savedIdent, dateDisplay: '' };
   });
   const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState(() =>
-    ['card', 'documents', 'performances', 'cotisations', 'annonces', 'info'].includes(requestedTab)
-      ? requestedTab
-      : 'card'
+  const [activeTab, setActiveTab] = useState(() => {
+    if (requestedTab === 'performances') return 'performances';
+    if (requestedTab === 'documents' || requestedTab === 'cotisations') return 'documents';
+    if (requestedTab === 'annonces' || requestedTab === 'info' || requestedTab === 'club') return 'club';
+    return 'card';
+  });
+  const [dossierSubTab, setDossierSubTab] = useState(() =>
+    requestedTab === 'cotisations' ? 'payments' : 'docs'
   );
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef(null);
+  const pullStartYRef = useRef(null);
+  const [pullDistance, setPullDistance] = useState(0);
   const [performances, setPerformances] = useState([]);
   const [presences, setPresences] = useState([]);
   const [familySiblings, setFamilySiblings] = useState([]);
@@ -124,6 +132,30 @@ export default function MemberPortal() {
       fetchPresences(session.id);
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Fermeture du menu profil au clic extérieur
+  useEffect(() => {
+    if (!profileMenuOpen) return undefined;
+    const onOutsideClick = (e) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutsideClick);
+    document.addEventListener('touchstart', onOutsideClick);
+    return () => {
+      document.removeEventListener('mousedown', onOutsideClick);
+      document.removeEventListener('touchstart', onOutsideClick);
+    };
+  }, [profileMenuOpen]);
+
+  const handlePortalRefresh = async () => {
+    if (!session?.id || isRefreshing) return;
+    hapticTap();
+    await Promise.all([fetchAthleteData(session.id), fetchPresences(session.id)]);
+    hapticSuccess();
+    toast.success(lang === 'ar' ? 'تم تحديث البيانات' : 'Données actualisées !');
+  };
 
   const fetchFamilySiblings = async (athleteObj) => {
     if (!athleteObj?.id) return;
@@ -926,235 +958,305 @@ export default function MemberPortal() {
   // ÉCRAN 2 : ESPACE ADHÉRENT CONNECTÉ (VIP)
   // ==========================================
   return (
-    <div 
-      className="min-h-screen font-sans pb-24 overflow-x-hidden"
+    <div
+      className="min-h-screen font-sans pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:pb-12 overflow-x-hidden"
       style={{
         background: '#070d17',
-        color: '#f8fafc'
+        color: '#f8fafc',
       }}
       dir={lang === 'ar' ? 'rtl' : 'ltr'}
+      onTouchStart={(e) => {
+        if (window.scrollY <= 2 && e.touches?.length === 1) {
+          pullStartYRef.current = e.touches[0].clientY;
+        } else {
+          pullStartYRef.current = null;
+        }
+      }}
+      onTouchMove={(e) => {
+        if (pullStartYRef.current === null || isRefreshing) return;
+        const delta = e.touches[0].clientY - pullStartYRef.current;
+        if (delta > 0 && window.scrollY <= 2) {
+          setPullDistance(Math.min(84, delta * 0.45));
+        } else {
+          setPullDistance(0);
+        }
+      }}
+      onTouchEnd={() => {
+        if (pullDistance >= 52 && !isRefreshing) {
+          handlePortalRefresh();
+        }
+        pullStartYRef.current = null;
+        setPullDistance(0);
+      }}
     >
-      {/* Glows d'ambiance */}
-      <div style={{ position: 'fixed', top: '0', left: '20%', width: '600px', height: '400px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(14, 165, 233, 0.08) 0%, transparent 70%)', filter: 'blur(80px)', pointerEvents: 'none', zIndex: 0 }} />
-
-      {/* STICKY TOP NAVBAR */}
-      <header 
-        className="sticky top-0 z-40 safe-top border-b backdrop-blur-xl"
+      {/* Glow aquatique discret */}
+      <div
         style={{
-          backgroundColor: 'rgba(7, 13, 23, 0.85)',
-          borderColor: 'rgba(255, 255, 255, 0.08)'
+          position: 'fixed',
+          top: '0',
+          left: '20%',
+          width: '600px',
+          height: '400px',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(14, 165, 233, 0.08) 0%, transparent 70%)',
+          filter: 'blur(80px)',
+          pointerEvents: 'none',
+          zIndex: 0,
         }}
-      >
-        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Link to="/" className="flex items-center gap-2.5 text-decoration-none">
-              <img
-                src="/logo.jpg"
-                alt="Ovia Sport"
-                className="w-9 h-9 rounded-xl bg-white object-contain p-0.5 shadow-md shadow-sky-500/20 border border-sky-400/40"
-              />
-              <div>
-                <span className="font-extrabold text-sm sm:text-base text-white block leading-none">OVIA SPORT</span>
-                <span className="text-[10px] text-sky-400 font-bold uppercase tracking-wider block">Espace Adhérent</span>
-              </div>
-            </Link>
-          </div>
+      />
 
-          <div className="flex items-center gap-3">
-            {/* Pill Adhérent Info */}
-            <div className="hidden md:flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-slate-900/90 border border-slate-700/70">
-              <div className="w-6 h-6 rounded-full overflow-hidden bg-sky-500 flex items-center justify-center text-xs font-bold text-white">
-                {session.photo ? (
-                  <img src={session.photo} alt={session.prenom} className="w-full h-full object-cover" />
-                ) : (
-                  <span>{session.prenom?.[0] || 'A'}</span>
-                )}
-              </div>
-              <span className="text-xs font-bold text-white">
-                {session.prenom} {session.nom?.toUpperCase()}
-              </span>
-              <span 
-                className="w-2 h-2 rounded-full animate-pulse" 
-                style={{ backgroundColor: subscriptionStatus.color }}
-                title={subscriptionStatus.label}
-              />
-            </div>
-
-            {/* Sync Refresh Button */}
-            {!(typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.()) && (
-              <a
-                href="/downloads/Ovia-Sport.apk"
-                download="Ovia-Sport.apk"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-emerald-300 hover:text-white bg-emerald-500/15 hover:bg-emerald-600 border border-emerald-500/30 transition-all no-underline"
-                title="Télécharger l'application Android Ovia Sport (APK)"
-              >
-                <Smartphone size={14} />
-                <span className="hidden sm:inline">App Android</span>
-              </a>
-            )}
-
-            <button
-              onClick={() => {
-                fetchAthleteData(session.id);
-                fetchPresences(session.id);
-                toast.success(lang === 'ar' ? 'تم تحديث البيانات' : 'Données actualisées !');
-              }}
-              disabled={isRefreshing}
-              className="p-2 rounded-xl text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition-colors cursor-pointer"
-              title="Actualiser les informations"
-            >
-              <RefreshCw size={16} className={isRefreshing ? 'animate-spin text-sky-400' : ''} />
-            </button>
-
-            {/* Language Switch */}
-            <div className="flex bg-white/5 p-1 rounded-xl border border-white/10">
-              <button
-                type="button"
-                onClick={() => handleLanguageChange('fr')}
-                className={`px-2 py-0.5 rounded-lg text-xs font-bold transition-all ${lang === 'fr' ? 'bg-sky-500 text-white' : 'text-slate-400 hover:text-white'}`}
-              >
-                FR
-              </button>
-              <button
-                type="button"
-                onClick={() => handleLanguageChange('ar')}
-                className={`px-2 py-0.5 rounded-lg text-xs font-bold transition-all ${lang === 'ar' ? 'bg-sky-500 text-white' : 'text-slate-400 hover:text-white'}`}
-              >
-                AR
-              </button>
-            </div>
-
-            {/* Logout CTA */}
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-rose-400 hover:text-white bg-rose-500/10 hover:bg-rose-500 border border-rose-500/20 transition-all cursor-pointer"
-              title={t.logout}
-            >
-              <LogOut size={14} />
-              <span className="hidden sm:inline">{t.logout}</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* SÉLECTEUR COMPTE FAMILLE / FRATRIE (MULTI-ENFANTS EN 1 CLIC) */}
-      {familySiblings.length > 1 && (
-        <div className="relative z-10 max-w-6xl mx-auto px-4 pt-5">
-          <div className="p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-400/25 backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center text-sm shrink-0">
-                👨‍👩‍👧‍👦
-              </div>
-              <div>
-                <div className="text-xs font-extrabold text-white">
-                  Compte Famille · {familySiblings.length} enfants inscrits
-                </div>
-                <div className="text-[11px] text-indigo-300/80">
-                  Basculez d'un profil à l'autre en un clic (Remise fratrie active)
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {familySiblings.map((sib, idx) => {
-                const isCurrent = sib.id === session.id;
-                const discountLabel = idx === 1 ? '-10%' : idx >= 2 ? '-20%' : null;
-                return (
-                  <button
-                    key={sib.id}
-                    type="button"
-                    onClick={() => handleSwitchSibling(sib)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
-                      isCurrent
-                        ? 'bg-sky-500 text-white shadow-md shadow-sky-500/30 border border-sky-400'
-                        : 'bg-slate-900/80 text-slate-300 hover:text-white border border-white/10 hover:border-sky-400/40'
-                    }`}
-                  >
-                    <span className="w-5 h-5 rounded-full bg-white/15 flex items-center justify-center text-[10px] font-black">
-                      {sib.prenom?.[0] || 'N'}
-                    </span>
-                    <span>{sib.prenom}</span>
-                    {discountLabel && (
-                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-black ${
-                        isCurrent ? 'bg-white/20 text-white' : 'bg-emerald-500/20 text-emerald-400'
-                      }`}>
-                        {discountLabel}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+      {/* Indicateur natif Pull-to-Refresh */}
+      {(pullDistance > 8 || isRefreshing) && (
+        <div
+          className="fixed top-16 left-0 right-0 z-50 flex justify-center pointer-events-none transition-all"
+          style={{ transform: `translateY(${isRefreshing ? 8 : Math.min(24, pullDistance * 0.3)}px)` }}
+        >
+          <div className="px-3.5 py-1.5 rounded-full bg-slate-900/95 border border-cyan-400/40 shadow-lg flex items-center gap-2 text-[11px] font-bold text-cyan-300 backdrop-blur-md">
+            <RefreshCw size={13} className={isRefreshing || pullDistance >= 52 ? 'animate-spin text-cyan-400' : ''} />
+            <span>
+              {isRefreshing
+                ? lang === 'ar' ? 'جارٍ التحديث...' : 'Actualisation...'
+                : pullDistance >= 52
+                  ? lang === 'ar' ? 'اترك للتحديث' : 'Relâcher pour actualiser'
+                  : lang === 'ar' ? 'اسحب للأسفل' : 'Tirer pour actualiser'}
+            </span>
           </div>
         </div>
       )}
 
-      {/* HERO BANNER DE BIENVENUE */}
-      <div className="relative z-10 max-w-6xl mx-auto px-4 pt-6">
-        <div 
-          className="p-6 sm:p-8 rounded-3xl border border-white/10 relative overflow-hidden"
-          style={{
-            background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.12) 0%, rgba(30, 41, 59, 0.6) 100%)',
-            backdropFilter: 'blur(16px)'
-          }}
-        >
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider mb-2 bg-sky-500/15 text-sky-400 border border-sky-500/30">
-                <Sparkles size={13} />
-                {groupInfo.nom}
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-black text-white">
-                {t.welcome}, {session.prenom} {session.nom?.toUpperCase()} 👋
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-xl">
-                Retrouvez votre carte d'accès numérique, l'état de votre abonnement et le suivi de vos entraînements.
-              </p>
+      {/* TOP APP BAR ÉPURÉE MATERIAL 3 */}
+      <header
+        className="sticky top-0 z-40 safe-top border-b backdrop-blur-xl"
+        style={{
+          backgroundColor: 'rgba(7, 13, 23, 0.88)',
+          borderColor: 'rgba(34, 211, 238, 0.14)',
+        }}
+      >
+        <div className="max-w-6xl mx-auto px-4 h-14 sm:h-16 flex items-center justify-between gap-2">
+          <Link to="/" className="flex items-center gap-2.5 no-underline min-w-0">
+            <img
+              src="/logo.jpg"
+              alt="Ovia Sport"
+              className="w-9 h-9 rounded-xl bg-white object-contain p-0.5 shadow-md shadow-sky-500/20 border border-cyan-400/50 shrink-0"
+            />
+            <div className="min-w-0">
+              <span className="font-black text-sm sm:text-base text-white block leading-none truncate">
+                OVIA <span className="text-cyan-400">SPORT</span>
+              </span>
+              <span className="text-[10px] text-cyan-300/85 font-bold uppercase tracking-wider block mt-0.5 truncate">
+                Espace Adhérent
+              </span>
             </div>
+          </Link>
 
-            {/* Statut Badge en grand */}
-            <div 
-              className="px-4 py-2.5 rounded-2xl border flex items-center gap-3 self-stretch sm:self-auto justify-between sm:justify-start"
-              style={{
-                backgroundColor: subscriptionStatus.bg,
-                borderColor: subscriptionStatus.border
+          <div className="flex items-center gap-2">
+            {/* Petite icône ronde discrète WhatsApp (accès direct onglet Club / Contact) */}
+            <button
+              type="button"
+              onClick={() => {
+                hapticTap();
+                setActiveTab('club');
               }}
+              aria-label="Contacter le secrétariat WhatsApp"
+              title={t.emergencyContact}
+              className="w-10 h-10 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-400 flex items-center justify-center cursor-pointer transition active:scale-95"
             >
-              <div>
-                <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider block">Statut Abonnement</span>
-                <span className="text-sm font-extrabold block" style={{ color: subscriptionStatus.color }}>
-                  {subscriptionStatus.label}
-                </span>
-              </div>
-              <div 
-                className="w-8 h-8 rounded-full flex items-center justify-center font-bold"
-                style={{ backgroundColor: subscriptionStatus.color, color: '#ffffff' }}
+              <MessageCircle size={17} />
+            </button>
+
+            {/* Menu Profil (Photo + FR/AR + Actualiser + Déconnexion) */}
+            <div className="relative" ref={profileMenuRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  hapticTap();
+                  setProfileMenuOpen((v) => !v);
+                }}
+                aria-label="Menu du profil"
+                className="min-h-[40px] pl-1.5 pr-2.5 py-1 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-cyan-400/30 flex items-center gap-2 cursor-pointer transition"
               >
-                {subscriptionStatus.isOk ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />}
-              </div>
+                <div className="relative w-8 h-8 rounded-full overflow-hidden bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-xs font-black text-white shrink-0">
+                  {session.photo ? (
+                    <img src={session.photo} alt={session.prenom} className="w-full h-full object-cover" />
+                  ) : (
+                    <span>{session.prenom?.[0] || 'A'}</span>
+                  )}
+                  <span
+                    className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-slate-900"
+                    style={{ backgroundColor: subscriptionStatus.color }}
+                  />
+                </div>
+                <span className="hidden sm:inline text-xs font-bold text-white max-w-[120px] truncate">
+                  {session.prenom}
+                </span>
+                <ChevronDown
+                  size={14}
+                  className={`text-slate-400 transition-transform ${profileMenuOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {profileMenuOpen && (
+                <div
+                  className={`absolute ${lang === 'ar' ? 'left-0' : 'right-0'} mt-2 w-56 rounded-2xl bg-slate-900/98 border border-cyan-400/30 shadow-2xl p-2 backdrop-blur-xl z-50 space-y-1`}
+                >
+                  <div className="px-3 py-2 border-b border-slate-800">
+                    <div className="text-xs font-black text-white truncate">
+                      {session.prenom} {session.nom?.toUpperCase()}
+                    </div>
+                    <div className="text-[10px] text-cyan-300 font-semibold truncate">{groupInfo.nom}</div>
+                  </div>
+
+                  {/* Langue FR / العربية */}
+                  <div className="px-2 py-1.5 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-slate-400 px-1">
+                      {lang === 'ar' ? 'اللغة' : 'Langue'}
+                    </span>
+                    <div className="flex bg-slate-950 p-0.5 rounded-xl border border-slate-800">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          hapticTap();
+                          handleLanguageChange('fr');
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer border-0 transition ${
+                          lang === 'fr' ? 'bg-cyan-500 text-slate-950' : 'bg-transparent text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        FR
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          hapticTap();
+                          handleLanguageChange('ar');
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer border-0 transition ${
+                          lang === 'ar' ? 'bg-cyan-500 text-slate-950' : 'bg-transparent text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        العربية
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      handlePortalRefresh();
+                    }}
+                    className="w-full px-3 py-2.5 rounded-xl text-xs font-bold text-slate-200 hover:bg-white/5 flex items-center gap-2 cursor-pointer border-0 bg-transparent text-left transition"
+                  >
+                    <RefreshCw size={14} className={isRefreshing ? 'animate-spin text-cyan-400' : 'text-cyan-400'} />
+                    <span>{lang === 'ar' ? 'تحديث البيانات' : 'Actualiser mes données'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      handleLogout();
+                    }}
+                    className="w-full px-3 py-2.5 rounded-xl text-xs font-bold text-rose-400 hover:bg-rose-500/15 flex items-center gap-2 cursor-pointer border-0 bg-transparent text-left transition"
+                  >
+                    <LogOut size={14} />
+                    <span>{t.logout}</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
+      </header>
+
+      {/* LIGNE DE BIENVENUE COMPACTE (1 LIGNE SUR MOBILE POUR VOIR LE QR PASS DÈS L'OUVERTURE) */}
+      <div className="relative z-10 max-w-6xl mx-auto px-4 pt-3 sm:pt-5 space-y-2.5">
+        <div className="flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl bg-slate-900/65 border border-cyan-400/20 backdrop-blur-md">
+          <h1 className="text-sm sm:text-lg font-black text-white m-0 truncate">
+            {lang === 'ar' ? `مرحباً، ${session.prenom}` : `Bonjour, ${session.prenom}`} 👋
+          </h1>
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] sm:text-xs font-extrabold bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 shrink-0 truncate max-w-[165px]">
+            <Waves size={12} className="shrink-0" />
+            <span className="truncate">{groupInfo.nom}</span>
+          </span>
+        </div>
+
+        {/* Sélecteur Compte Famille compact si multi-enfants */}
+        {familySiblings.length > 1 && (
+          <div className="px-3.5 py-2.5 rounded-2xl bg-indigo-500/10 border border-indigo-400/25 flex items-center gap-2 overflow-x-auto scrollbar-none">
+            <span className="text-[11px] font-extrabold text-indigo-300 shrink-0">
+              👨‍👩‍👧‍👦 Fratrie :
+            </span>
+            {familySiblings.map((sib, idx) => {
+              const isCurrent = sib.id === session.id;
+              const discountLabel = idx === 1 ? '-10%' : idx >= 2 ? '-20%' : null;
+              return (
+                <button
+                  key={sib.id}
+                  type="button"
+                  onClick={() => handleSwitchSibling(sib)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
+                    isCurrent
+                      ? 'bg-cyan-500 text-slate-950 font-black border border-cyan-300'
+                      : 'bg-slate-900/80 text-slate-300 hover:text-white border border-white/10'
+                  }`}
+                >
+                  <span>{sib.prenom}</span>
+                  {discountLabel && (
+                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-black ${isCurrent ? 'bg-slate-950/20 text-slate-950' : 'bg-emerald-500/20 text-emerald-400'}`}>
+                      {discountLabel}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {/* BARRE D'ONGLETS ERGONOMIQUE */}
-      <div className="relative z-10 max-w-6xl mx-auto px-4 mt-6">
-        <div className="flex gap-2 p-1.5 rounded-2xl bg-slate-900/90 border border-slate-800 overflow-x-auto scrollbar-none">
+      {/* BARRE D'ONGLETS DESKTOP (>= md) : 4 ONGLETS CLAIRS */}
+      <div className="hidden md:block relative z-10 max-w-6xl mx-auto px-4 mt-4">
+        <div className="grid grid-cols-4 gap-2 p-1.5 rounded-2xl bg-slate-900/90 border border-cyan-400/20">
           <button
+            type="button"
             onClick={() => setActiveTab('card')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap cursor-pointer ${activeTab === 'card' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/25' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}
+            className={`min-h-[44px] flex items-center justify-center gap-2 px-4 rounded-xl font-extrabold text-xs sm:text-sm transition-all cursor-pointer border-0 ${
+              activeTab === 'card'
+                ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/25'
+                : 'bg-transparent text-slate-400 hover:text-white hover:bg-white/5'
+            }`}
           >
-            <Shield size={16} />
-            <span>{t.tabCard}</span>
+            <QrCode size={16} />
+            <span>{lang === 'ar' ? 'البطاقة' : 'Pass'}</span>
           </button>
 
           <button
-            onClick={() => setActiveTab('documents')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap cursor-pointer ${activeTab === 'documents' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/25' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}
+            type="button"
+            onClick={() => setActiveTab('performances')}
+            className={`min-h-[44px] flex items-center justify-center gap-2 px-4 rounded-xl font-extrabold text-xs sm:text-sm transition-all cursor-pointer border-0 ${
+              activeTab === 'performances'
+                ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/25'
+                : 'bg-transparent text-slate-400 hover:text-white hover:bg-white/5'
+            }`}
           >
-            <Upload size={16} />
-            <span>{t.tabDocs}</span>
+            <Timer size={16} />
+            <span>{lang === 'ar' ? 'الكرونو' : 'Chronos'}</span>
+            {performances.length > 0 && (
+              <span className="text-[10px] bg-white/20 px-1.5 py-0.5 rounded-full">{performances.length}</span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('documents')}
+            className={`min-h-[44px] flex items-center justify-center gap-2 px-4 rounded-xl font-extrabold text-xs sm:text-sm transition-all cursor-pointer border-0 ${
+              activeTab === 'documents'
+                ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/25'
+                : 'bg-transparent text-slate-400 hover:text-white hover:bg-white/5'
+            }`}
+          >
+            <FileText size={16} />
+            <span>{lang === 'ar' ? 'الملف' : 'Dossier'}</span>
             {missingDocsCount > 0 && (
               <span className="text-[10px] font-black bg-amber-500 text-slate-950 px-1.5 py-0.5 rounded-full">
                 {missingDocsCount}
@@ -1163,47 +1265,22 @@ export default function MemberPortal() {
           </button>
 
           <button
-            onClick={() => setActiveTab('performances')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap cursor-pointer ${activeTab === 'performances' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/25' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}
-          >
-            <Timer size={16} />
-            <span>{t.tabPerfs}</span>
-            {performances.length > 0 && (
-              <span className="text-[10px] bg-white/20 px-1.5 py-0.5 rounded-full">{performances.length}</span>
-            )}
-          </button>
-
-          <button
-            onClick={() => setActiveTab('cotisations')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap cursor-pointer ${activeTab === 'cotisations' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/25' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}
-          >
-            <CreditCard size={16} />
-            <span>{t.tabPayments}</span>
-            {cotisationsList.length > 0 && (
-              <span className="text-[10px] bg-white/20 px-1.5 py-0.5 rounded-full">{cotisationsList.length}</span>
-            )}
-          </button>
-
-          <button
-            onClick={() => setActiveTab('annonces')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap cursor-pointer ${activeTab === 'annonces' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/25' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}
+            type="button"
+            onClick={() => setActiveTab('club')}
+            className={`min-h-[44px] flex items-center justify-center gap-2 px-4 rounded-xl font-extrabold text-xs sm:text-sm transition-all cursor-pointer border-0 ${
+              activeTab === 'club'
+                ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/25'
+                : 'bg-transparent text-slate-400 hover:text-white hover:bg-white/5'
+            }`}
           >
             <Megaphone size={16} />
-            <span>{t.tabClub}</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('info')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap cursor-pointer ${activeTab === 'info' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/25' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}
-          >
-            <Info size={16} />
-            <span>{t.tabInfo}</span>
+            <span>{lang === 'ar' ? 'النادي' : 'Club'}</span>
           </button>
         </div>
       </div>
 
       {/* CONTENU PRINCIPAL PAR ONGLET */}
-      <main className="relative z-10 max-w-6xl mx-auto px-4 mt-6">
+      <main className="relative z-10 max-w-6xl mx-auto px-4 mt-3.5 sm:mt-5">
         
         {/* ========================================================= */}
         {/* ONGLET 1 : MA CARTE VIP & STATUT & ASSIDUITÉ              */}
@@ -1214,61 +1291,109 @@ export default function MemberPortal() {
             {/* COLONNE GAUCHE : CARTE VIRTUELLE DE MEMBRE HOLOGRAPHIQUE (5 cols) */}
             <div className="lg:col-span-5 flex flex-col gap-4">
               
-              {/* LA CARTE VIP STYLE PHYSIQUE (Format CR80) */}
-              <div 
-                className="rounded-3xl p-4 sm:p-6 relative overflow-hidden border border-white/20 shadow-2xl transition-all"
+              {/* LA CARTE DIGITALE WALLET STYLE CR80 AVEC MOTIF AQUATIQUE */}
+              <div
+                className="rounded-3xl p-4 sm:p-6 relative overflow-hidden border border-cyan-400/30 shadow-2xl transition-all"
                 style={{
-                  background: 'linear-gradient(135deg, #09152b 0%, #0f2b59 50%, #1e1b4b 100%)',
-                  boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.8), 0 0 30px rgba(14, 165, 233, 0.2)'
+                  background: 'linear-gradient(140deg, #07142b 0%, #0d2b57 55%, #073d59 100%)',
+                  boxShadow: '0 24px 50px -12px rgba(0, 0, 0, 0.8), 0 0 32px rgba(6, 182, 212, 0.22)',
                 }}
               >
-                {/* Filigrane Holographique */}
-                <div style={{ position: 'absolute', top: '-20%', right: '-20%', width: '220px', height: '220px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(56, 189, 248, 0.25) 0%, transparent 70%)', filter: 'blur(30px)', pointerEvents: 'none' }} />
-                
-                {/* Header de la carte */}
-                <div className="flex justify-between items-center gap-2 mb-5">
+                {/* Motif vagues / lignes d'eau en filigrane sur le fond bleu marine */}
+                <svg
+                  viewBox="0 0 400 240"
+                  preserveAspectRatio="none"
+                  className="absolute inset-0 w-full h-full pointer-events-none opacity-15"
+                  aria-hidden="true"
+                >
+                  <path d="M-20,60 Q80,35 180,60 T380,60 T440,60" fill="none" stroke="#38bdf8" strokeWidth="1.5" />
+                  <path d="M-20,105 Q95,80 205,105 T420,105" fill="none" stroke="#22d3ee" strokeWidth="1.2" strokeDasharray="6 6" />
+                  <path d="M-20,150 Q110,125 220,150 T430,150" fill="none" stroke="#38bdf8" strokeWidth="1.5" />
+                  <path d="M-20,195 Q100,170 210,195 T430,195" fill="none" stroke="#22d3ee" strokeWidth="1.2" />
+                </svg>
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '-22%',
+                    right: '-18%',
+                    width: '220px',
+                    height: '220px',
+                    borderRadius: '50%',
+                    background: 'radial-gradient(circle, rgba(34, 211, 238, 0.28) 0%, transparent 70%)',
+                    filter: 'blur(28px)',
+                    pointerEvents: 'none',
+                  }}
+                />
+
+                {/* Header de la carte + Badge de statut lumineux unique */}
+                <div className="relative z-10 flex justify-between items-center gap-2 mb-4">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <img 
-                      src="/logo.jpg" 
-                      alt="Logo Ovia Sport" 
-                      className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border-2 border-white/40 object-cover shadow-md shrink-0"
+                    <img
+                      src="/logo.jpg"
+                      alt="Logo Ovia Sport"
+                      className="w-9 h-9 rounded-full border-2 border-cyan-300/60 object-cover shadow-md shrink-0 bg-white"
                     />
                     <div className="min-w-0">
                       <span className="text-xs font-black text-white tracking-widest block truncate">OVIA SPORT</span>
-                      <span className="text-[9px] text-sky-400 font-bold uppercase tracking-wider block truncate">Club Sportif Professionnel</span>
+                      <span className="text-[9px] text-cyan-300 font-bold uppercase tracking-wider block truncate">
+                        Pass Bassin · Natation
+                      </span>
                     </div>
                   </div>
 
-                  <span className="px-2 py-1 sm:px-2.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-sky-500/20 text-sky-300 border border-sky-500/30 whitespace-nowrap shrink-0">
-                    SECTION NATATION
+                  {/* Badge de statut lumineux (vert si actif, ambre/rose si inactif) */}
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                      subscriptionStatus.isOk
+                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50 shadow-[0_0_16px_rgba(16,185,129,0.35)]'
+                        : subscriptionStatus.type === 'expired'
+                          ? 'bg-rose-500/20 text-rose-300 border-rose-400/50 shadow-[0_0_14px_rgba(244,63,94,0.3)]'
+                          : 'bg-amber-500/20 text-amber-300 border-amber-400/50 shadow-[0_0_14px_rgba(245,158,11,0.3)]'
+                    }`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        subscriptionStatus.isOk
+                          ? 'bg-emerald-400 animate-pulse'
+                          : subscriptionStatus.type === 'expired'
+                            ? 'bg-rose-400'
+                            : 'bg-amber-400'
+                      }`}
+                    />
+                    <span>
+                      {subscriptionStatus.isOk
+                        ? lang === 'ar' ? 'نشط' : 'Accès Actif'
+                        : subscriptionStatus.type === 'expired'
+                          ? lang === 'ar' ? 'منتهي' : 'Expiré'
+                          : lang === 'ar' ? 'بانتظار التفعيل' : 'À activer'}
+                    </span>
                   </span>
                 </div>
 
                 {/* Corps de la carte */}
-                <div className="flex gap-4 items-center mb-6">
-                  {/* Photo Adhérent */}
-                  <div className="w-20 h-24 rounded-2xl overflow-hidden bg-slate-800 border-2 border-white/30 flex-shrink-0 flex items-center justify-center shadow-lg">
+                <div className="relative z-10 flex gap-3.5 items-center mb-4">
+                  <div className="w-16 h-20 sm:w-20 sm:h-24 rounded-2xl overflow-hidden bg-slate-800 border-2 border-cyan-300/40 flex-shrink-0 flex items-center justify-center shadow-lg">
                     {session.photo ? (
                       <img src={session.photo} alt={session.prenom} className="w-full h-full object-cover" />
                     ) : (
-                      <User size={36} className="text-slate-500" />
+                      <User size={32} className="text-slate-400" />
                     )}
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <h2 className="text-lg font-black text-white leading-tight truncate">
+                    <h2 className="text-base sm:text-lg font-black text-white leading-tight truncate mb-0.5">
                       {session.nom?.toUpperCase()}
                     </h2>
-                    <p className="text-sm font-bold text-sky-400 truncate mb-2">
+                    <p className="text-sm font-bold text-cyan-300 truncate mb-2">
                       {session.prenom}
                     </p>
 
                     <div className="flex flex-wrap gap-1.5">
-                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-500/30">
+                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-200 border border-cyan-400/30">
                         {groupInfo.nom}
                       </span>
                       {categoryInfo && (
-                        <span 
+                        <span
                           className="text-[10px] font-extrabold px-2 py-0.5 rounded-md"
                           style={{ backgroundColor: categoryInfo.badgeBg, color: categoryInfo.color }}
                         >
@@ -1279,83 +1404,96 @@ export default function MemberPortal() {
                   </div>
                 </div>
 
-                {/* QR Code & Matricule */}
-                <div className="p-4 rounded-2xl bg-white flex items-center justify-between gap-4 shadow-inner">
+                {/* ZONE QR CODE DIRECTEMENT CLIQUABLE (OUVRE LE MODE SCANNER PLEIN ÉCRAN) */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticTap();
+                    setShowFullscreenQR(true);
+                  }}
+                  aria-label={t.fullscreenQR}
+                  className="relative z-10 w-full p-3.5 sm:p-4 rounded-2xl bg-white hover:bg-cyan-50/95 active:scale-[0.99] flex items-center justify-between gap-3 shadow-inner border-0 cursor-pointer text-left transition-all group"
+                >
                   <div className="flex-1 min-w-0">
-                    <span className="text-[9px] font-bold text-slate-500 uppercase tracking-wider block mb-0.5">
+                    <span className="text-[9px] font-extrabold text-slate-500 uppercase tracking-wider block mb-0.5">
                       {t.digitalBadge}
                     </span>
                     <strong className="text-xs font-mono font-black text-slate-900 block truncate">
                       {session.token_qr || `OVS-${session.id?.slice(0, 8)}`}
                     </strong>
-                    <span className="text-[10px] font-semibold text-emerald-600 flex items-center gap-1 mt-1">
-                      <ShieldCheck size={12} /> Prêt pour scanner d'accès
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-sky-700 mt-1.5">
+                      <Maximize2 size={12} className="text-sky-600 group-hover:scale-110 transition-transform" />
+                      <span>{lang === 'ar' ? 'اضغط لتكبير QR' : 'Toucher pour agrandir'}</span>
                     </span>
                   </div>
 
-                  <div className="flex-shrink-0 p-1 bg-white rounded-lg">
-                    <QRCodeSVG 
-                      value={String(session.token_qr || session.id || 'OVS-MEMBER')} 
-                      size={64} 
-                      level="H" 
-                      includeMargin={false} 
-                      fgColor="#0f172a" 
+                  <div className="relative flex-shrink-0 p-1.5 bg-white rounded-xl border border-slate-200 shadow-xs">
+                    <QRCodeSVG
+                      value={String(session.token_qr || session.id || 'OVS-MEMBER')}
+                      size={72}
+                      level="H"
+                      includeMargin={false}
+                      fgColor="#0f172a"
                     />
+                    <span className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-[#0891b2] text-white flex items-center justify-center shadow-md">
+                      <Maximize2 size={11} />
+                    </span>
                   </div>
-                </div>
+                </button>
 
                 {/* Footer Carte */}
-                <div className="mt-4 pt-3 border-t border-white/10 flex flex-wrap justify-between items-center gap-1.5 text-[10px] text-slate-400">
-                  <span className="font-bold text-slate-300">CARTE OFFICIELLE OVIA SPORT</span>
-                  <span className="whitespace-nowrap">{latestCotis ? `Valide : ${new Date(latestCotis.periode_couverte_fin).toLocaleDateString('fr-FR')}` : 'Saison 2026/2027'}</span>
+                <div className="relative z-10 mt-3.5 pt-3 border-t border-cyan-300/15 flex flex-wrap justify-between items-center gap-1.5 text-[10px] text-cyan-100/75">
+                  <span className="font-bold text-white/85">CARTE OFFICIELLE OVIA SPORT</span>
+                  <span className="whitespace-nowrap">
+                    {latestCotis
+                      ? `Valide : ${new Date(latestCotis.periode_couverte_fin).toLocaleDateString('fr-FR')}`
+                      : 'Saison 2026 / 2027'}
+                  </span>
                 </div>
               </div>
 
-              {/* ACTION SUR LE BADGE */}
-              <button
-                type="button"
-                onClick={() => setShowFullscreenQR(true)}
-                className="w-full p-3 rounded-2xl bg-slate-900 border border-slate-700 hover:border-sky-500 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
-              >
-                <Maximize2 size={15} className="text-sky-400" />
-                <span>{t.fullscreenQR}</span>
-              </button>
-
-              {/* Bouton Copier Matricule */}
+              {/* Bouton Copier Matricule discret */}
               <button
                 type="button"
                 onClick={handleCopyMatricule}
-                className="p-2.5 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                className="min-h-[44px] p-2.5 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
                 {copiedMatricule ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
                 <span>{copiedMatricule ? t.copied : `${t.copyMatricule} (${session.token_qr})`}</span>
               </button>
             </div>
 
-            {/* COLONNE DROITE : STATUTS, ALERTES, GROUPE & ASSIDUITÉ (7 cols) */}
-            <div className="lg:col-span-7 flex flex-col gap-6">
-              
-              {/* ALERTE INTELLIGENTE DE RENOUVELLEMENT (Si abonnement expiré ou bientôt expiré) */}
+            {/* COLONNE DROITE : ALERTES, STATUTS, GROUPE & ASSIDUITÉ (7 cols) */}
+            <div className="lg:col-span-7 flex flex-col gap-4 sm:gap-5">
+              {/* ALERTE INTELLIGENTE (FIX -999 JOUR(S) QUAND AUCUN FORFAIT ACTIF) */}
               {(!subscriptionStatus.isOk || subscriptionStatus.type === 'near') && (
-                <div 
-                  className="p-5 rounded-3xl border relative overflow-hidden flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+                <div
+                  className="p-4 sm:p-5 rounded-3xl border relative overflow-hidden flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5"
                   style={{
                     backgroundColor: subscriptionStatus.bg,
-                    borderColor: subscriptionStatus.border
+                    borderColor: subscriptionStatus.border,
                   }}
                 >
                   <div className="flex items-start gap-3">
-                    <div className="p-2.5 rounded-xl text-white mt-0.5" style={{ backgroundColor: subscriptionStatus.color }}>
-                      <Flame size={20} />
+                    <div className="p-2.5 rounded-xl text-white mt-0.5 shrink-0" style={{ backgroundColor: subscriptionStatus.color }}>
+                      <Flame size={19} />
                     </div>
                     <div>
-                      <h3 className="text-sm font-extrabold text-white">
-                        {subscriptionStatus.type === 'expired' ? 'Abonnement arrivé à échéance' : 'Abonnement bientôt expiré'}
+                      <h3 className="text-sm font-extrabold text-white m-0">
+                        {subscriptionStatus.type === 'pending'
+                          ? lang === 'ar' ? 'لا يوجد اشتراك نشط' : 'Aucun forfait actif'
+                          : subscriptionStatus.type === 'expired'
+                            ? 'Abonnement arrivé à échéance'
+                            : 'Abonnement bientôt expiré'}
                       </h3>
-                      <p className="text-xs text-slate-300 mt-0.5">
-                        {subscriptionStatus.type === 'expired' 
-                          ? 'Renouvelez votre cotisation pour débloquer votre accès aux bassins sans interruption.'
-                          : `Votre accès expire dans ${subscriptionStatus.daysRemaining} jour(s). Pensez à renouveler dès maintenant.`}
+                      <p className="text-xs text-slate-200 mt-1 mb-0">
+                        {subscriptionStatus.type === 'pending'
+                          ? lang === 'ar'
+                            ? 'لا يوجد اشتراك نشط · قم بتفعيل دخولك للمسبح'
+                            : 'Aucun forfait actif · Activez votre accès bassin'
+                          : subscriptionStatus.type === 'expired'
+                            ? 'Renouvelez votre cotisation pour débloquer votre accès aux bassins sans interruption.'
+                            : `Votre accès expire dans ${subscriptionStatus.daysRemaining} jour(s). Pensez à renouveler dès maintenant.`}
                       </p>
                     </div>
                   </div>
@@ -1364,7 +1502,7 @@ export default function MemberPortal() {
                     href={whatsappRenewalLink}
                     target="_blank"
                     rel="noreferrer"
-                    className="w-full sm:w-auto px-4 py-2.5 rounded-xl font-bold text-xs text-black bg-[#25D366] hover:bg-[#20bd5a] flex items-center justify-center gap-2 transition-all flex-shrink-0 shadow-md cursor-pointer"
+                    className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-2xl font-extrabold text-xs text-slate-950 bg-[#25D366] hover:bg-[#20bd5a] flex items-center justify-center gap-2 transition-all flex-shrink-0 shadow-md cursor-pointer no-underline"
                   >
                     <Phone size={14} />
                     <span>{t.renewCTA}</span>
@@ -1372,16 +1510,19 @@ export default function MemberPortal() {
                 </div>
               )}
 
-              {/* GRID KPIS : ABONNEMENT & MÉDICAL */}
+              {/* GRID KPIS : ÉCHÉANCE COTISATION & CERTIFICAT MÉDICAL */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                
-                {/* CARTE ABONNEMENT */}
+                {/* CARTE ÉCHÉANCE & REÇUS (sans triple répétition "Sans Abonnement") */}
                 <div className="p-5 rounded-3xl bg-slate-900/80 border border-slate-800 flex flex-col justify-between">
                   <div className="flex justify-between items-start mb-3">
                     <div>
-                      <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Validité Abonnement</span>
-                      <strong className="text-lg font-black block mt-1" style={{ color: subscriptionStatus.color }}>
-                        {subscriptionStatus.label}
+                      <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                        Cotisation &amp; Échéance
+                      </span>
+                      <strong className="text-base sm:text-lg font-black text-white block mt-1">
+                        {latestCotis
+                          ? `Jusqu'au ${new Date(latestCotis.periode_couverte_fin).toLocaleDateString('fr-FR')}`
+                          : lang === 'ar' ? 'بانتظار الدفع' : 'À régulariser au club'}
                       </strong>
                     </div>
                     <div className="p-2 rounded-xl" style={{ backgroundColor: subscriptionStatus.bg, color: subscriptionStatus.color }}>
@@ -1389,16 +1530,27 @@ export default function MemberPortal() {
                     </div>
                   </div>
 
-                  <div>
-                    <div className="flex justify-between text-xs text-slate-300 mb-1">
-                      <span>{t.validUntil} :</span>
-                      <strong className="text-white font-mono">
-                        {latestCotis ? new Date(latestCotis.periode_couverte_fin).toLocaleDateString('fr-FR') : '-'}
-                      </strong>
+                  <div className="space-y-2.5">
+                    <div className="text-xs text-slate-400 font-semibold">
+                      {subscriptionStatus.type === 'pending'
+                        ? 'Aucun règlement enregistré cette saison.'
+                        : subscriptionStatus.daysText}
                     </div>
-                    <div className="text-[11px] text-slate-400 font-semibold">
-                      {subscriptionStatus.daysText}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDossierSubTab('payments');
+                        setActiveTab('documents');
+                      }}
+                      className="min-h-[40px] w-full py-2 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-cyan-300 text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                    >
+                      <CreditCard size={13} />
+                      <span>
+                        {cotisationsList.length > 0
+                          ? `Mes reçus PDF (${cotisationsList.length})`
+                          : 'Voir historique cotisations'}
+                      </span>
+                    </button>
                   </div>
                 </div>
 
@@ -1528,11 +1680,12 @@ export default function MemberPortal() {
                   </div>
                 </div>
 
-                {/* Jauge de progression du forfait 8 séances (synchronisée avec le Scanner & Admin) */}
-                <div className="mb-4 p-3.5 rounded-2xl bg-white/5 border border-white/10">
-                  <div className="flex items-center justify-between text-xs font-bold mb-2">
-                    <span className="text-slate-300">
-                      {lang === 'ar' ? 'رصيد الحصص الحالية' : 'Forfait en cours'} :{' '}
+                {/* Jauge Ligne d'Eau 8 Segments (synchronisée avec le Scanner & Admin) */}
+                <div className="mb-4 p-3.5 rounded-2xl bg-[#07162c]/90 border border-cyan-400/25">
+                  <div className="flex items-center justify-between text-xs font-bold mb-2.5">
+                    <span className="text-cyan-100 flex items-center gap-1.5">
+                      <Waves size={14} className="text-cyan-400" />
+                      {lang === 'ar' ? 'خط المسبح · 8 حصص' : 'Ligne d’eau du forfait'} :{' '}
                       <strong className="text-white">{cyclePresencesCount}/{maxCycleSessions}</strong>
                     </span>
                     <span
@@ -1547,19 +1700,36 @@ export default function MemberPortal() {
                       {cycleAccessInfo.label} · {cycleAccessInfo.sublabel}
                     </span>
                   </div>
-                  <div className="grid grid-cols-8 gap-1.5">
-                    {Array.from({ length: maxCycleSessions }).map((_, idx) => (
-                      <div
-                        key={idx}
-                        className={`h-2 rounded-sm transition-all ${
-                          idx < cyclePresencesCount
-                            ? cyclePresencesCount >= maxCycleSessions
-                              ? 'bg-rose-500'
-                              : 'bg-sky-400'
-                            : 'bg-slate-700'
-                        }`}
-                      />
-                    ))}
+
+                  {/* Couloir aquatique divisé en 8 segments */}
+                  <div className="p-1.5 rounded-xl bg-slate-950/80 border border-cyan-500/20">
+                    <div className="grid grid-cols-8 gap-1.5 items-center">
+                      {Array.from({ length: maxCycleSessions }).map((_, idx) => {
+                        const filled = idx < cyclePresencesCount;
+                        const maxed = cyclePresencesCount >= maxCycleSessions;
+                        return (
+                          <div
+                            key={idx}
+                            title={`Séance ${idx + 1} / ${maxCycleSessions}`}
+                            className={`h-4 rounded-md relative overflow-hidden transition-all duration-300 flex items-center justify-center ${
+                              filled
+                                ? maxed
+                                  ? 'bg-gradient-to-t from-rose-600 to-rose-400 shadow-[0_0_10px_rgba(244,63,94,0.45)]'
+                                  : 'bg-gradient-to-t from-cyan-600 via-cyan-400 to-sky-300 shadow-[0_0_10px_rgba(34,211,238,0.5)]'
+                                : 'bg-slate-800/90 border border-white/5'
+                            }`}
+                          >
+                            <span
+                              className={`text-[9px] font-black leading-none ${
+                                filled ? 'text-slate-950' : 'text-slate-500'
+                              }`}
+                            >
+                              {idx + 1}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
 
@@ -1722,285 +1892,306 @@ export default function MemberPortal() {
         )}
 
         {/* ========================================================= */}
-        {/* ONGLET 3 : MES COTISATIONS & REÇUS OFFICIELS              */}
-        {/* ========================================================= */}
-        {activeTab === 'cotisations' && (
-          <div className="space-y-6">
-            <div className="p-6 rounded-3xl bg-slate-900/80 border border-slate-800">
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-6">
-                <div>
-                  <h2 className="text-xl font-black text-white flex items-center gap-2">
-                    <CreditCard size={22} className="text-emerald-400" />
-                    {t.paymentsTitle}
-                  </h2>
-                  <p className="text-xs sm:text-sm text-slate-400 mt-1">
-                    {t.paymentsSubtitle}
-                  </p>
-                </div>
-              </div>
-
-              {cotisationsList.length === 0 ? (
-                <div className="p-12 text-center rounded-2xl bg-white/5 border border-dashed border-slate-800 text-xs text-slate-400 font-medium">
-                  {t.noPayments}
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {cotisationsList.map((cotis) => (
-                    <div 
-                      key={cotis.id || Math.random()} 
-                      className="p-4 sm:p-5 rounded-2xl bg-white/5 border border-white/5 hover:border-slate-700 transition-all flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex flex-col items-center justify-center flex-shrink-0">
-                          <span className="text-xs font-black uppercase">
-                            {new Date(cotis.periode_couverte_fin).toLocaleDateString('fr-FR', { month: 'short' })}
-                          </span>
-                          <span className="text-[10px] text-slate-400">
-                            {new Date(cotis.periode_couverte_fin).getFullYear()}
-                          </span>
-                        </div>
-
-                        <div>
-                          <strong className="text-sm font-extrabold text-white block">
-                            Cotisation Ovia Sport · {formatDA(cotis.montant_paye)}
-                          </strong>
-                          <span className="text-xs text-slate-400 block mt-0.5">
-                            {t.paidOn} : {new Date(cotis.date_paiement).toLocaleDateString('fr-FR')} · {t.coveredPeriod} : jusqu'au {new Date(cotis.periode_couverte_fin).toLocaleDateString('fr-FR')}
-                          </span>
-                          {cotis.mode_paiement && (
-                            <span className="text-[10px] text-slate-400 bg-white/5 px-2 py-0.5 rounded mt-1 inline-block">
-                              Mode : {cotis.mode_paiement}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-                        <span className="text-xs font-extrabold text-emerald-400 bg-emerald-500/15 px-2.5 py-1 rounded-full border border-emerald-500/30 flex items-center gap-1">
-                          <CheckCircle2 size={12} /> {t.paymentSettled}
-                        </span>
-
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadReceipt(cotis)}
-                          className="px-3.5 py-2 rounded-xl text-xs font-extrabold text-white bg-slate-800 hover:bg-slate-700 border border-slate-600 flex items-center gap-2 transition-all cursor-pointer"
-                        >
-                          <Download size={14} className="text-sky-400" />
-                          <span>{t.receiptDownload}</span>
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ========================================================= */}
-        {/* ONGLET 4 : ACTUALITÉS & VIE DU CLUB                       */}
-        {/* ========================================================= */}
-        {activeTab === 'annonces' && (
-          <div className="space-y-4">
-            <div className="p-6 rounded-3xl bg-slate-900/80 border border-slate-800 mb-6">
-              <h2 className="text-xl font-black text-white flex items-center gap-2">
-                <Megaphone size={22} className="text-sky-400" />
-                {t.newsTitle}
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-400 mt-1">
-                {t.newsSubtitle}
-              </p>
-            </div>
-
-            {/* Annonce 1 */}
-            <div className="p-6 rounded-3xl bg-slate-900/80 border border-sky-500/30 relative overflow-hidden">
-              <div className="flex items-start gap-4">
-                <div className="p-3 bg-sky-500 text-white rounded-2xl shadow-lg shadow-sky-500/25 flex-shrink-0">
-                  <Waves size={24} />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-sky-500/20 text-sky-400 border border-sky-500/30">
-                      Entraînements
-                    </span>
-                    <span className="text-xs text-slate-400">Cette semaine</span>
-                  </div>
-                  <h3 className="text-base font-extrabold text-white">Nouveau système de contrôle d'accès numérique</h3>
-                  <p className="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed">
-                    Vous pouvez désormais présenter directement votre QR Code depuis cet espace adhérent sur votre téléphone devant la tablette à l'entrée du bassin pour enregistrer votre séance.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Annonce 2 */}
-            <div className="p-6 rounded-3xl bg-slate-900/80 border border-amber-500/30 relative overflow-hidden">
-              <div className="flex items-start gap-4">
-                <div className="p-3 bg-amber-500 text-white rounded-2xl shadow-lg shadow-amber-500/25 flex-shrink-0">
-                  <Award size={24} />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-amber-500/20 text-amber-400 border border-amber-500/30">
-                      Compétition
-                    </span>
-                    <span className="text-xs text-slate-400">À venir</span>
-                  </div>
-                  <h3 className="text-base font-extrabold text-white">Prochain Meeting & Convocations</h3>
-                  <p className="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed">
-                    Les athlètes présélectionnés pour la compétition régionale recevront leur convocation et leurs épreuves officielles prochainement. Consultez régulièrement l'onglet "Mes Chronos".
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ========================================================= */}
-        {/* ONGLET 1B : MON DOSSIER & DÉPÔT DE DOCUMENTS              */}
+        {/* ONGLET 3 : DOSSIER (PIÈCES + COTISATIONS & REÇUS PDF)     */}
         {/* ========================================================= */}
         {activeTab === 'documents' && (
-          <MemberDocumentsSection
-            session={session}
-            lang={lang}
-            clubWhatsapp={clubWhatsapp}
-            groupName={groupInfo.nom}
-            onSessionUpdated={(updated) => {
-              setSession(updated);
-              persistMemberSession(updated);
-            }}
-          />
-        )}
-
-        {/* ========================================================= */}
-        {/* ONGLET 5 : HORAIRES & CONTACT WHATSAPP                    */}
-        {/* ========================================================= */}
-        {activeTab === 'info' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="p-6 rounded-3xl bg-slate-900/80 border border-slate-800 space-y-4">
-              <h3 className="text-base font-black text-white flex items-center gap-2 m-0">
-                <Clock size={18} className="text-sky-400" />
-                {t.receptionHours}
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed m-0">
-                Le secrétariat et l'accueil du club sont à votre disposition pour le règlement des cotisations, le dépôt des justificatifs et toute question administrative.
-              </p>
-              <div className="p-4 rounded-2xl bg-white/5 border border-white/5 text-xs text-slate-300 font-semibold">
-                {t.receptionDetails}
-              </div>
-              <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-between gap-3">
-                <div className="text-xs text-slate-200">
-                  <strong className="block text-sky-400 mb-0.5">
-                    {lang === 'ar' ? 'هل لديك وثائق لرفعها؟' : 'Des pièces à transmettre ?'}
-                  </strong>
-                  {lang === 'ar'
-                    ? 'يمكنك إيداعها مباشرة في تبويب « ملفي والوثائق ».'
-                    : 'Chargez photo, certificat médical ou extrait de naissance directement ici.'}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('documents')}
-                  className="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold shrink-0 cursor-pointer"
-                >
-                  {lang === 'ar' ? 'ملفي' : 'Mon dossier'}
-                </button>
-              </div>
-            </div>
-
-            <div className="p-6 rounded-3xl bg-slate-900/80 border border-emerald-500/30 space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-base font-black text-white flex items-center gap-2 m-0">
-                  <MessageCircle size={19} className="text-emerald-400" />
-                  {t.emergencyContact}
-                </h3>
-                <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                  +{clubWhatsapp}
-                </span>
-              </div>
-
-              <p className="text-xs text-slate-300 leading-relaxed m-0">
-                {lang === 'ar'
-                  ? 'اختر موضوعاً جاهزاً أو اكتب رسالتك للتواصل المباشر مع إدارة النادي عبر واتساب :'
-                  : "Choisissez un sujet rapide ou rédigez votre message pour échanger directement avec l'administration du club :"}
-              </p>
-
-              {/* Sujets rapides Parents -> Administration */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {(PARENT_WHATSAPP_TOPICS[lang] || PARENT_WHATSAPP_TOPICS.fr).map((topic) => (
-                  <button
-                    key={topic.id}
-                    type="button"
-                    onClick={() => setParentWaMessage(topic.build(session, groupInfo.nom))}
-                    className="p-2.5 rounded-xl bg-white/5 hover:bg-emerald-500/15 border border-white/10 hover:border-emerald-500/40 text-left text-xs font-bold text-slate-200 flex items-center gap-2 transition cursor-pointer"
-                  >
-                    <span>{topic.emoji}</span>
-                    <span className="truncate">{topic.label}</span>
-                  </button>
-                ))}
-              </div>
-
-              <textarea
-                rows={4}
-                value={parentWaMessage}
-                onChange={(e) => setParentWaMessage(e.target.value)}
-                placeholder={
-                  lang === 'ar'
-                    ? 'اكتب رسالتك للإدارة هنا...'
-                    : "Écrivez votre message à l'administration ici (ou cliquez un sujet ci-dessus)..."
-                }
-                className="w-full p-3 rounded-2xl bg-slate-950/80 border border-slate-700 text-xs sm:text-sm text-white outline-none focus:border-emerald-500"
-              />
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-slate-900/90 border border-cyan-400/20 max-w-md">
+              <button
+                type="button"
+                onClick={() => {
+                  hapticTap();
+                  setDossierSubTab('docs');
+                }}
+                className={`min-h-[44px] px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer border-0 transition ${
+                  dossierSubTab === 'docs'
+                    ? 'bg-cyan-500 text-slate-950 shadow-sm'
+                    : 'bg-transparent text-slate-300 hover:text-white'
+                }`}
+              >
+                <Upload size={14} />
+                <span>{lang === 'ar' ? 'الوثائق' : 'Pièces'}</span>
+                {missingDocsCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-slate-950">
+                    {missingDocsCount}
+                  </span>
+                )}
+              </button>
 
               <button
                 type="button"
                 onClick={() => {
-                  const textToSend =
-                    parentWaMessage.trim() ||
-                    `Bonjour l'administration OVIA SPORT, je vous contacte au sujet de ${session.prenom} ${(session.nom || '').toUpperCase()} (Matricule : ${session.token_qr || session.id}).`;
-                  openWhatsAppChat(clubWhatsapp, textToSend);
+                  hapticTap();
+                  setDossierSubTab('payments');
                 }}
-                className="w-full p-3.5 rounded-2xl font-extrabold text-sm text-slate-950 bg-[#25D366] hover:bg-[#20bd5a] flex items-center justify-center gap-2 transition-all shadow-lg shadow-emerald-500/20 cursor-pointer"
+                className={`min-h-[44px] px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer border-0 transition ${
+                  dossierSubTab === 'payments'
+                    ? 'bg-cyan-500 text-slate-950 shadow-sm'
+                    : 'bg-transparent text-slate-300 hover:text-white'
+                }`}
               >
-                <Send size={17} />
-                <span>{lang === 'ar' ? 'إرسال إلى الإدارة عبر واتساب' : "Envoyer à l'administration (WhatsApp)"}</span>
+                <CreditCard size={14} />
+                <span>
+                  {lang === 'ar' ? 'الاشتراكات' : 'Cotisations'} ({cotisationsList.length})
+                </span>
               </button>
             </div>
+
+            {dossierSubTab === 'docs' ? (
+              <MemberDocumentsSection
+                session={session}
+                lang={lang}
+                clubWhatsapp={clubWhatsapp}
+                groupName={groupInfo.nom}
+                onSessionUpdated={(updated) => {
+                  setSession(updated);
+                  persistMemberSession(updated);
+                }}
+              />
+            ) : (
+              <div className="p-5 sm:p-6 rounded-3xl bg-slate-900/80 border border-slate-800 space-y-4">
+                <div>
+                  <h2 className="text-lg sm:text-xl font-black text-white flex items-center gap-2 m-0">
+                    <CreditCard size={20} className="text-emerald-400" />
+                    {t.paymentsTitle}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-400 mt-1 mb-0">{t.paymentsSubtitle}</p>
+                </div>
+
+                {cotisationsList.length === 0 ? (
+                  <div className="p-10 text-center rounded-2xl bg-white/5 border border-dashed border-slate-800 text-xs text-slate-400 font-medium">
+                    {t.noPayments}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {cotisationsList.map((cotis, cIdx) => (
+                      <div
+                        key={cotis.id || cIdx}
+                        className="p-4 rounded-2xl bg-white/5 border border-white/5 hover:border-slate-700 transition-all flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3.5"
+                      >
+                        <div className="flex items-center gap-3.5">
+                          <div className="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex flex-col items-center justify-center flex-shrink-0">
+                            <span className="text-[11px] font-black uppercase">
+                              {new Date(cotis.periode_couverte_fin).toLocaleDateString('fr-FR', { month: 'short' })}
+                            </span>
+                            <span className="text-[10px] text-slate-400">
+                              {new Date(cotis.periode_couverte_fin).getFullYear()}
+                            </span>
+                          </div>
+                          <div>
+                            <strong className="text-sm font-extrabold text-white block">
+                              Cotisation Ovia Sport · {formatDA(cotis.montant_paye)}
+                            </strong>
+                            <span className="text-xs text-slate-400 block mt-0.5">
+                              {t.paidOn} : {new Date(cotis.date_paiement).toLocaleDateString('fr-FR')} · {t.coveredPeriod} : jusqu&apos;au{' '}
+                              {new Date(cotis.periode_couverte_fin).toLocaleDateString('fr-FR')}
+                            </span>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadReceipt(cotis)}
+                          className="min-h-[42px] w-full sm:w-auto px-3.5 py-2 rounded-xl text-xs font-extrabold text-white bg-slate-800 hover:bg-slate-700 border border-slate-600 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                        >
+                          <Download size={14} className="text-cyan-400" />
+                          <span>{t.receiptDownload}</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
+        {/* ========================================================= */}
+        {/* ONGLET 4 : CLUB (ACTUALITÉS + HORAIRES + WHATSAPP)        */}
+        {/* ========================================================= */}
+        {activeTab === 'club' && (
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Annonce 1 */}
+              <div className="p-5 rounded-3xl bg-slate-900/80 border border-cyan-500/30">
+                <div className="flex items-start gap-3.5">
+                  <div className="p-2.5 bg-cyan-500 text-slate-950 rounded-2xl shadow-lg shadow-cyan-500/20 flex-shrink-0">
+                    <Waves size={22} />
+                  </div>
+                  <div>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                      Bassin · Pass Numérique
+                    </span>
+                    <h3 className="text-sm sm:text-base font-extrabold text-white mt-1.5 mb-1">
+                      Contrôle d&apos;accès instantané QR Pass
+                    </h3>
+                    <p className="text-xs text-slate-300 m-0 leading-relaxed">
+                      Touchez directement le QR Code sur votre Pass pour l&apos;agrandir en plein écran haute luminosité devant la borne d&apos;entrée.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Annonce 2 */}
+              <div className="p-5 rounded-3xl bg-slate-900/80 border border-amber-500/30">
+                <div className="flex items-start gap-3.5">
+                  <div className="p-2.5 bg-amber-500 text-slate-950 rounded-2xl shadow-lg shadow-amber-500/20 flex-shrink-0">
+                    <Award size={22} />
+                  </div>
+                  <div>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                      Compétition FAN
+                    </span>
+                    <h3 className="text-sm sm:text-base font-extrabold text-white mt-1.5 mb-1">
+                      Prochain Meeting &amp; Chronos
+                    </h3>
+                    <p className="text-xs text-slate-300 m-0 leading-relaxed">
+                      Suivez vos temps officiels (50m NL, Dos, Papillon) et vos records personnels en temps réel dans l&apos;onglet Chronos.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {/* Horaires */}
+              <div className="p-5 sm:p-6 rounded-3xl bg-slate-900/80 border border-slate-800 space-y-4">
+                <h3 className="text-base font-black text-white flex items-center gap-2 m-0">
+                  <Clock size={18} className="text-cyan-400" />
+                  {t.receptionHours}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed m-0">
+                  Le secrétariat et l&apos;accueil du club sont à votre disposition pour le règlement des cotisations et le suivi administratif.
+                </p>
+                <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 text-xs text-slate-200 font-semibold">
+                  {t.receptionDetails}
+                </div>
+              </div>
+
+              {/* Canal WhatsApp Administration intégré proprement (remplace le gros FAB flottant) */}
+              <div className="p-5 sm:p-6 rounded-3xl bg-slate-900/80 border border-emerald-500/35 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-base font-black text-white flex items-center gap-2 m-0">
+                    <MessageCircle size={19} className="text-emerald-400" />
+                    {t.emergencyContact}
+                  </h3>
+                  <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                    +{clubWhatsapp}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {(PARENT_WHATSAPP_TOPICS[lang] || PARENT_WHATSAPP_TOPICS.fr).map((topic) => (
+                    <button
+                      key={topic.id}
+                      type="button"
+                      onClick={() => setParentWaMessage(topic.build(session, groupInfo.nom))}
+                      className="min-h-[42px] p-2.5 rounded-xl bg-white/5 hover:bg-emerald-500/15 border border-white/10 hover:border-emerald-500/40 text-left text-xs font-bold text-slate-200 flex items-center gap-2 transition cursor-pointer"
+                    >
+                      <span>{topic.emoji}</span>
+                      <span className="truncate">{topic.label}</span>
+                    </button>
+                  ))}
+                </div>
+
+                <textarea
+                  rows={3}
+                  value={parentWaMessage}
+                  onChange={(e) => setParentWaMessage(e.target.value)}
+                  placeholder={
+                    lang === 'ar'
+                      ? 'اكتب رسالتك للإدارة هنا...'
+                      : "Écrivez votre message à l'administration ici..."
+                  }
+                  className="w-full p-3 rounded-2xl bg-slate-950/80 border border-slate-700 text-xs sm:text-sm text-white outline-none focus:border-emerald-500"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const textToSend =
+                      parentWaMessage.trim() ||
+                      `Bonjour l'administration OVIA SPORT, je vous contacte au sujet de ${session.prenom} ${(session.nom || '').toUpperCase()} (Matricule : ${session.token_qr || session.id}).`;
+                    openWhatsAppChat(clubWhatsapp, textToSend);
+                  }}
+                  className="min-h-[48px] w-full p-3 rounded-2xl font-black text-xs sm:text-sm text-slate-950 bg-[#25D366] hover:bg-[#20bd5a] flex items-center justify-center gap-2 transition-all shadow-lg shadow-emerald-500/20 cursor-pointer border-0"
+                >
+                  <Send size={16} />
+                  <span>{lang === 'ar' ? 'إرسال إلى الإدارة عبر واتساب' : "Envoyer à l'administration (WhatsApp)"}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
 
-      {/* BOUTON FLOTTANT 1-TAP QR PASS TERRAIN (LUMINOSITÉ MAXIMALE) */}
+      {/* BOTTOM NAVIGATION BAR MATERIAL 3 MOBILE : 4 ONGLETS FIXES */}
       {!showFullscreenQR && (
-        <button
-          type="button"
-          onClick={() => setShowFullscreenQR(true)}
-          className="fixed left-4 bottom-5 z-40 min-h-[48px] px-4 py-3 rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs flex items-center gap-2 shadow-2xl shadow-cyan-500/40 border border-white/25 cursor-pointer transition-transform active:scale-95"
-          title="Ouvrir le QR Pass en plein écran"
+        <nav
+          aria-label="Navigation adhérent"
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 safe-bottom bg-[#081224]/96 backdrop-blur-xl border-t border-cyan-400/20 shadow-2xl"
         >
-          <QrCode size={18} />
-          <span>{lang === 'ar' ? 'بطاقة QR' : 'QR Pass'}</span>
-        </button>
-      )}
-
-      {/* BOUTON FLOTTANT RAPIDE WHATSAPP ADMINISTRATION */}
-      {!showFullscreenQR && activeTab !== 'info' && (
-        <button
-          type="button"
-          onClick={() => setActiveTab('info')}
-          className="fixed right-4 bottom-5 z-40 px-4 py-3 rounded-full bg-[#25D366] hover:bg-[#20bd5a] text-slate-950 font-black text-xs flex items-center gap-2 shadow-2xl shadow-emerald-500/35 cursor-pointer transition-transform active:scale-95"
-          title={t.emergencyContact}
-        >
-          <MessageCircle size={18} />
-          <span className="hidden sm:inline">{lang === 'ar' ? 'تواصل واتساب' : 'WhatsApp Club'}</span>
-        </button>
+          <div className="h-16 px-2 grid grid-cols-4 items-center gap-1">
+            {[
+              { id: 'card', label: lang === 'ar' ? 'البطاقة' : 'Pass', icon: QrCode },
+              {
+                id: 'performances',
+                label: lang === 'ar' ? 'الكرونو' : 'Chronos',
+                icon: Timer,
+                count: performances.length > 0 ? performances.length : 0,
+                countCls: 'bg-cyan-400 text-slate-950',
+              },
+              {
+                id: 'documents',
+                label: lang === 'ar' ? 'الملف' : 'Dossier',
+                icon: FileText,
+                count: missingDocsCount,
+                countCls: 'bg-amber-500 text-slate-950',
+              },
+              { id: 'club', label: lang === 'ar' ? 'النادي' : 'Club', icon: Megaphone },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    hapticTap();
+                    setActiveTab(tab.id);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className={`min-h-[50px] flex flex-col items-center justify-center gap-0.5 rounded-2xl bg-transparent border-0 cursor-pointer transition ${
+                    isActive ? 'text-cyan-300' : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <div
+                    className={`relative px-3.5 py-1 rounded-full transition ${
+                      isActive ? 'bg-cyan-400/20' : ''
+                    }`}
+                  >
+                    <Icon size={20} />
+                    {tab.count > 0 && (
+                      <span
+                        className={`absolute -top-1 right-0.5 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-black flex items-center justify-center ${tab.countCls}`}
+                      >
+                        {tab.count}
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-[10px] font-extrabold leading-none">{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
       )}
 
       {/* ========================================================= */}
       {/* MODALE QR CODE GÉANT (MODE PASS WALLET HAUTE LUMINOSITÉ)  */}
       {/* ========================================================= */}
       {showFullscreenQR && (
-        <div 
+        <div
           style={{
             position: 'fixed',
             inset: 0,
@@ -2011,13 +2202,14 @@ export default function MemberPortal() {
             alignItems: 'center',
             justifyContent: 'center',
             padding: '1.25rem',
-            color: '#0f172a'
+            color: '#0f172a',
           }}
         >
           <div className="w-full max-w-sm rounded-3xl text-center relative border-2 border-slate-200 shadow-2xl p-6 sm:p-8 bg-white">
             <button
+              type="button"
               onClick={() => setShowFullscreenQR(false)}
-              className="absolute top-4 right-4 p-2 rounded-full text-slate-500 hover:text-slate-900 bg-slate-100 transition-colors cursor-pointer"
+              className="min-w-[44px] min-h-[44px] absolute top-4 right-4 rounded-full text-slate-600 hover:text-slate-900 bg-slate-100 flex items-center justify-center border-0 transition-colors cursor-pointer"
               aria-label="Fermer"
             >
               <X size={20} />
@@ -2039,21 +2231,27 @@ export default function MemberPortal() {
 
             {/* QR CODE HAUTE DÉFINITION SUR FOND BLANC PUR */}
             <div className="p-5 rounded-3xl bg-white border-2 border-slate-900 inline-block mb-4 shadow-md">
-              <QRCodeSVG 
-                value={String(session.token_qr || session.id || 'OVS-PASS')} 
-                size={240} 
-                level="H" 
-                includeMargin={false} 
-                fgColor="#000000" 
+              <QRCodeSVG
+                value={String(session.token_qr || session.id || 'OVS-PASS')}
+                size={240}
+                level="H"
+                includeMargin={false}
+                fgColor="#000000"
               />
             </div>
 
             <div className="flex items-center justify-center gap-2 mb-3">
               <span
                 className="px-3 py-1 rounded-full text-xs font-extrabold"
-                style={{ backgroundColor: subscriptionStatus.bg, color: subscriptionStatus.color, border: `1px solid ${subscriptionStatus.border}` }}
+                style={{
+                  backgroundColor: subscriptionStatus.bg,
+                  color: subscriptionStatus.color,
+                  border: `1px solid ${subscriptionStatus.border}`,
+                }}
               >
-                {subscriptionStatus.label} ({subscriptionStatus.daysText})
+                {subscriptionStatus.daysText && subscriptionStatus.daysText !== '-'
+                  ? `${subscriptionStatus.label} (${subscriptionStatus.daysText})`
+                  : subscriptionStatus.label}
               </span>
             </div>
 
@@ -2064,7 +2262,7 @@ export default function MemberPortal() {
             <button
               type="button"
               onClick={() => setShowFullscreenQR(false)}
-              className="w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition-colors cursor-pointer"
+              className="min-h-[48px] w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition-colors cursor-pointer border-0"
             >
               Quitter le mode plein écran
             </button>
