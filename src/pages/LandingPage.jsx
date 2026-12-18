@@ -289,7 +289,7 @@ export default function HomePage() {
 
   return (
     <div
-      className={`min-h-screen font-sans transition-colors duration-300 selection:bg-cyan-500 selection:text-slate-950 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:pb-0 ${
+      className={`min-h-screen font-sans transition-colors duration-300 selection:bg-cyan-500 selection:text-slate-950 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:pb-0 ${
         isDark
           ? 'bg-[#070b14] text-slate-100'
           : 'bg-white text-[#071a38]'
@@ -357,8 +357,8 @@ export default function HomePage() {
             </a>
           </nav>
 
-          {/* Actions Desktop */}
-          <div className="hidden md:flex items-center gap-2 lg:gap-2.5 shrink-0">
+          {/* Actions Desktop (>= lg) */}
+          <div className="hidden lg:flex items-center gap-2 lg:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -425,8 +425,8 @@ export default function HomePage() {
             </Link>
           </div>
 
-          {/* Top App Bar Épurée Mobile / Android : UNIQUEMENT Mode Clair/Sombre + Accès Staff discret */}
-          <div className="md:hidden flex items-center gap-2">
+          {/* Top App Bar Épurée Mobile & Tablette (< lg) : UNIQUEMENT Mode Clair/Sombre + Accès Staff discret */}
+          <div className="lg:hidden flex items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -1045,8 +1045,8 @@ export default function HomePage() {
             )}
           </div>
 
-          {/* Desktop (>= md) : Grille 3 colonnes harmonieuse */}
-          <div className={`hidden md:grid gap-6 ${visibleProgrammes.length === 1 ? 'max-w-xl mx-auto' : 'md:grid-cols-3'}`}>
+          {/* Desktop (>= md) : Grille 2 cols Tablette, 3 cols PC */}
+          <div className={`hidden md:grid gap-6 ${visibleProgrammes.length === 1 ? 'max-w-xl mx-auto' : 'md:grid-cols-2 lg:grid-cols-3'}`}>
             {visibleProgrammes.map((prog) => (
               <motion.div
                 key={`desktop-${prog.id}`}
@@ -1761,10 +1761,10 @@ export default function HomePage() {
         </div>
       </footer>
 
-      {/* ==================== BOTTOM NAVIGATION BAR MATERIAL 3 (4 ONGLETS ZONE DU POUCE) ==================== */}
+      {/* ==================== BOTTOM NAVIGATION BAR MATERIAL 3 (MOBILE & TABLETTE < lg) ==================== */}
       <nav
         aria-label="Navigation mobile Material 3"
-        className={`md:hidden fixed bottom-0 inset-x-0 z-40 safe-bottom border-t backdrop-blur-xl shadow-2xl ${
+        className={`lg:hidden fixed bottom-0 inset-x-0 z-40 safe-bottom border-t backdrop-blur-xl shadow-2xl ${
           isDark
             ? 'bg-[#071226]/95 border-cyan-500/25'
             : 'bg-white/95 border-[#0891b2]/25'

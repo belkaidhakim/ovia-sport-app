@@ -49,7 +49,7 @@ public class MainActivity extends BridgeActivity {
             WebSettings settings = webView.getSettings();
             settings.setTextZoom(100);
             settings.setUseWideViewPort(true);
-            settings.setLoadWithOverviewMode(true);
+            settings.setLoadWithOverviewMode(false);
             settings.setMediaPlaybackRequiresUserGesture(false);
             settings.setDomStorageEnabled(true);
             settings.setDatabaseEnabled(true);

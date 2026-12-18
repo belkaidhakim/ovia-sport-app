@@ -126,8 +126,8 @@ export default function DashboardAthletesTable({
         </div>
       </div>
 
-      {/* Vue Cartes Tactiles Mobile-First (< md) */}
-      <div className="md:hidden space-y-2.5">
+      {/* Vue Cartes Tactiles Mobile & Tablette (< lg : 1 col téléphone, 2 cols tablette) */}
+      <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5">
         {filteredAthletes.length === 0 ? (
           <div className="text-center text-slate-500 dark:text-slate-400 py-8 text-xs">
             Aucun athlète ne correspond aux filtres.
@@ -238,8 +238,8 @@ export default function DashboardAthletesTable({
         )}
       </div>
 
-      {/* Vue Tableau Desktop (>= md) */}
-      <div className="hidden md:block overflow-x-auto">
+      {/* Vue Tableau Desktop (>= lg) */}
+      <div className="hidden lg:block overflow-x-auto">
         <table className="w-full text-left border-collapse" style={{ minWidth: '800px' }}>
           <thead>
             <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold">
