@@ -1,108 +1,203 @@
 import React from 'react';
-import { Users, ScanLine, Wallet, CreditCard } from 'lucide-react';
+import {
+  Users,
+  Wallet,
+  ShieldAlert,
+  ShieldCheck,
+  ScanLine,
+  TrendingUp,
+  TrendingDown,
+  Filter
+} from 'lucide-react';
 import { formatDA } from '../../utils/formatters';
 
-export default function DashboardKPIs({ stats }) {
-  const blockedCount = Number(stats.suspended ?? stats.expiredList?.length ?? 0);
+export default function DashboardKPIs({
+  stats,
+  activeFilter = 'ALL',
+  onSelectFilter
+}) {
   const recoveryPct = Math.min(100, Math.max(0, Number(stats.recoveryRate || 0)));
+  const complianceCount = Number(stats.complianceIssuesCount || 0);
+  const delta = Number(stats.weeklyTrendDelta || 0);
+  const pendingInsc = Number(stats.pendingInscriptionsCount || 0);
+
+  const cards = [
+    {
+      id: 'ACTIVE',
+      title: 'Effectifs Actifs',
+      subtitle: 'Actifs autorisés / Total inscrits',
+      icon: Users,
+      iconBg: 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400',
+      activeRing: 'ring-2 ring-indigo-500 border-indigo-500 bg-indigo-50/30 dark:bg-indigo-950/20',
+      valueNode: (
+        <div className="flex items-baseline gap-1.5 flex-wrap">
+          <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white leading-tight">
+            {stats.active}
+          </span>
+          <span className="text-sm sm:text-base font-bold text-slate-400">
+            / {stats.total}
+          </span>
+        </div>
+      ),
+      footerNode: (
+        <div className="flex items-center justify-between gap-1.5 mt-2 flex-wrap">
+          <span className="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
+            Remplissage : <strong className="text-slate-800 dark:text-slate-200">{stats.globalFillRate || 0}%</strong>
+          </span>
+          {pendingInsc > 0 ? (
+            <span className="px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-[10px] font-black whitespace-nowrap">
+              +{pendingInsc} demande{pendingInsc > 1 ? 's' : ''}
+            </span>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      id: 'UNPAID',
+      title: 'Trésorerie du Mois',
+      subtitle: 'Cash-in · Cliquer = voir impayés',
+      icon: Wallet,
+      iconBg: 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+      activeRing: 'ring-2 ring-rose-500 border-rose-500 bg-rose-50/30 dark:bg-rose-950/20',
+      valueNode: (
+        <div className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 leading-tight truncate">
+          {formatDA(stats.collectedRevenueMonth || 0)}
+        </div>
+      ),
+      footerNode: (
+        <div className="mt-2 space-y-1">
+          <div className="flex items-center justify-between gap-1 text-[10px] sm:text-xs">
+            <span className="font-bold text-slate-600 dark:text-slate-300">
+              {recoveryPct}% recouvré
+            </span>
+            <span className="font-bold text-rose-600 dark:text-rose-400 truncate">
+              Impayés : {formatDA(stats.missingRevenue || 0)} ({stats.suspended || 0})
+            </span>
+          </div>
+          <div className="w-full h-1 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all ${
+                recoveryPct >= 75 ? 'bg-emerald-500' : recoveryPct >= 45 ? 'bg-amber-500' : 'bg-rose-500'
+              }`}
+              style={{ width: `${recoveryPct}%` }}
+            />
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: 'COMPLIANCE_ISSUE',
+      title: 'Conformité Bassin',
+      subtitle: 'Sécurité & responsabilité légale',
+      icon: complianceCount > 0 ? ShieldAlert : ShieldCheck,
+      iconBg:
+        complianceCount > 0
+          ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400'
+          : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+      activeRing: 'ring-2 ring-amber-500 border-amber-500 bg-amber-50/30 dark:bg-amber-950/20',
+      valueNode: (
+        <div
+          className={`text-xl sm:text-2xl font-black leading-tight ${
+            complianceCount > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
+          }`}
+        >
+          {complianceCount === 0
+            ? '100% Conforme'
+            : `${complianceCount} dossier${complianceCount > 1 ? 's' : ''}`}
+        </div>
+      ),
+      footerNode: (
+        <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-2 mb-0 truncate">
+          <strong className={stats.missingMedicalCount > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-300'}>
+            {stats.missingMedicalCount || 0}
+          </strong>{' '}
+          Certif. ·{' '}
+          <strong className={stats.uninsuredCount > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-300'}>
+            {stats.uninsuredCount || 0}
+          </strong>{' '}
+          Assur. manquants
+        </p>
+      ),
+    },
+    {
+      id: 'SCANNED_TODAY',
+      title: 'Fréquentation Bassin',
+      subtitle: 'Scans aujourd’hui / Attendus',
+      icon: ScanLine,
+      iconBg: 'bg-sky-50 dark:bg-sky-500/10 text-sky-600 dark:text-sky-400',
+      activeRing: 'ring-2 ring-sky-500 border-sky-500 bg-sky-50/30 dark:bg-sky-950/20',
+      valueNode: (
+        <div className="flex items-baseline gap-1.5 flex-wrap">
+          <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white leading-tight">
+            {stats.todayPresences || 0}
+          </span>
+          <span className="text-sm sm:text-base font-bold text-slate-400">
+            / {stats.expectedToday || stats.active || 0}
+          </span>
+        </div>
+      ),
+      footerNode: (
+        <div className="flex items-center justify-between gap-1.5 mt-2 text-[11px] sm:text-xs">
+          <span className="text-slate-500 dark:text-slate-400 truncate">
+            Assiduité 7j : <strong className="text-slate-800 dark:text-slate-200">{stats.weeklyAttendanceRate || 0}%</strong>
+          </span>
+          <span
+            className={`inline-flex items-center gap-0.5 font-black shrink-0 ${
+              delta >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+            }`}
+            title="Évolution par rapport aux 7 jours précédents"
+          >
+            {delta >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
+            <span>{delta >= 0 ? `+${delta}%` : `${delta}%`}</span>
+          </span>
+        </div>
+      ),
+    },
+  ];
 
   return (
-    <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5 mb-6 sm:mb-8">
-      {/* Carte 1 : Total Athlètes */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 sm:p-5 shadow-xs">
-        <div className="flex items-center justify-between gap-2 mb-2 sm:mb-3">
-          <span className="text-[11px] sm:text-sm font-semibold text-slate-600 dark:text-slate-400 truncate">
-            Total Athlètes
-          </span>
-          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-            <Users className="w-4 h-4 sm:w-5 sm:h-5" />
-          </div>
-        </div>
-        <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white leading-tight">
-          {stats.total}
-        </div>
-        <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-1.5 sm:mt-2 mb-0 truncate">
-          Effectif saison active
-        </p>
-      </div>
-
-      {/* Carte 2 : Présences Jour (dénominateur sur athlètes réellement actifs) */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 sm:p-5 shadow-xs">
-        <div className="flex items-center justify-between gap-2 mb-2 sm:mb-3">
-          <span className="text-[11px] sm:text-sm font-semibold text-slate-600 dark:text-slate-400 truncate">
-            Présences Jour
-          </span>
-          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-sky-50 dark:bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
-            <ScanLine className="w-4 h-4 sm:w-5 sm:h-5" />
-          </div>
-        </div>
-        <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white leading-tight">
-          {stats.todayPresences} <span className="text-xs sm:text-lg font-semibold text-slate-500 hidden sm:inline">nageur(s)</span>
-        </div>
-        <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-1.5 sm:mt-2 mb-0 truncate">
-          {stats.expectedToday > 0
-            ? `${stats.todayPresences}/${stats.expectedToday} attendus`
-            : `Sur ${stats.active} actifs`}
-        </p>
-      </div>
-
-      {/* Carte 3 : Recouvrement Financier (CA Encaissé, Taux % & Impayés) */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 sm:p-5 shadow-xs">
-        <div className="flex items-center justify-between gap-2 mb-1.5 sm:mb-2">
-          <span className="text-[11px] sm:text-sm font-semibold text-slate-600 dark:text-slate-400 truncate">
-            CA Encaissé (Mois)
-          </span>
-          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-            <Wallet className="w-4 h-4 sm:w-5 sm:h-5" />
-          </div>
-        </div>
-        <div className="flex items-baseline justify-between gap-1.5">
-          <div className="text-lg sm:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 leading-tight truncate">
-            {formatDA(stats.collectedRevenueMonth || 0)}
-          </div>
-          <span
-            className={`px-1.5 py-0.5 rounded-md text-[10px] font-black shrink-0 ${
-              recoveryPct >= 75
-                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                : recoveryPct >= 45
-                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                  : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5 mb-6 sm:mb-8">
+      {cards.map((card) => {
+        const Icon = card.icon;
+        const isSelected = activeFilter === card.id;
+        return (
+          <button
+            key={card.id}
+            type="button"
+            onClick={() => onSelectFilter?.(isSelected ? 'ALL' : card.id)}
+            className={`text-left w-full rounded-2xl p-4 sm:p-5 shadow-xs border transition-all cursor-pointer active:scale-[0.98] ${
+              isSelected
+                ? card.activeRing
+                : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-sky-400/50 hover:shadow-md'
             }`}
-            title="Taux de recouvrement du mois"
+            title="Cliquer pour filtrer le tableau des adhérents ci-dessous"
           >
-            {recoveryPct}%
-          </span>
-        </div>
-        <div className="w-full h-1 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden mt-1.5">
-          <div
-            className={`h-full rounded-full transition-all ${
-              recoveryPct >= 75 ? 'bg-emerald-500' : recoveryPct >= 45 ? 'bg-amber-500' : 'bg-rose-500'
-            }`}
-            style={{ width: `${recoveryPct}%` }}
-          />
-        </div>
-        <p className="text-[10px] sm:text-xs text-rose-600/90 dark:text-rose-400/90 font-semibold mt-1.5 mb-0 truncate" title={`CA Saison : ${formatDA(stats.collectedRevenueSeason || 0)}`}>
-          Impayés : {formatDA(stats.missingRevenue)} ({blockedCount} bloqué{blockedCount > 1 ? 's' : ''})
-        </p>
-      </div>
+            <div className="flex items-start justify-between gap-2 mb-2.5">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-300 truncate">
+                    {card.title}
+                  </span>
+                  {isSelected ? (
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[9px] font-black">
+                      <Filter size={8} /> Actif
+                    </span>
+                  ) : null}
+                </div>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500 block truncate">
+                  {card.subtitle}
+                </span>
+              </div>
+              <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 ${card.iconBg}`}>
+                <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
+              </div>
+            </div>
 
-      {/* Carte 4 : Cotisations à jour (hors bloqués/expirés) */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 sm:p-5 shadow-xs">
-        <div className="flex items-center justify-between gap-2 mb-2 sm:mb-3">
-          <span className="text-[11px] sm:text-sm font-semibold text-slate-600 dark:text-slate-400 truncate">
-            À Jour
-          </span>
-          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-            <CreditCard className="w-4 h-4 sm:w-5 sm:h-5" />
-          </div>
-        </div>
-        <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 leading-tight">
-          {stats.active}
-        </div>
-        <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-1.5 sm:mt-2 mb-0 truncate">
-          {stats.expiringSoon?.length || 0} échéance{(stats.expiringSoon?.length || 0) > 1 ? 's' : ''} &lt; 7j
-        </p>
-      </div>
+            {card.valueNode}
+            {card.footerNode}
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -1,22 +1,22 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  Bell, 
-  AlertTriangle, 
-  Clock, 
-  ShieldAlert, 
-  UserPlus, 
-  CheckCircle2, 
-  RefreshCw, 
-  MessageCircle, 
-  ChevronRight, 
-  CreditCard,
-  UserCheck
+import {
+  Bell,
+  AlertTriangle,
+  Clock,
+  ShieldAlert,
+  UserPlus,
+  CheckCircle2,
+  RefreshCw,
+  MessageCircle,
+  ChevronRight,
+  UserCheck,
+  Send
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { useAthletes } from '../hooks/useAthletes';
 import { useAssurances, calculateInsuranceStatus } from '../hooks/useAssurances';
-import { isDateCoveredToday } from '../utils/athleteHelpers';
+import { evaluateAthleteAccess, isDateCoveredToday } from '../utils/athleteHelpers';
 import { openWhatsAppChat } from '../utils/whatsappHelper';
 import { toast } from 'react-hot-toast';
 
@@ -24,7 +24,7 @@ export default function AlertsCenter() {
   const { athletes, loading: loadingAthletes, fetchAthletes } = useAthletes();
   const { assurances, fetchAssurances, getAthleteAssurance } = useAssurances();
   const [loadingInscriptions, setLoadingInscriptions] = useState(false);
-  const [activeTab, setActiveTab] = useState('all'); // 'all' | 'cotisations' | 'decrochage' | 'jamais_scanne' | 'medical' | 'inscriptions'
+  const [activeTab, setActiveTab] = useState('bloques'); // 'bloques' | 'renouveler' | 'decrochage' | 'activer'
   const [inscriptions, setInscriptions] = useState([]);
 
   const loadAlertsData = async (force = false) => {
@@ -43,7 +43,7 @@ export default function AlertsCenter() {
       if (inscriptionsRes.data) setInscriptions(inscriptionsRes.data);
     } catch (err) {
       console.error('Erreur chargement alertes:', err);
-      toast.error('Impossible de charger le centre d\'alertes.');
+      toast.error("Impossible de charger le centre d'alertes.");
     } finally {
       setLoadingInscriptions(false);
     }
@@ -56,168 +56,162 @@ export default function AlertsCenter() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Analyser et classifier les alertes
-  const {
-    cotisationsAlerts,
-    medicalAlerts,
-    inscriptionsAlerts,
-    dropoutAlerts,
-    neverScannedAlerts
-  } = useMemo(() => {
-    const cotis = [];
-    const medicalAndIns = [];
+  // Classifier les alertes selon les 4 niveaux d'urgence opérationnelle
+  const { blockedAlerts, renewAlerts, dropoutAlerts, activateAlerts } = useMemo(() => {
+    const blocked = [];
+    const renew = [];
     const dropouts = [];
-    const neverScanned = [];
+    const activate = [];
     const now = new Date();
-    const in7Days = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const in15Days = new Date(now.getTime() + 15 * 24 * 60 * 60 * 1000);
     const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
 
-    // 1. Athlètes : cotisations, médical & assurances, décrochage (>14j) vs jamais scannés
-    (athletes || []).forEach(athlete => {
-      const rawCard = athlete.cartes_acces;
-      const card = Array.isArray(rawCard) ? rawCard[0] : rawCard;
-      const cardStatut = card?.statut || 'SUSPENDUE';
-      const cotisArray = athlete.cotisations || [];
-      const sortedCotis = [...cotisArray].filter(c => c && c.periode_couverte_fin)
-        .sort((a, b) => new Date(b.periode_couverte_fin) - new Date(a.periode_couverte_fin));
-      
-      const lastEndDate = sortedCotis[0]?.periode_couverte_fin ? new Date(sortedCotis[0].periode_couverte_fin) : null;
+    (athletes || []).forEach((athlete) => {
+      const phone = athlete.telephone || athlete.contact_urgence || athlete.telephone_tuteur;
+      const groupe = athlete.groupes?.nom || athlete.groupe || 'Sans groupe';
+      const evalAccess = evaluateAthleteAccess(athlete);
 
-      if (lastEndDate) {
-        const endDay = new Date(lastEndDate);
-        endDay.setHours(23, 59, 59, 999);
-        if (!isDateCoveredToday(lastEndDate)) {
-          const daysExpired = Math.max(1, Math.ceil((now - endDay) / (1000 * 60 * 60 * 24)));
-          cotis.push({
-            id: `cotis-exp-${athlete.id}`,
-            athleteId: athlete.id,
-            nom: athlete.nom,
-            prenom: athlete.prenom,
-            telephone: athlete.telephone || athlete.contact_urgence || athlete.telephone_tuteur,
-            groupe: athlete.groupes?.nom || athlete.groupe || 'Sans groupe',
-            type: 'cotisation_expired',
-            priority: 'danger',
-            title: `Cotisation expirée (${daysExpired}j)`,
-            details: `Échéance le ${lastEndDate.toLocaleDateString('fr-FR')}`,
-            date: lastEndDate
-          });
-        } else if (endDay <= in7Days) {
-          const daysLeft = Math.max(0, Math.floor((endDay - now) / (1000 * 60 * 60 * 24)));
-          cotis.push({
-            id: `cotis-soon-${athlete.id}`,
-            athleteId: athlete.id,
-            nom: athlete.nom,
-            prenom: athlete.prenom,
-            telephone: athlete.telephone || athlete.contact_urgence || athlete.telephone_tuteur,
-            groupe: athlete.groupes?.nom || athlete.groupe || 'Sans groupe',
-            type: 'cotisation_expiring_soon',
-            priority: 'warning',
-            title: `Échéance imminente (${daysLeft}j)`,
-            details: `Expire le ${lastEndDate.toLocaleDateString('fr-FR')}`,
-            date: lastEndDate
-          });
-        }
-      } else if (cardStatut !== 'ACTIVE') {
-        cotis.push({
-          id: `cotis-none-${athlete.id}`,
-          athleteId: athlete.id,
-          nom: athlete.nom,
-          prenom: athlete.prenom,
-          telephone: athlete.telephone || athlete.contact_urgence || athlete.telephone_tuteur,
-          groupe: athlete.groupes?.nom || athlete.groupe || 'Sans groupe',
-          type: 'cotisation_missing',
-          priority: 'danger',
-          title: 'Cotisation non réglée',
-          details: 'Aucune période couverte enregistrée',
-          date: new Date()
-        });
-      }
-
-      // 2. Alertes Médicales & Assurances (FEAT-01)
+      // Conformité légale (Certificat Médical & Assurance)
       const missingMed = !athlete.certificat_medical_valide;
       const athAssurance = getAthleteAssurance(athlete.id);
       const insStatus = calculateInsuranceStatus(athAssurance);
       const missingIns = !insStatus.isCovered;
 
-      if (missingMed || missingIns) {
-        const missingParts = [];
-        if (missingMed) missingParts.push('Certificat médical manquant');
-        if (missingIns) {
-          missingParts.push(
-            insStatus.code === 'EXPIREE' ? `Assurance ${insStatus.label.toLowerCase()}` : 'Non assuré'
-          );
+      // Cotisation expirée / impayée vs échéance 7–15 jours
+      const cotisArray = Array.isArray(athlete.cotisations) ? athlete.cotisations : [];
+      const sortedCotis = [...cotisArray]
+        .filter((c) => c?.periode_couverte_fin && !isNaN(new Date(c.periode_couverte_fin).getTime()))
+        .sort((a, b) => new Date(b.periode_couverte_fin) - new Date(a.periode_couverte_fin));
+
+      const lastEndDate = sortedCotis[0]?.periode_couverte_fin
+        ? new Date(sortedCotis[0].periode_couverte_fin)
+        : null;
+
+      let cotisMotif = null;
+      if (lastEndDate) {
+        const endDay = new Date(lastEndDate);
+        endDay.setHours(23, 59, 59, 999);
+        if (!isDateCoveredToday(lastEndDate)) {
+          const daysExpired = Math.max(1, Math.ceil((now - endDay) / (1000 * 60 * 60 * 24)));
+          cotisMotif = `Cotis. expirée (${daysExpired}j)`;
+        } else if (endDay <= in15Days) {
+          const daysLeft = Math.max(0, Math.floor((endDay - now) / (1000 * 60 * 60 * 24)));
+          renew.push({
+            id: `ren-cot-${athlete.id}`,
+            athleteId: athlete.id,
+            nom: athlete.nom,
+            prenom: athlete.prenom,
+            telephone: phone,
+            groupe,
+            type: 'renew_cotisation',
+            priority: 'warning',
+            motif: `Cotis. expire dans ${daysLeft}j (${lastEndDate.toLocaleDateString('fr-FR')})`,
+            targetUrl: `/athletes?search=${encodeURIComponent(athlete.nom || '')}`,
+            daysLeft,
+          });
         }
-        medicalAndIns.push({
-          id: `medins-${athlete.id}`,
+      } else if (evalAccess.code === 'BLOQUE') {
+        cotisMotif = evalAccess.sublabel || 'Cotis. impayée';
+      }
+
+      if (insStatus.isCovered && insStatus.daysLeft !== null && insStatus.daysLeft <= 15) {
+        renew.push({
+          id: `ren-ins-${athlete.id}`,
           athleteId: athlete.id,
           nom: athlete.nom,
           prenom: athlete.prenom,
-          telephone: athlete.telephone || athlete.contact_urgence || athlete.telephone_tuteur,
-          groupe: athlete.groupes?.nom || athlete.groupe || 'Sans groupe',
-          type: missingIns && !missingMed ? 'insurance_invalid' : 'medical_invalid',
-          targetUrl: missingIns && !missingMed ? '/assurances' : `/athletes?search=${encodeURIComponent(athlete.nom)}`,
-          priority: missingIns ? 'danger' : 'warning',
-          title: missingParts.join(' · '),
-          details: missingIns
-            ? 'Couverture assurance non valide — Bloquer ou régulariser la police'
-            : 'Examen médical à valider ou déposer depuis le Portail Adhérent',
-          date: new Date()
+          telephone: phone,
+          groupe,
+          type: 'renew_insurance',
+          priority: 'warning',
+          motif: `Assur. expire dans ${insStatus.daysLeft}j`,
+          targetUrl: '/assurances',
+          daysLeft: insStatus.daysLeft,
         });
       }
 
-      // 3. Séparation nette Décrochage (> 14 jours après dernier scan) vs Jamais scannés (UX-02 + UX-03)
-      const presList = Array.isArray(athlete.presences) ? athlete.presences.filter(p => p && p.date_scan) : [];
+      // Onglet 1 : 🔴 Bloqués (priorité légale Médical / Assurance en tête + Cotisation)
+      if (missingMed || missingIns || cotisMotif) {
+        const motifs = [];
+        if (missingMed) motifs.push('Certif. manquant');
+        if (missingIns) {
+          motifs.push(
+            insStatus.code === 'EXPIREE'
+              ? `Assur. expirée (${Math.abs(insStatus.daysLeft || 0)}j)`
+              : 'Non assuré'
+          );
+        }
+        if (cotisMotif) motifs.push(cotisMotif);
+
+        blocked.push({
+          id: `blk-${athlete.id}`,
+          athleteId: athlete.id,
+          nom: athlete.nom,
+          prenom: athlete.prenom,
+          telephone: phone,
+          groupe,
+          type: missingIns && !missingMed && !cotisMotif ? 'blocked_insurance' : 'blocked',
+          priority: 'danger',
+          severityScore: (missingMed ? 3 : 0) + (missingIns ? 3 : 0) + (cotisMotif ? 2 : 0),
+          motif: motifs.join(' · '),
+          targetUrl:
+            missingIns && !missingMed && !cotisMotif
+              ? '/assurances'
+              : `/athletes?search=${encodeURIComponent(athlete.nom || '')}`,
+        });
+      }
+
+      // Onglet 3 (🟡 Décrochage) vs Onglet 4 (⚪ À activer — Jamais scannés)
+      const presList = Array.isArray(athlete.presences) ? athlete.presences.filter((p) => p && p.date_scan) : [];
       if (presList.length > 0) {
         const sortedPres = [...presList].sort((a, b) => new Date(b.date_scan) - new Date(a.date_scan));
         const lastScanDate = new Date(sortedPres[0].date_scan);
         if (!isNaN(lastScanDate.getTime()) && lastScanDate < fourteenDaysAgo) {
           const daysAbsent = Math.floor((now - lastScanDate) / (1000 * 60 * 60 * 24));
           dropouts.push({
-            id: `drop-${athlete.id}`,
+            id: `drp-${athlete.id}`,
             athleteId: athlete.id,
             nom: athlete.nom,
             prenom: athlete.prenom,
-            telephone: athlete.telephone || athlete.contact_urgence || athlete.telephone_tuteur,
-            groupe: athlete.groupes?.nom || athlete.groupe || 'Sans groupe',
-            type: 'dropout_risk',
+            telephone: phone,
+            groupe,
+            type: 'dropout',
             priority: 'warning',
             daysAbsent,
-            title: `Décrochage · ${daysAbsent}j sans scan`,
-            details: `Dernière présence le ${lastScanDate.toLocaleDateString('fr-FR')}`,
-            date: lastScanDate
+            lastScanStr: lastScanDate.toLocaleDateString('fr-FR'),
+            motif: `${daysAbsent}j sans scan · Dernier : ${lastScanDate.toLocaleDateString('fr-FR')}`,
+            targetUrl: `/athletes?search=${encodeURIComponent(athlete.nom || '')}`,
           });
         }
       } else {
         const inscDate = athlete.date_inscription ? new Date(athlete.date_inscription) : null;
-        const daysSinceInsc = inscDate && !isNaN(inscDate.getTime())
-          ? Math.max(0, Math.floor((now - inscDate) / (1000 * 60 * 60 * 24)))
-          : 0;
-        neverScanned.push({
-          id: `noscan-${athlete.id}`,
+        const daysSinceInsc =
+          inscDate && !isNaN(inscDate.getTime())
+            ? Math.max(0, Math.floor((now - inscDate) / (1000 * 60 * 60 * 24)))
+            : 0;
+        activate.push({
+          id: `act-ath-${athlete.id}`,
           athleteId: athlete.id,
           nom: athlete.nom,
           prenom: athlete.prenom,
-          telephone: athlete.telephone || athlete.contact_urgence || athlete.telephone_tuteur,
-          groupe: athlete.groupes?.nom || athlete.groupe || 'Sans groupe',
+          telephone: phone,
+          groupe,
           type: 'never_scanned',
           priority: 'info',
           daysAbsent: daysSinceInsc,
-          title: `${daysSinceInsc}j · Jamais scanné`,
-          details: inscDate && !isNaN(inscDate.getTime())
-            ? `Inscrit le ${inscDate.toLocaleDateString('fr-FR')} · Badge non activé au scanner`
-            : 'Badge non encore scanné au bassin',
-          date: inscDate || now
+          motif: `Badge non activé (${daysSinceInsc}j · Jamais scanné)`,
+          targetUrl: `/athletes?search=${encodeURIComponent(athlete.nom || '')}`,
         });
       }
     });
 
-    // 4. Inscriptions en attente
-    const insc = (inscriptions || []).map(ins => {
+    // Pré-inscriptions en ligne dans Onglet 4 (⚪ À activer)
+    (inscriptions || []).forEach((ins) => {
       const rawDate = ins.date_demande || ins.created_at || new Date().toISOString();
-      const parsedDate = new Date(rawDate);
-      const validDate = isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
-      return {
-        id: `insc-${ins.id}`,
+      const d = new Date(rawDate);
+      const validDate = isNaN(d.getTime()) ? new Date() : d;
+      activate.unshift({
+        id: `act-insc-${ins.id}`,
         inscriptionId: ins.id,
         nom: ins.nom,
         prenom: ins.prenom,
@@ -225,67 +219,68 @@ export default function AlertsCenter() {
         groupe: ins.groupe_nom || ins.categorie || ins.groupe_souhaite || 'Non précisé',
         type: 'pending_inscription',
         priority: 'info',
-        title: 'Demande d\'inscription en ligne',
-        details: `Reçue le ${validDate.toLocaleDateString('fr-FR')}`,
-        date: validDate
-      };
+        motif: `Pré-inscription web (${validDate.toLocaleDateString('fr-FR')})`,
+        targetUrl: '/athletes?tab=inscriptions',
+      });
     });
 
     return {
-      cotisationsAlerts: cotis,
-      medicalAlerts: medicalAndIns,
-      inscriptionsAlerts: insc,
+      blockedAlerts: blocked.sort((a, b) => b.severityScore - a.severityScore),
+      renewAlerts: renew.sort((a, b) => (a.daysLeft ?? 99) - (b.daysLeft ?? 99)),
       dropoutAlerts: dropouts.sort((a, b) => (b.daysAbsent || 0) - (a.daysAbsent || 0)),
-      neverScannedAlerts: neverScanned.sort((a, b) => (b.daysAbsent || 0) - (a.daysAbsent || 0))
+      activateAlerts: activate,
     };
   }, [athletes, inscriptions, assurances, getAthleteAssurance]);
 
-  // Alertes filtrées selon l'onglet
   const filteredAlerts = useMemo(() => {
     switch (activeTab) {
-      case 'cotisations':
-        return cotisationsAlerts;
-      case 'medical':
-        return medicalAlerts;
-      case 'inscriptions':
-        return inscriptionsAlerts;
+      case 'bloques':
+        return blockedAlerts;
+      case 'renouveler':
+        return renewAlerts;
       case 'decrochage':
         return dropoutAlerts;
-      case 'jamais_scanne':
-        return neverScannedAlerts;
+      case 'activer':
+        return activateAlerts;
       default:
-        return [...cotisationsAlerts, ...medicalAlerts, ...dropoutAlerts, ...inscriptionsAlerts].sort((a, b) => {
-          const pOrder = { danger: 0, warning: 1, info: 2 };
-          return pOrder[a.priority] - pOrder[b.priority];
-        });
+        return blockedAlerts;
     }
-  }, [activeTab, cotisationsAlerts, medicalAlerts, inscriptionsAlerts, dropoutAlerts, neverScannedAlerts]);
+  }, [activeTab, blockedAlerts, renewAlerts, dropoutAlerts, activateAlerts]);
 
-  // Relance WhatsApp (normalisation +213 Algérie)
-  const handleWhatsApp = (item) => {
+  const handleDirectAction = (item) => {
+    if (item.type === 'dropout') {
+      const text = `Alerte Coach OVIA SPORT (${item.groupe}) : ${item.nom?.toUpperCase()} ${item.prenom} est absent(e) depuis ${item.daysAbsent}j (dernier scan : ${item.lastScanStr}). Merci de faire le suivi.`;
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(text).catch(() => {});
+      }
+      toast.success(`Alerte coach copiée pour ${item.prenom} !`, { icon: '📋' });
+      return;
+    }
+
     if (!item.telephone) {
       toast.error('Aucun numéro de téléphone renseigné pour cet athlète.');
       return;
     }
-    let msg = `Bonjour ${item.prenom}, le secrétariat du club vous informe que votre dossier nécessite une mise à jour.`;
-    if (item.type.includes('cotisation')) {
-      msg = `Bonjour ${item.prenom}, le secrétariat du club OVIA SPORT vous informe que votre cotisation est arrivée à échéance. Merci de régulariser la situation à l'accueil du club.`;
-    } else if (item.type === 'insurance_invalid') {
-      msg = `Bonjour ${item.prenom}, votre couverture d'assurance sportive OVIA SPORT est manquante ou expirée. Merci de la régulariser au secrétariat avant la prochaine séance.`;
-    } else if (item.type.includes('medical')) {
-      msg = `Bonjour ${item.prenom}, merci de fournir un certificat médical d'aptitude sportive à jour depuis votre Espace Adhérent ou au secrétariat du club.`;
-    } else if (item.type === 'dropout_risk') {
-      msg = `Bonjour ${item.prenom}, nous avons remarqué que vous n'êtes pas venu(e) au bassin depuis ${item.daysAbsent || 14} jours. Tout va bien ? Toute l'équipe Ovia Sport espère vous revoir très prochainement ! 🏊‍♂️`;
+
+    let msg = `Bonjour ${item.prenom}, le secrétariat OVIA SPORT vous invite à régulariser votre dossier (${item.motif}).`;
+    if (item.type === 'renew_cotisation' || item.type === 'renew_insurance') {
+      msg = `Bonjour ${item.prenom}, rappel OVIA SPORT : votre échéance arrive à terme (${item.motif}). Pensez à renouveler dès que possible à l'accueil.`;
     } else if (item.type === 'never_scanned') {
       msg = `Bonjour ${item.prenom}, votre badge d'accès OVIA SPORT est prêt ! Pensez à le présenter au scanner à l'entrée du bassin lors de votre prochaine séance. 🏊‍♂️`;
     }
+
     const ok = openWhatsAppChat(item.telephone, msg);
-    if (!ok) {
-      toast.error('Format de numéro WhatsApp invalide.');
-    }
+    if (!ok) toast.error('Format de numéro WhatsApp invalide.');
   };
 
-  const totalCount = cotisationsAlerts.length + medicalAlerts.length + inscriptionsAlerts.length + dropoutAlerts.length;
+  const totalCount = blockedAlerts.length + renewAlerts.length + dropoutAlerts.length + activateAlerts.length;
+
+  const tabs = [
+    { id: 'bloques', dot: 'bg-rose-500', label: 'Bloqués', count: blockedAlerts.length, activeCls: 'bg-rose-600 text-white' },
+    { id: 'renouveler', dot: 'bg-amber-500', label: 'À renouveler (7-15j)', count: renewAlerts.length, activeCls: 'bg-amber-500 text-slate-950' },
+    { id: 'decrochage', dot: 'bg-yellow-400', label: 'Décrochage (>14j)', count: dropoutAlerts.length, activeCls: 'bg-yellow-400 text-slate-950' },
+    { id: 'activer', dot: 'bg-slate-400', label: 'À activer', count: activateAlerts.length, activeCls: 'bg-slate-800 text-white' },
+  ];
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
@@ -294,13 +289,13 @@ export default function AlertsCenter() {
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold uppercase tracking-wider mb-2">
             <Bell className="w-3.5 h-3.5" />
-            Centre de Pilotage & Alertes
+            Centre de Pilotage &amp; Alertes par Urgence
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-            Alertes Opérationnelles
+            Alertes Opérationnelles ({totalCount})
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Surveillez en temps réel les échéances administratives, médicales et les inscriptions en attente.
+            Priorité légale en tête · Zéro bruit administratif · Action directe en 1 clic.
           </p>
         </div>
 
@@ -314,142 +309,96 @@ export default function AlertsCenter() {
         </button>
       </div>
 
-      {/* KPI Cards (Grille compacte 2 colonnes sur Android) */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-4">
-        <div className="col-span-2 lg:col-span-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm flex items-center justify-between lg:block">
-          <div>
-            <div className="flex items-center gap-2 lg:justify-between mb-1 lg:mb-2">
-              <span className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                Total Alertes
-              </span>
-              <span className={`w-2.5 h-2.5 rounded-full ${totalCount > 0 ? 'bg-rose-500 animate-pulse' : 'bg-emerald-500'}`} />
-            </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 m-0 lg:hidden">Éléments nécessitant une action</p>
-          </div>
-          <div className="text-2xl font-black text-slate-900 dark:text-white">{totalCount}</div>
-          <p className="hidden lg:block text-[11px] text-slate-500 dark:text-slate-400 mt-1">Éléments nécessitant une action</p>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">
-              Cotisations
-            </span>
-            <CreditCard className="w-4 h-4 text-rose-500 shrink-0" />
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-rose-600 dark:text-rose-400">{cotisationsAlerts.length}</div>
-          <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Expirées ou imminentes</p>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-900/50 rounded-2xl p-3.5 sm:p-4 shadow-sm">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] sm:text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider truncate">
-              Décrochage 14j+
-            </span>
-            <Clock className="w-4 h-4 text-indigo-500 shrink-0" />
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-indigo-600 dark:text-indigo-400">{dropoutAlerts.length}</div>
-          <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Sans séance &gt; 14 jours</p>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">
-              Médical & Assur.
-            </span>
-            <ShieldAlert className="w-4 h-4 text-amber-500 shrink-0" />
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-amber-600 dark:text-amber-400">{medicalAlerts.length}</div>
-          <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Dossiers non conformes</p>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">
-              Inscriptions
-            </span>
-            <UserPlus className="w-4 h-4 text-blue-500 shrink-0" />
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-blue-600 dark:text-cyan-400">{inscriptionsAlerts.length}</div>
-          <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Dossiers en attente</p>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 overflow-x-auto pb-2">
+      {/* 4 KPIs d'Urgence */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <button
-          onClick={() => setActiveTab('all')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
-            activeTab === 'all'
-              ? 'bg-slate-900 dark:bg-blue-600 text-white shadow-sm'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+          type="button"
+          onClick={() => setActiveTab('bloques')}
+          className={`text-left bg-white dark:bg-slate-900 border rounded-2xl p-3.5 sm:p-4 shadow-sm cursor-pointer transition ${
+            activeTab === 'bloques' ? 'border-rose-500 ring-2 ring-rose-500/20' : 'border-slate-200 dark:border-slate-800'
           }`}
         >
-          Toutes ({totalCount})
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider">🔴 Bloqués</span>
+            <ShieldAlert className="w-4 h-4 text-rose-500 shrink-0" />
+          </div>
+          <div className="text-2xl font-black text-rose-600 dark:text-rose-400">{blockedAlerts.length}</div>
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 mb-0 truncate">Impayés, médical ou assurance</p>
         </button>
 
         <button
-          onClick={() => setActiveTab('cotisations')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
-            activeTab === 'cotisations'
-              ? 'bg-slate-900 dark:bg-blue-600 text-white shadow-sm'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+          type="button"
+          onClick={() => setActiveTab('renouveler')}
+          className={`text-left bg-white dark:bg-slate-900 border rounded-2xl p-3.5 sm:p-4 shadow-sm cursor-pointer transition ${
+            activeTab === 'renouveler' ? 'border-amber-500 ring-2 ring-amber-500/20' : 'border-slate-200 dark:border-slate-800'
           }`}
         >
-          Cotisations ({cotisationsAlerts.length})
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">🟠 À renouveler</span>
+            <Clock className="w-4 h-4 text-amber-500 shrink-0" />
+          </div>
+          <div className="text-2xl font-black text-amber-600 dark:text-amber-400">{renewAlerts.length}</div>
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 mb-0 truncate">Échéances sous 7 à 15 jours</p>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('decrochage')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
-            activeTab === 'decrochage'
-              ? 'bg-indigo-600 text-white shadow-sm'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+          className={`text-left bg-white dark:bg-slate-900 border rounded-2xl p-3.5 sm:p-4 shadow-sm cursor-pointer transition ${
+            activeTab === 'decrochage' ? 'border-yellow-500 ring-2 ring-yellow-500/20' : 'border-slate-200 dark:border-slate-800'
           }`}
         >
-          🏃 Décrochage 14j+ ({dropoutAlerts.length})
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[11px] font-bold text-yellow-600 dark:text-yellow-400 uppercase tracking-wider">🟡 Décrochage</span>
+            <AlertTriangle className="w-4 h-4 text-yellow-500 shrink-0" />
+          </div>
+          <div className="text-2xl font-black text-yellow-600 dark:text-yellow-400">{dropoutAlerts.length}</div>
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 mb-0 truncate">Absents &gt;14j après 1er scan</p>
         </button>
 
         <button
-          onClick={() => setActiveTab('jamais_scanne')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
-            activeTab === 'jamais_scanne'
-              ? 'bg-slate-800 text-white shadow-sm'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+          type="button"
+          onClick={() => setActiveTab('activer')}
+          className={`text-left bg-white dark:bg-slate-900 border rounded-2xl p-3.5 sm:p-4 shadow-sm cursor-pointer transition ${
+            activeTab === 'activer' ? 'border-slate-500 ring-2 ring-slate-500/20' : 'border-slate-200 dark:border-slate-800'
           }`}
         >
-          🪪 Jamais scannés ({neverScannedAlerts.length})
-        </button>
-
-        <button
-          onClick={() => setActiveTab('medical')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
-            activeTab === 'medical'
-              ? 'bg-slate-900 dark:bg-blue-600 text-white shadow-sm'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60'
-          }`}
-        >
-          Médical &amp; Assurances ({medicalAlerts.length})
-        </button>
-
-        <button
-          onClick={() => setActiveTab('inscriptions')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
-            activeTab === 'inscriptions'
-              ? 'bg-slate-900 dark:bg-blue-600 text-white shadow-sm'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60'
-          }`}
-        >
-          Inscriptions Web ({inscriptionsAlerts.length})
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">⚪ À activer</span>
+            <UserPlus className="w-4 h-4 text-sky-500 shrink-0" />
+          </div>
+          <div className="text-2xl font-black text-slate-900 dark:text-white">{activateAlerts.length}</div>
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 mb-0 truncate">Jamais scannés &amp; pré-inscriptions</p>
         </button>
       </div>
 
-      {/* Liste des alertes */}
-      <div className="space-y-3">
+      {/* Onglets */}
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 overflow-x-auto scrollbar-none pb-2">
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer inline-flex items-center gap-2 border-0 ${
+                isActive
+                  ? `${tab.activeCls} shadow-sm`
+                  : 'text-slate-600 dark:text-slate-400 bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800/60'
+              }`}
+            >
+              <span className={`w-2 h-2 rounded-full ${isActive ? 'bg-current opacity-80' : tab.dot}`} />
+              <span>{tab.label} ({tab.count})</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Liste compacte 1-ligne : Nom Prénom · Motif court · Bouton d'action */}
+      <div className="space-y-2">
         {loading ? (
           <div className="p-12 text-center text-slate-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
             <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-3 text-blue-500" />
-            <p className="text-sm font-medium">Analyse et chargement des alertes du club...</p>
+            <p className="text-sm font-medium">Analyse des dossiers et des présences...</p>
           </div>
         ) : filteredAlerts.length === 0 ? (
           <div className="p-12 text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
@@ -458,94 +407,103 @@ export default function AlertsCenter() {
               Tout est sous contrôle !
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-              Aucune anomalie ou retard détecté dans cette catégorie. Le club fonctionne à plein régime.
+              Aucune alerte active dans cet onglet.
             </p>
           </div>
         ) : (
-          filteredAlerts.map(item => {
-            const isDanger = item.priority === 'danger';
-            const isWarning = item.priority === 'warning';
-
-            return (
+          filteredAlerts.map((item) => (
+            <div
+              key={item.id}
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition"
+            >
+              {/* Format strict 1 ligne : Nom Prénom · Motif court */}
               <div
-                key={item.id}
-                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm hover:border-slate-300 dark:hover:border-slate-700 transition"
+                className="min-w-0 flex items-center gap-2 truncate text-xs sm:text-sm"
+                title={`${item.nom?.toUpperCase()} ${item.prenom} (${item.groupe}) · ${item.motif}`}
               >
-                <div className="flex items-start gap-3.5 min-w-0">
-                  <div className={`p-2.5 rounded-xl border shrink-0 ${
-                    isDanger 
-                      ? 'bg-rose-500/10 text-rose-500 border-rose-500/20' 
-                      : isWarning
-                      ? 'bg-amber-500/10 text-amber-500 border-amber-500/20'
-                      : 'bg-blue-500/10 text-cyan-400 border-blue-500/20'
-                  }`}>
-                    {isDanger ? (
-                      <AlertTriangle className="w-5 h-5" />
-                    ) : isWarning ? (
-                      <Clock className="w-5 h-5" />
-                    ) : (
-                      <UserPlus className="w-5 h-5" />
-                    )}
-                  </div>
-
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h4 className="text-sm font-bold text-slate-900 dark:text-white leading-tight">
-                        {item.prenom} {item.nom}
-                      </h4>
-                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
-                        {item.groupe}
-                      </span>
-                    </div>
-
-                    <p className={`text-xs font-semibold mt-1 ${
-                      isDanger ? 'text-rose-600 dark:text-rose-400' : isWarning ? 'text-amber-600 dark:text-amber-400' : 'text-blue-600 dark:text-cyan-400'
-                    }`}>
-                      {item.title}
-                    </p>
-
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      {item.details}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Actions */}
-                <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
-                  {item.telephone && (
-                    <button
-                      onClick={() => handleWhatsApp(item)}
-                      title="Envoyer un rappel WhatsApp"
-                      className="p-2 rounded-xl text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 transition cursor-pointer flex items-center gap-1.5 text-xs font-semibold"
-                    >
-                      <MessageCircle className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Rappel WhatsApp</span>
-                    </button>
-                  )}
-
-                  {item.athleteId && (
-                    <Link
-                      to={item.targetUrl || `/athletes?search=${encodeURIComponent(item.nom)}`}
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition cursor-pointer no-underline"
-                    >
-                      <span>{item.targetUrl === '/assurances' ? 'Assurances' : 'Voir fiche'}</span>
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </Link>
-                  )}
-
-                  {item.inscriptionId && (
-                    <Link
-                      to="/athletes"
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition cursor-pointer no-underline shadow-sm"
-                    >
-                      <UserCheck className="w-3.5 h-3.5" />
-                      <span>Traiter dossier</span>
-                    </Link>
-                  )}
-                </div>
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    item.priority === 'danger'
+                      ? 'bg-rose-500'
+                      : item.priority === 'warning'
+                        ? 'bg-amber-500'
+                        : 'bg-sky-500'
+                  }`}
+                />
+                <span className="font-extrabold text-slate-900 dark:text-white truncate shrink-0 max-w-[155px] sm:max-w-none">
+                  {item.nom?.toUpperCase()} {item.prenom}
+                </span>
+                <span className="text-slate-400 shrink-0">·</span>
+                <span
+                  className={`font-semibold truncate ${
+                    item.priority === 'danger'
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : item.priority === 'warning'
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  {item.motif}
+                </span>
               </div>
-            );
-          })
+
+              {/* Action directe 1 clic */}
+              <div className="flex items-center gap-1.5 shrink-0">
+                {item.type === 'pending_inscription' ? (
+                  <Link
+                    to={item.targetUrl}
+                    className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold inline-flex items-center gap-1 no-underline transition"
+                  >
+                    <UserCheck className="w-3.5 h-3.5" />
+                    <span>Valider</span>
+                  </Link>
+                ) : item.type === 'dropout' ? (
+                  <button
+                    type="button"
+                    onClick={() => handleDirectAction(item)}
+                    className="px-3 py-1.5 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-slate-950 text-xs font-extrabold cursor-pointer border-0 transition"
+                  >
+                    Alerter coach
+                  </button>
+                ) : item.type === 'never_scanned' ? (
+                  <button
+                    type="button"
+                    onClick={() => handleDirectAction(item)}
+                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer border-0 transition"
+                  >
+                    <Send className="w-3 h-3" />
+                    <span>Envoyer badge</span>
+                  </button>
+                ) : item.type.startsWith('renew_') ? (
+                  <button
+                    type="button"
+                    onClick={() => handleDirectAction(item)}
+                    className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer border-0 transition"
+                  >
+                    <Send className="w-3 h-3" />
+                    <span>Rappeler</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleDirectAction(item)}
+                    className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer border-0 transition"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>Relancer</span>
+                  </button>
+                )}
+
+                <Link
+                  to={item.targetUrl}
+                  title="Ouvrir la fiche"
+                  className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition no-underline"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </Link>
+              </div>
+            </div>
+          ))
         )}
       </div>
     </div>

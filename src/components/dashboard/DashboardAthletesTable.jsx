@@ -1,17 +1,34 @@
 import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { CreditCard } from 'lucide-react';
+import { CreditCard, X, Filter } from 'lucide-react';
 import { calculateAge } from '../../utils/formatters';
 import { getSwimmingCategory } from '../../utils/swimmingCategories';
 import { evaluateAthleteAccess } from '../../utils/athleteHelpers';
 import { APP_EVENTS } from '../../config/constants';
 
-export default function DashboardAthletesTable({ athletes = [], groupStats = [] }) {
+const KPI_FILTER_LABELS = {
+  ACTIVE: 'Actifs autorisés uniquement',
+  UNPAID: 'Impayés & Cotisations expirées uniquement',
+  COMPLIANCE_ISSUE: 'Dossiers non conformes (Médical / Assurance)',
+  SCANNED_TODAY: 'Présents scannés aujourd’hui',
+};
+
+export default function DashboardAthletesTable({
+  athletes = [],
+  groupStats = [],
+  kpiFilter = 'ALL',
+  onClearKpiFilter,
+  nonCompliantIds = [],
+  todayScannedIds = [],
+}) {
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [filterGroup, setFilterGroup] = useState('ALL');
 
-  // Filtrage combiné (mémoïsé)
+  const nonCompliantSet = useMemo(() => new Set((nonCompliantIds || []).map(String)), [nonCompliantIds]);
+  const todayScannedSet = useMemo(() => new Set((todayScannedIds || []).map(String)), [todayScannedIds]);
+
+  // Filtrage combiné (KPI cliqué + recherche + statut + groupe)
   const filteredAthletes = useMemo(() => {
     return athletes.filter(a => {
       const q = search.toLowerCase().trim();
@@ -22,6 +39,12 @@ export default function DashboardAthletesTable({ athletes = [], groupStats = [] 
       const evalAccess = evaluateAthleteAccess(a);
       const isBlocked = evalAccess.code === 'BLOQUE';
 
+      let matchesKpi = true;
+      if (kpiFilter === 'ACTIVE') matchesKpi = !isBlocked;
+      else if (kpiFilter === 'UNPAID') matchesKpi = isBlocked || evalAccess.cotisStatus?.type !== 'paid';
+      else if (kpiFilter === 'COMPLIANCE_ISSUE') matchesKpi = nonCompliantSet.has(String(a.id));
+      else if (kpiFilter === 'SCANNED_TODAY') matchesKpi = todayScannedSet.has(String(a.id));
+
       let matchesStatus = true;
       if (filterStatus === 'ACTIVE') matchesStatus = !isBlocked;
       if (filterStatus === 'SUSPENDED') matchesStatus = isBlocked;
@@ -31,9 +54,9 @@ export default function DashboardAthletesTable({ athletes = [], groupStats = [] 
       let matchesGroup = true;
       if (filterGroup !== 'ALL') matchesGroup = grpNom === filterGroup;
 
-      return matchesSearch && matchesStatus && matchesGroup;
+      return matchesKpi && matchesSearch && matchesStatus && matchesGroup;
     });
-  }, [athletes, search, filterStatus, filterGroup]);
+  }, [athletes, search, filterStatus, filterGroup, kpiFilter, nonCompliantSet, todayScannedSet]);
 
   const handleOpenDrawer = (athlete) => {
     window.dispatchEvent(
@@ -42,12 +65,29 @@ export default function DashboardAthletesTable({ athletes = [], groupStats = [] 
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs lg:col-span-3">
+    <div
+      id="dashboard-athletes-table"
+      className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs lg:col-span-3"
+    >
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-5 gap-3">
         <div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-white mb-0">
-            Adhérents du Club ({filteredAthletes.length})
-          </h3>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white mb-0">
+              Adhérents du Club ({filteredAthletes.length})
+            </h3>
+            {kpiFilter !== 'ALL' ? (
+              <button
+                type="button"
+                onClick={onClearKpiFilter}
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 text-[11px] font-bold cursor-pointer hover:bg-sky-500/25 transition"
+                title="Réinitialiser le filtre KPI"
+              >
+                <Filter size={11} />
+                <span>{KPI_FILTER_LABELS[kpiFilter] || kpiFilter}</span>
+                <X size={12} />
+              </button>
+            ) : null}
+          </div>
           <span className="text-xs text-slate-500 dark:text-slate-400">
             Listing officiel des adhérents, catégories fédérales et expiration
           </span>
