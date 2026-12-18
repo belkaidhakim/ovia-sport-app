@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { motion } from 'framer-motion';
 import { supabase } from '../supabaseClient';
 import toast from 'react-hot-toast';
 import { QRCodeSVG } from 'qrcode.react';
@@ -22,16 +23,39 @@ import { loadClubLogoBase64 } from '../utils/pdfHelpers';
 import { saveOrSharePdf } from '../utils/pdfExportHelper';
 import { portalTranslations } from '../config/portalTranslations';
 import MemberDocumentsSection from '../components/portal/MemberDocumentsSection';
-import {
-  DEFAULT_CLUB_WHATSAPP,
-  fetchClubWhatsAppNumber,
-  PARENT_WHATSAPP_TOPICS,
-  openWhatsAppChat,
-  buildWhatsAppUrl,
-} from '../utils/whatsappHelper';
+import { DEFAULT_CLUB_WHATSAPP, fetchClubWhatsAppNumber, PARENT_WHATSAPP_TOPICS, openWhatsAppChat, buildWhatsAppUrl } from '../utils/whatsappHelper';
 import { calculateAge } from '../utils/formatters';
+import { hapticTap, hapticSuccess, hapticError } from '../utils/nativeBridge';
 
 const translations = portalTranslations;
+
+/** Formate une saisie numérique brute en JJ/MM/AAAA */
+function formatBirthDateInput(raw) {
+  const digits = String(raw || '').replace(/\D/g, '').slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4, 8)}`;
+}
+
+/** Valide JJ/MM/AAAA et convertit en YYYY-MM-DD (format DB), ou null si incomplet/invalide */
+function parseBirthDateToIso(displayStr) {
+  const digits = String(displayStr || '').replace(/\D/g, '');
+  if (digits.length !== 8) return null;
+  const dd = parseInt(digits.slice(0, 2), 10);
+  const mm = parseInt(digits.slice(2, 4), 10);
+  const yyyy = parseInt(digits.slice(4, 8), 10);
+  const maxYear = new Date().getFullYear();
+  if (yyyy < 1935 || yyyy > maxYear || mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
+  const testDate = new Date(yyyy, mm - 1, dd);
+  if (
+    testDate.getFullYear() !== yyyy ||
+    testDate.getMonth() !== mm - 1 ||
+    testDate.getDate() !== dd
+  ) {
+    return null;
+  }
+  return `${String(yyyy)}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+}
 
 export default function MemberPortal() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -57,14 +81,23 @@ export default function MemberPortal() {
 
   const [session, setSession] = useState(() => {
     try {
-      const stored = localStorage.getItem('member_session');
+      const stored =
+        localStorage.getItem('member_session') || sessionStorage.getItem('member_session');
       return stored ? JSON.parse(stored) : null;
     } catch {
       return null;
     }
   });
 
-  const [loginData, setLoginData] = useState({ identifiant: '', date_naissance: '' });
+  const [rememberDevice, setRememberDevice] = useState(true);
+  const [btnRipple, setBtnRipple] = useState(null);
+  const [loginData, setLoginData] = useState(() => {
+    let savedIdent = '';
+    try {
+      savedIdent = localStorage.getItem('ovia_saved_member_ident') || '';
+    } catch {}
+    return { identifiant: savedIdent, dateDisplay: '' };
+  });
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState(() =>
     ['card', 'documents', 'performances', 'cotisations', 'annonces', 'info'].includes(requestedTab)
@@ -133,10 +166,26 @@ export default function MemberPortal() {
     }
   };
 
+  const persistMemberSession = (memberObj, shouldRemember = null) => {
+    try {
+      const useLocal =
+        shouldRemember !== null
+          ? shouldRemember
+          : Boolean(localStorage.getItem('member_session')) || rememberDevice;
+      if (useLocal) {
+        localStorage.setItem('member_session', JSON.stringify(memberObj));
+        sessionStorage.removeItem('member_session');
+      } else {
+        sessionStorage.setItem('member_session', JSON.stringify(memberObj));
+        localStorage.removeItem('member_session');
+      }
+    } catch {}
+  };
+
   const handleSwitchSibling = (sibling) => {
     if (!sibling?.id || sibling.id === session?.id) return;
     setSession(sibling);
-    localStorage.setItem('member_session', JSON.stringify(sibling));
+    persistMemberSession(sibling);
     loadPerformances(sibling.id);
     fetchPresences(sibling.id);
     toast.success(`Profil basculé sur ${sibling.prenom} ${sibling.nom?.toUpperCase()}`, { icon: '👨‍👩‍👧‍👦' });
@@ -158,7 +207,7 @@ export default function MemberPortal() {
       
       if (!error && data) {
         setSession(data);
-        localStorage.setItem('member_session', JSON.stringify(data));
+        persistMemberSession(data);
         fetchFamilySiblings(data);
       } else if (error && error.code === 'PGRST116') {
         handleLogout();
@@ -197,6 +246,17 @@ export default function MemberPortal() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    const isoBirthDate = parseBirthDateToIso(loginData.dateDisplay);
+    if (!isoBirthDate) {
+      hapticError();
+      toast.error(
+        lang === 'ar'
+          ? 'يرجى إدخال تاريخ ميلاد صحيح (يوم/شهر/سنة)'
+          : 'Veuillez saisir une date de naissance complète (JJ/MM/AAAA).'
+      );
+      return;
+    }
+
     setLoading(true);
     try {
       let matched = null;
@@ -205,7 +265,7 @@ export default function MemberPortal() {
       try {
         const { data: rpcData, error: rpcErr } = await supabase.rpc('rpc_member_portal_login', {
           p_identifiant: String(loginData.identifiant || '').trim(),
-          p_date_naissance: loginData.date_naissance,
+          p_date_naissance: isoBirthDate,
         });
         if (!rpcErr && rpcData) {
           matched = rpcData;
@@ -224,7 +284,7 @@ export default function MemberPortal() {
             cartes_acces (*),
             groupes (*)
           `)
-          .eq('date_naissance', loginData.date_naissance);
+          .eq('date_naissance', isoBirthDate);
 
         if (error) throw error;
 
@@ -253,8 +313,16 @@ export default function MemberPortal() {
       }
 
       if (matched) {
+        hapticSuccess();
         setSession(matched);
-        localStorage.setItem('member_session', JSON.stringify(matched));
+        persistMemberSession(matched, rememberDevice);
+        try {
+          if (rememberDevice) {
+            localStorage.setItem('ovia_saved_member_ident', String(loginData.identifiant || '').trim());
+          } else {
+            localStorage.removeItem('ovia_saved_member_ident');
+          }
+        } catch {}
         loadPerformances(matched.id);
         fetchPresences(matched.id);
         fetchFamilySiblings(matched);
@@ -268,10 +336,12 @@ export default function MemberPortal() {
         }
         toast.success(`${t.welcome} ${matched.prenom} !`);
       } else {
+        hapticError();
         toast.error(t.loginError);
       }
     } catch (err) {
       console.error(err);
+      hapticError();
       toast.error(t.loginError);
     } finally {
       setLoading(false);
@@ -280,7 +350,10 @@ export default function MemberPortal() {
 
   const handleLogout = () => {
     setSession(null);
-    localStorage.removeItem('member_session');
+    try {
+      localStorage.removeItem('member_session');
+      sessionStorage.removeItem('member_session');
+    } catch {}
     setPerformances([]);
     setPresences([]);
     toast.success(lang === 'ar' ? 'تم تسجيل الخروج' : 'Déconnexion réussie');
@@ -537,139 +610,285 @@ export default function MemberPortal() {
   }, [clubWhatsapp]);
 
   // ==========================================
-  // ÉCRAN 1 : CONNEXION ADHÉRENT MODERNE
+  // ÉCRAN 1 : CONNEXION ADHÉRENT MATERIAL 3 AQUATIQUE
   // ==========================================
   if (!session) {
+    const parsedIsoDate = parseBirthDateToIso(loginData.dateDisplay);
+    const isDateValid = Boolean(parsedIsoDate);
+
     return (
-      <div 
-        className="min-h-screen flex flex-col justify-between font-sans relative overflow-hidden" 
+      <div
+        className="min-h-screen flex flex-col justify-between font-sans relative overflow-hidden text-slate-100"
         style={{
-          background: 'radial-gradient(ellipse 90% 60% at 50% -10%, #0c2340 0%, #070d17 70%, #030712 100%)',
-          color: '#f8fafc'
+          background: 'linear-gradient(155deg, #040d21 0%, #071e38 52%, #063b57 100%)',
         }}
         dir={lang === 'ar' ? 'rtl' : 'ltr'}
       >
-        {/* Cercles d'ambiance lumineux (Aquatic Glow) */}
-        <div style={{ position: 'absolute', top: '-15%', left: '10%', width: '500px', height: '500px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(14, 165, 233, 0.18) 0%, transparent 70%)', filter: 'blur(60px)', pointerEvents: 'none' }} />
-        <div style={{ position: 'absolute', bottom: '-10%', right: '10%', width: '450px', height: '450px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(99, 102, 241, 0.15) 0%, transparent 70%)', filter: 'blur(60px)', pointerEvents: 'none' }} />
+        {/* Texture surface d'eau subtile + Reflets aquatiques animés */}
+        <div
+          className="absolute inset-0 bg-cover bg-center opacity-20 scale-105 pointer-events-none"
+          style={{ backgroundImage: "url('/hero-bg.jpg')" }}
+        />
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(4, 13, 33, 0.82) 0%, rgba(7, 30, 56, 0.72) 55%, rgba(6, 59, 87, 0.85) 100%)',
+          }}
+        />
+        <motion.div
+          animate={{ x: [-18, 22, -18], y: [-10, 14, -10], opacity: [0.2, 0.36, 0.2] }}
+          transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute -top-20 -left-20 w-[380px] h-[380px] rounded-full bg-cyan-400/25 blur-[110px] pointer-events-none"
+        />
+        <motion.div
+          animate={{ x: [20, -16, 20], y: [12, -12, 12], opacity: [0.16, 0.3, 0.16] }}
+          transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute bottom-0 right-0 w-[360px] h-[360px] rounded-full bg-sky-500/25 blur-[110px] pointer-events-none"
+        />
 
-        {/* Top Navbar */}
-        <header className="relative z-10 safe-top px-4 sm:px-6 py-4 sm:py-6 flex justify-between items-center max-w-6xl w-full mx-auto">
-          <Link to="/" className="flex items-center gap-3 group text-decoration-none">
-            <img
-              src="/logo.jpg"
-              alt="Ovia Sport"
-              className="w-10 h-10 rounded-xl bg-white object-contain p-0.5 shadow-lg shadow-sky-500/20 border border-sky-400/40 group-hover:scale-105 transition-transform"
-            />
-            <div>
-              <span className="font-extrabold text-lg tracking-wider text-white block leading-tight">OVIA SPORT</span>
-              <span className="text-[10px] text-sky-400 font-bold tracking-widest block uppercase">Aquatic Club</span>
-            </div>
-          </Link>
-
-          <div className="flex items-center gap-3">
-            {/* Lang Switch */}
-            <div className="flex bg-white/10 backdrop-blur-md p-1 rounded-xl border border-white/15">
-              <button 
-                type="button"
-                onClick={() => handleLanguageChange('fr')} 
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${lang === 'fr' ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-400 hover:text-white'}`}
-              >
-                FR
-              </button>
-              <button 
-                type="button"
-                onClick={() => handleLanguageChange('ar')} 
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${lang === 'ar' ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-400 hover:text-white'}`}
-              >
-                العربية
-              </button>
-            </div>
-
-            <Link to="/" className="text-xs font-bold text-slate-300 hover:text-white px-3 py-1.5 rounded-xl border border-white/10 hover:border-white/20 transition-all hidden sm:inline-flex items-center gap-1.5">
-              ← {lang === 'ar' ? 'الرئيسية' : 'Site public'}
-            </Link>
+        {/* En-tête minimaliste : Switch FR / العربية bien accessible en haut à droite */}
+        <header className="relative z-10 safe-top px-4 pt-3 pb-1 flex justify-end items-center max-w-5xl w-full mx-auto">
+          <div className="flex bg-white/10 backdrop-blur-md p-1 rounded-2xl border border-cyan-400/25 shadow-md">
+            <button
+              type="button"
+              onClick={() => {
+                hapticTap();
+                handleLanguageChange('fr');
+              }}
+              className={`min-h-[38px] px-3.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer border-0 ${
+                lang === 'fr'
+                  ? 'bg-gradient-to-r from-cyan-400 to-sky-500 text-slate-950 shadow-sm'
+                  : 'text-slate-300 hover:text-white bg-transparent'
+              }`}
+            >
+              FR
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                hapticTap();
+                handleLanguageChange('ar');
+              }}
+              className={`min-h-[38px] px-3.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer border-0 ${
+                lang === 'ar'
+                  ? 'bg-gradient-to-r from-cyan-400 to-sky-500 text-slate-950 shadow-sm'
+                  : 'text-slate-300 hover:text-white bg-transparent'
+              }`}
+            >
+              العربية
+            </button>
           </div>
         </header>
 
-        {/* Form Container */}
-        <main className="relative z-10 flex-1 flex items-center justify-center p-4">
-          <div 
-            className="w-full max-w-md p-8 sm:p-10 rounded-3xl border border-white/15 shadow-2xl relative overflow-hidden"
+        {/* Conteneur ancré vers le haut sur mobile pour rester visible au-dessus du clavier Android */}
+        <main className="relative z-10 flex-1 flex flex-col items-center justify-start sm:justify-center px-4 pt-1 pb-6 sm:py-6">
+          {/* Logo centré juste au-dessus de la carte */}
+          <Link
+            to="/"
+            className="flex flex-col items-center gap-1.5 mb-3 sm:mb-5 no-underline group"
+            aria-label="Ovia Sport Accueil"
+          >
+            <img
+              src="/logo.jpg"
+              alt="Ovia Sport"
+              className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white object-contain p-0.5 shadow-xl shadow-cyan-500/25 border-2 border-cyan-400/70 group-hover:scale-105 transition-transform"
+            />
+            <span className="font-black text-sm sm:text-base tracking-widest text-white leading-none">
+              OVIA <span className="text-cyan-400">SPORT</span>
+            </span>
+          </Link>
+
+          {/* Carte Glassmorphism (style Bottom Sheet fluide à l'ouverture) */}
+          <motion.div
+            initial={{ opacity: 0, y: 22 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+            className="w-full max-w-md p-5 sm:p-8 rounded-3xl border border-cyan-400/35 relative overflow-hidden"
             style={{
-              background: 'rgba(15, 23, 42, 0.75)',
-              backdropFilter: 'blur(20px)',
-              boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.7), 0 0 40px rgba(14, 165, 233, 0.1)'
+              background: 'rgba(10, 25, 50, 0.62)',
+              backdropFilter: 'blur(12px)',
+              WebkitBackdropFilter: 'blur(12px)',
+              boxShadow: '0 24px 60px -15px rgba(0, 0, 0, 0.72), 0 0 36px rgba(6, 182, 212, 0.16)',
             }}
           >
-            {/* Header Badge */}
-            <div className="text-center mb-8">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-widest mb-4 bg-sky-500/15 text-sky-400 border border-sky-500/30">
-                <ShieldCheck size={14} />
+            {/* En-tête + Promesse visuelle en 3 pilules */}
+            <div className="text-center mb-5">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-widest mb-2.5 bg-cyan-500/15 text-cyan-300 border border-cyan-400/30">
+                <ShieldCheck size={13} />
                 {t.portalBadge}
               </div>
-              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white mb-2">
+              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white mb-3">
                 {t.loginTitle}
               </h1>
-              <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-xs mx-auto">
-                {t.loginSubtitle}
-              </p>
+
+              {/* 3 petites pilules avec icônes */}
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-cyan-300/25 text-[11px] font-bold text-cyan-200">
+                  <QrCode size={12} className="text-cyan-400" />
+                  {lang === 'ar' ? 'بطاقة QR' : 'Badge QR'}
+                </span>
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-cyan-300/25 text-[11px] font-bold text-cyan-200">
+                  <Timer size={12} className="text-cyan-400" />
+                  {lang === 'ar' ? 'الكرونو' : 'Chronos'}
+                </span>
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-cyan-300/25 text-[11px] font-bold text-cyan-200">
+                  <CreditCard size={12} className="text-cyan-400" />
+                  {lang === 'ar' ? 'الاشتراكات' : 'Cotisations'}
+                </span>
+              </div>
             </div>
 
-            <form onSubmit={handleLogin} className="space-y-5">
+            <form onSubmit={handleLogin} className="space-y-3.5 sm:space-y-4">
               {/* Identifiant */}
               <div>
-                <label className="block text-xs font-bold text-slate-300 mb-2 uppercase tracking-wider">
+                <label className="block text-[11px] font-bold text-cyan-100/90 mb-1.5 uppercase tracking-wider">
                   {t.identifiantLabel}
                 </label>
                 <div className="relative">
-                  <div className={`absolute inset-y-0 ${lang === 'ar' ? 'right-0 pr-3.5' : 'left-0 pl-3.5'} flex items-center pointer-events-none text-slate-400`}>
+                  <div
+                    className={`absolute inset-y-0 ${lang === 'ar' ? 'right-0 pr-3.5' : 'left-0 pl-3.5'} flex items-center pointer-events-none text-cyan-400`}
+                  >
                     <User size={18} />
                   </div>
                   <input
                     type="text"
                     required
+                    autoComplete="username"
                     placeholder={t.identifiantPlaceholder}
                     value={loginData.identifiant}
-                    onChange={(e) => setLoginData(prev => ({ ...prev, identifiant: e.target.value }))}
-                    className={`w-full ${lang === 'ar' ? 'pr-11 pl-4' : 'pl-11 pr-4'} py-3.5 rounded-xl bg-slate-900/80 border border-slate-700/80 text-white placeholder-slate-500 text-sm font-medium focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/30 transition-all`}
+                    onChange={(e) => setLoginData((prev) => ({ ...prev, identifiant: e.target.value }))}
+                    className={`w-full min-h-[48px] ${lang === 'ar' ? 'pr-11 pl-4' : 'pl-11 pr-4'} py-3 rounded-2xl bg-slate-950/65 border border-cyan-400/25 text-white placeholder-slate-400 text-sm font-semibold focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/30 transition-all`}
                   />
                 </div>
               </div>
 
-              {/* Date de naissance */}
+              {/* Date de naissance numérique auto-formatée JJ/MM/AAAA (pavé numérique Android) */}
               <div>
-                <label className="block text-xs font-bold text-slate-300 mb-2 uppercase tracking-wider">
-                  {t.pinLabel}
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label className="block text-[11px] font-bold text-cyan-100/90 uppercase tracking-wider">
+                    {t.pinLabel}
+                  </label>
+                  <span className="text-[10px] font-semibold text-cyan-300/80">
+                    {lang === 'ar' ? 'مثال: 15/06/2016' : 'Format JJ/MM/AAAA'}
+                  </span>
+                </div>
                 <div className="relative">
-                  <div className={`absolute inset-y-0 ${lang === 'ar' ? 'right-0 pr-3.5' : 'left-0 pl-3.5'} flex items-center pointer-events-none text-slate-400`}>
+                  <div
+                    className={`absolute inset-y-0 ${lang === 'ar' ? 'right-0 pr-3.5' : 'left-0 pl-3.5'} flex items-center pointer-events-none text-cyan-400`}
+                  >
                     <Calendar size={18} />
                   </div>
                   <input
-                    type="date"
+                    type="tel"
+                    inputMode="numeric"
+                    autoComplete="bday"
                     required
-                    value={loginData.date_naissance}
-                    onChange={(e) => setLoginData(prev => ({ ...prev, date_naissance: e.target.value }))}
-                    className={`w-full ${lang === 'ar' ? 'pr-11 pl-4' : 'pl-11 pr-4'} py-3.5 rounded-xl bg-slate-900/80 border border-slate-700/80 text-white text-sm font-medium focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/30 transition-all`}
+                    maxLength={10}
+                    placeholder="15/06/2016"
+                    value={loginData.dateDisplay}
+                    onChange={(e) => {
+                      const formatted = formatBirthDateInput(e.target.value);
+                      setLoginData((prev) => ({ ...prev, dateDisplay: formatted }));
+                    }}
+                    className={`w-full min-h-[48px] ${lang === 'ar' ? 'pr-11 pl-10' : 'pl-11 pr-10'} py-3 rounded-2xl bg-slate-950/65 border text-white placeholder-slate-500 text-sm font-mono font-bold tracking-wider focus:outline-none focus:ring-2 transition-all ${
+                      isDateValid
+                        ? 'border-emerald-400/60 focus:border-emerald-400 focus:ring-emerald-400/25'
+                        : 'border-cyan-400/25 focus:border-cyan-400 focus:ring-cyan-400/30'
+                    }`}
                   />
+                  {isDateValid && (
+                    <span
+                      className={`absolute inset-y-0 ${lang === 'ar' ? 'left-3' : 'right-3'} flex items-center text-emerald-400 pointer-events-none`}
+                    >
+                      <Check size={17} />
+                    </span>
+                  )}
                 </div>
               </div>
 
-              {/* Submit CTA */}
+              {/* Case "Mémoriser mon appareil" (activée par défaut) */}
+              <button
+                type="button"
+                onClick={() => {
+                  hapticTap();
+                  setRememberDevice((v) => !v);
+                }}
+                className="w-full min-h-[44px] px-3 py-2 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-between gap-2 text-left cursor-pointer transition"
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className={`w-5 h-5 rounded-md flex items-center justify-center border shrink-0 transition ${
+                      rememberDevice
+                        ? 'bg-cyan-400 border-cyan-300 text-slate-950'
+                        : 'bg-slate-900 border-slate-600 text-transparent'
+                    }`}
+                  >
+                    <Check size={13} strokeWidth={3} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="text-xs font-extrabold text-white block leading-tight">
+                      {lang === 'ar' ? 'تذكر هذا الجهاز (QR فوري)' : 'Mémoriser mon appareil'}
+                    </span>
+                    <span className="text-[10px] text-cyan-200/75 block leading-tight mt-0.5 truncate">
+                      {lang === 'ar'
+                        ? 'البقاء متصلاً لإظهار بطاقة QR بلمسة واحدة'
+                        : 'Rester connecté pour ouvrir votre QR Pass en 1 tap'}
+                    </span>
+                  </span>
+                </span>
+                <Smartphone size={16} className="text-cyan-400 shrink-0" />
+              </button>
+
+              {/* Bouton CTA Réactif avec Ripple & état de chargement aquatique */}
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-4 px-6 rounded-xl font-extrabold text-sm text-white flex items-center justify-center gap-2 transition-all hover:scale-[1.01] active:scale-[0.99] shadow-lg disabled:opacity-60 cursor-pointer"
+                onPointerDown={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setBtnRipple({
+                    id: Date.now(),
+                    x: e.clientX - rect.left,
+                    y: e.clientY - rect.top,
+                  });
+                }}
+                className="relative overflow-hidden w-full min-h-[52px] py-3.5 px-6 rounded-2xl font-black text-sm sm:text-base text-slate-950 flex items-center justify-center gap-2 transition-transform active:scale-[0.98] shadow-xl disabled:opacity-70 cursor-pointer border-0"
                 style={{
-                  background: 'linear-gradient(135deg, #0284c7 0%, #0ea5e9 50%, #38bdf8 100%)',
-                  boxShadow: '0 10px 25px -5px rgba(14, 165, 233, 0.45)'
+                  background: 'linear-gradient(135deg, #22d3ee 0%, #06b6d4 50%, #0ea5e9 100%)',
+                  boxShadow: '0 12px 28px -6px rgba(6, 182, 212, 0.5)',
                 }}
               >
+                {btnRipple && (
+                  <motion.span
+                    key={btnRipple.id}
+                    initial={{ scale: 0, opacity: 0.5 }}
+                    animate={{ scale: 4.5, opacity: 0 }}
+                    transition={{ duration: 0.55, ease: 'easeOut' }}
+                    onAnimationComplete={() => setBtnRipple(null)}
+                    style={{
+                      position: 'absolute',
+                      left: btnRipple.x - 40,
+                      top: btnRipple.y - 40,
+                      width: 80,
+                      height: 80,
+                      borderRadius: '9999px',
+                      background: 'rgba(255, 255, 255, 0.55)',
+                      pointerEvents: 'none',
+                    }}
+                  />
+                )}
+
                 {loading ? (
                   <>
-                    <RefreshCw size={18} className="animate-spin" />
-                    <span>{lang === 'ar' ? 'جارٍ التحقق...' : 'Vérification en cours...'}</span>
+                    <motion.span
+                      animate={{ rotate: [0, 10, -10, 0] }}
+                      transition={{ duration: 0.9, repeat: Infinity }}
+                      className="inline-flex"
+                    >
+                      <Waves size={19} />
+                    </motion.span>
+                    <RefreshCw size={16} className="animate-spin" />
+                    <span>{lang === 'ar' ? 'جارٍ الدخول...' : 'Connexion au bassin...'}</span>
                   </>
                 ) : (
                   <>
@@ -680,25 +899,24 @@ export default function MemberPortal() {
               </button>
             </form>
 
-            {/* Assistance WhatsApp */}
-            <div className="mt-8 pt-6 border-t border-slate-800 text-center">
-              <p className="text-xs text-slate-400 mb-2">{t.supportHelp}</p>
-              <a 
+            {/* Bouton WhatsApp secondaire ergonomique (hauteur >= 48px) */}
+            <div className="mt-5 pt-4 border-t border-cyan-400/20">
+              <a
                 href={whatsappLoginHelpLink}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 text-xs font-extrabold text-emerald-400 hover:text-emerald-300 transition-colors"
+                className="min-h-[48px] w-full px-4 py-2.5 rounded-2xl border border-emerald-400/45 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 font-bold text-xs flex items-center justify-center gap-2 transition no-underline active:scale-[0.98]"
               >
-                <Phone size={14} />
+                <MessageCircle size={16} className="text-emerald-400 shrink-0" />
                 <span>{t.contactAdmin}</span>
               </a>
             </div>
-          </div>
+          </motion.div>
         </main>
 
-        {/* Footer */}
-        <footer className="relative z-10 p-4 text-center text-xs text-slate-500">
-          Ovia Sport Aquatic Center © {new Date().getFullYear()} · Tous droits réservés
+        {/* Footer discret */}
+        <footer className="relative z-10 px-4 py-3 text-center text-[11px] text-cyan-200/55">
+          Ovia Sport Aquatic Club © {new Date().getFullYear()}
         </footer>
       </div>
     );
@@ -1649,9 +1867,7 @@ export default function MemberPortal() {
             groupName={groupInfo.nom}
             onSessionUpdated={(updated) => {
               setSession(updated);
-              try {
-                localStorage.setItem('member_session', JSON.stringify(updated));
-              } catch {}
+              persistMemberSession(updated);
             }}
           />
         )}
