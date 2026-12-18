@@ -21,6 +21,7 @@ import {
   saveAthleteStoredPerformances
 } from '../../utils/swimmingCategories';
 import { hapticSuccess, hapticTap, acquireWakeLock, releaseWakeLock } from '../../utils/nativeBridge';
+import { emitAthletesUpdated } from '../../hooks/useAthletes';
 
 export default function PoolsideCoachMode({
   groupes = [],
@@ -77,13 +78,25 @@ export default function PoolsideCoachMode({
         athlete_id: athlete.id,
         date_scan: new Date().toISOString()
       }]);
-      if (error) throw error;
+      if (error) {
+        if (error.code === '23505') {
+          setPresentTodayIds(prev => {
+            const next = new Set(prev);
+            next.add(athlete.id);
+            return next;
+          });
+          toast('Déjà pointé présent aujourd\'hui', { icon: '✅' });
+          return;
+        }
+        throw error;
+      }
 
       setPresentTodayIds(prev => {
         const next = new Set(prev);
         next.add(athlete.id);
         return next;
       });
+      emitAthletesUpdated();
       hapticSuccess();
       toast.success(`${athlete.prenom} ${athlete.nom?.toUpperCase()} — Présent !`, { icon: '🏊‍♂️', duration: 1800 });
     } catch (err) {

@@ -6,9 +6,9 @@
  * opérations Supabase au service layer (athletes.service.js).
  */
 
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import toast from 'react-hot-toast';
-import { STORAGE_KEYS, DEFAULT_COTISATION_MONTANT, COTISATION_VALIDITY_DAYS } from '../config/constants';
+import { STORAGE_KEYS, DEFAULT_COTISATION_MONTANT, COTISATION_VALIDITY_DAYS, APP_EVENTS } from '../config/constants';
 import {
   fetchActiveAthletes,
   fetchArchivedAthletes as fetchArchivedService,
@@ -24,7 +24,7 @@ import {
   bulkUpdateGroup as bulkUpdateGroupService,
 } from '../services/athletes.service';
 import { createCotisation, bulkCreateCotisations, resetPresences, bulkResetPresences } from '../services/finances.service';
-import { supabase } from '../supabaseClient';
+import { invalidateDashboardCache } from '../services/dashboard.service';
 
 // ── Cache mémoire SWR partagé entre tous les modules (Athlètes, Assurances, Chronos, Alertes) ──
 const ATHLETES_CACHE_TTL_MS = 25_000;
@@ -51,6 +51,18 @@ function readInitialAthletes() {
 
 export function invalidateAthletesCache() {
   memoryAthletesTs = 0;
+}
+
+/**
+ * Invalide les caches Athlètes & Dashboard et notifie les vues montées
+ * (ex: après un pointage dans le Drawer, Scanner, Finances ou Appel Coach).
+ */
+export function emitAthletesUpdated() {
+  memoryAthletesTs = 0;
+  invalidateDashboardCache();
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(APP_EVENTS.ATHLETES_UPDATED));
+  }
 }
 
 export function useAthletes() {
@@ -140,6 +152,17 @@ export function useAthletes() {
       setIsRefreshing(false);
     }
   }, []);
+
+  // Synchronisation réactive lorsqu'un autre module (Drawer, Finances, Appel Coach) modifie les présences/cotisations
+  useEffect(() => {
+    const onUpdated = () => {
+      if (athletesCountRef.current > 0) {
+        fetchAthletes(false, { force: true });
+      }
+    };
+    window.addEventListener(APP_EVENTS.ATHLETES_UPDATED, onUpdated);
+    return () => window.removeEventListener(APP_EVENTS.ATHLETES_UPDATED, onUpdated);
+  }, [fetchAthletes]);
 
   const fetchAllAthletes = useCallback(() => fetchAthletes(true), [fetchAthletes]);
 
@@ -410,6 +433,7 @@ export function useAthletes() {
         await updateAccessStatus(athleteId, 'SUSPENDUE');
         patchAthleteAccess(athleteId, 'SUSPENDUE');
         toast.dismiss(toastId);
+        invalidateDashboardCache();
         toast.success('Smart Access : Accès bloqué');
         return true;
       }
@@ -453,6 +477,7 @@ export function useAthletes() {
         });
 
         toast.dismiss(toastId);
+        invalidateDashboardCache();
         toast.success('Smart Access : Accès autorisé ✓');
         return true;
       }
@@ -477,21 +502,21 @@ export function useAthletes() {
         });
 
         toast.dismiss(toastId);
+        invalidateDashboardCache();
         toast.success('Quota réinitialisé : 0/8 séances consommées (8/8 disponibles) !');
         return true;
       }
 
       if (action === 'TOLERANCE') {
         await updateAccessStatus(athleteId, 'ACTIVE');
-
         if (options.adjustPresences) {
           await resetPresences(athleteId);
-          await supabase.from('presences').insert([{ athlete_id: athleteId }]);
         }
 
-        await fetchAthletes();
+        invalidateDashboardCache();
+        await fetchAthletes(false, { force: true });
         toast.dismiss(toastId);
-        toast.success("Smart Access : Tolérance d'essai accordée");
+        toast.success("Smart Access : Tolérance d'essai (2 séances) activée");
         return true;
       }
 

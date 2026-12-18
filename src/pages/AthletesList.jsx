@@ -11,7 +11,8 @@ import WhatsAppCommModal from '../components/WhatsAppCommModal';
 import AthletePerformancesModal from '../components/AthletePerformancesModal';
 import ConfirmModal from '../components/ConfirmModal';
 import { detectSiblingGroups } from '../utils/swimmingCategories';
-import { getCotisationStatus, getSmartAccess } from '../utils/athleteHelpers';
+import { getCotisationStatus, getSmartAccess, getCyclePresencesCount } from '../utils/athleteHelpers';
+import { DEFAULT_SESSION_QUOTA } from '../config/constants';
 import { generateBadgeSheetPDF } from '../utils/badgeSheetPdfGenerator';
 import { generateOfficialRegistrationFormPdf } from '../utils/registrationFormPdfGenerator';
 import toast from 'react-hot-toast';
@@ -101,7 +102,7 @@ export default function AthletesList() {
       !athlete.photo ||
       (!athlete.has_certificat_medical && !athlete.certificat_medical && !athlete.certificat_medical_valide) ||
       (!athlete.has_extrait_naissance && !athlete.extrait_naissance);
-    const cotis = getCotisationStatus(athlete.cotisations, athlete.cartes_acces?.statut);
+    const cotis = getCotisationStatus(athlete.cotisations, athlete.cartes_acces);
     const tpl = cotis.type !== 'paid'
       ? 'relance_cotisation'
       : hasMissingDocs
@@ -297,7 +298,7 @@ export default function AthletesList() {
 
         toast.success(`${importedCount} athlètes importés avec succès. ${skippedCount > 0 ? `(${skippedCount} doublons ignorés)` : ''}`, { id: toastId });
         if (fileInputRef.current) fileInputRef.current.value = '';
-        fetchAthletes();
+        fetchAthletes(false, { force: true });
       },
       error: (error) => {
         console.error("Parse error:", error);
@@ -369,13 +370,14 @@ export default function AthletesList() {
       else if (accessFilter === 'essai') matchesAccess = smartAccess.code === 'TOLERANCE';
       else if (accessFilter === 'bloque') matchesAccess = smartAccess.code === 'BLOQUE';
 
-      // Cotisation
-      const cotisInfo = getCotisationStatus(athlete.cotisations, athlete.cartes_acces?.statut);
-      const presenceCount = Array.isArray(athlete.presences) ? athlete.presences.length : 0;
+      // Cotisation & Quota du cycle courant (respecte quota_reset_at)
+      const cotisInfo = getCotisationStatus(athlete.cotisations, athlete.cartes_acces);
+      const cyclePresenceCount = getCyclePresencesCount(athlete);
+      const maxSessions = DEFAULT_SESSION_QUOTA || 8;
       let matchesCotisation = true;
       if (cotisationFilter === 'paye') matchesCotisation = cotisInfo.type === 'paid';
-      else if (cotisationFilter === 'attente') matchesCotisation = cotisInfo.type === 'pending';
-      else if (cotisationFilter === 'epuise') matchesCotisation = presenceCount >= 8;
+      else if (cotisationFilter === 'attente') matchesCotisation = cotisInfo.type === 'pending' || cotisInfo.type === 'expired';
+      else if (cotisationFilter === 'epuise') matchesCotisation = cyclePresenceCount >= maxSessions;
 
       // Sexe
       const sexe = (athlete.sexe || '').trim().toUpperCase();
@@ -444,7 +446,7 @@ export default function AthletesList() {
 
   // Statistiques KPI Directeur Sportif
   const totalActifs = athletes.length;
-  const payeCount = athletes.filter(a => getCotisationStatus(a.cotisations, a.cartes_acces?.statut).type === 'paid').length;
+  const payeCount = athletes.filter(a => getCotisationStatus(a.cotisations, a.cartes_acces).type === 'paid').length;
   const enAttenteCount = totalActifs - payeCount;
   const autorisesAccessCount = athletes.filter(a => getSmartAccess(a).code === 'AUTORISE').length;
   const essaiAccessCount = athletes.filter(a => getSmartAccess(a).code === 'TOLERANCE').length;
@@ -1130,7 +1132,7 @@ export default function AthletesList() {
           setWhatsappTargets((prev) =>
             prev.map((a) => (a.id === athleteId ? { ...a, telephone: newPhone } : a))
           );
-          fetchAthletes();
+          fetchAthletes(false, { force: true });
         }}
       />
 
@@ -1142,7 +1144,7 @@ export default function AthletesList() {
         groupes={groupes}
         onComplete={() => {
           setSelectedAthletes([]);
-          fetchAthletes();
+          fetchAthletes(false, { force: true });
         }}
       />
 
@@ -1152,7 +1154,7 @@ export default function AthletesList() {
         selectedAthletes={selectedAthletes}
         onComplete={() => {
           setSelectedAthletes([]);
-          fetchAthletes();
+          fetchAthletes(false, { force: true });
         }}
       />
 
@@ -1201,7 +1203,7 @@ export default function AthletesList() {
           if (athleteToRestore) {
             await restoreAthlete(athleteToRestore.id);
             setAthleteToRestore(null);
-            fetchAthletes();
+            fetchAthletes(false, { force: true });
             fetchArchivedAthletes();
           }
         }}

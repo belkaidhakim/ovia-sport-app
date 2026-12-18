@@ -10,7 +10,10 @@ import {
 import BadgeGenerator from '../components/BadgeGenerator';
 import { soundController } from '../utils/audioFeedback';
 import { calculateInsuranceStatus } from '../hooks/useAssurances';
-import { getCyclePresencesCount } from '../utils/athleteHelpers';
+import { evaluateAthleteAccess } from '../utils/athleteHelpers';
+import { invalidateAthletesCache } from '../hooks/useAthletes';
+import { invalidateDashboardCache } from '../services/dashboard.service';
+import { DEFAULT_SESSION_QUOTA } from '../config/constants';
 import { useAuth } from '../contexts/AuthContext';
 import { hapticSuccess, hapticWarning, hapticError, hapticTap, acquireWakeLock, releaseWakeLock } from '../utils/nativeBridge';
 import toast from 'react-hot-toast';
@@ -128,6 +131,15 @@ export default function Scanner() {
       if (!res.error && res.data) {
         localStorage.setItem(ATHLETES_CACHE_KEY, JSON.stringify(res.data));
       }
+
+      // Synchronise également les assurances pour ne pas afficher faussement "Non couverte" sur le téléphone borne
+      const { data: assData, error: assErr } = await supabase
+        .from('assurances')
+        .select('*')
+        .order('date_fin', { ascending: false });
+      if (!assErr && Array.isArray(assData)) {
+        localStorage.setItem('ovia_assurances_data', JSON.stringify(assData));
+      }
     } catch (e) {
       console.warn('Cache update failed:', e);
     }
@@ -160,6 +172,8 @@ export default function Scanner() {
 
     saveOfflineQueue(remainingQueue);
     if (successCount > 0) {
+      invalidateAthletesCache();
+      invalidateDashboardCache();
       toast.success(`${successCount} pointage(s) synchronisé(s) avec succès !`, { id: toastId });
     } else {
       toast.dismiss(toastId);
@@ -294,51 +308,33 @@ export default function Scanner() {
         hapticError();
         setAthleteData({ error: 'Membre introuvable ou QR code invalide.' });
       } else {
-        const presencesCount = getCyclePresencesCount(athlete);
-        const remainingSessions = Math.max(0, 8 - presencesCount);
-        const cardStatut = athlete.cartes_acces?.statut || (Array.isArray(athlete.cartes_acces) && athlete.cartes_acces[0]?.statut) || 'ACTIVE';
-        
-        const validCotis = (athlete.cotisations || []).filter(c => c?.periode_couverte_fin && !isNaN(new Date(c.periode_couverte_fin).getTime()));
-        const sortedCotis = [...validCotis].sort((a, b) => new Date(b.periode_couverte_fin) - new Date(a.periode_couverte_fin));
-        const isCotisPaid = sortedCotis[0] && new Date(sortedCotis[0].periode_couverte_fin) >= new Date();
-
-        let accessState = 'AUTORISE'; // 'AUTORISE' | 'TOLERANCE' | 'BLOQUE' | 'QUOTA_EXCEDE'
-        let blockReason = '';
+        const evalResult = evaluateAthleteAccess(athlete);
+        const presencesCount = evalResult.presencesCount;
+        const maxSessions = evalResult.maxSessions || DEFAULT_SESSION_QUOTA || 8;
+        const remainingSessions = evalResult.remainingSessions;
+        const accessState = evalResult.scannerState; // 'AUTORISE' | 'TOLERANCE' | 'BLOQUE' | 'QUOTA_EXCEDE'
+        const blockReason = evalResult.blockReason;
         let alreadyScanned = false;
+        let presenceRecorded = false;
 
-        // ÉVALUATION DES RÈGLES MÉTIER STRICTES (PHASE 2)
-        if (cardStatut === 'SUSPENDUE' || cardStatut === 'BLOQUE') {
-          accessState = 'BLOQUE';
-          blockReason = "Carte suspendue par l'administration";
-        } else if (presencesCount >= 8) {
-          accessState = 'QUOTA_EXCEDE';
-          blockReason = 'Forfait épuisé (8/8 séances effectuées) - Renouvellement requis';
-          
-          // Mise à jour automatique de la carte en SUSPENDUE pour renouvellement
-          if (navigator.onLine) {
-            supabase
-              .from('cartes_acces')
-              .update({ statut: 'SUSPENDUE' })
-              .eq('athlete_id', athlete.id)
-              .catch(() => {});
-          }
-        } else if (!isCotisPaid) {
-          if (presencesCount <= 2) {
-            accessState = 'TOLERANCE';
-          } else {
-            accessState = 'BLOQUE';
-            blockReason = 'Cotisation impayée (Délai de tolérance dépassé)';
-          }
+        // Mise à jour automatique de la carte en SUSPENDUE uniquement en mode pointage réel quand quota 8/8 atteint
+        if (accessState === 'QUOTA_EXCEDE' && scanMode === 'pointage' && navigator.onLine) {
+          supabase
+            .from('cartes_acces')
+            .update({ statut: 'SUSPENDUE' })
+            .eq('athlete_id', athlete.id)
+            .catch(() => {});
         }
 
-        // ENREGISTREMENT DE LA PRÉSENCE SI AUTORISÉ OU TOLÉRÉ
+        // ENREGISTREMENT DE LA PRÉSENCE SI AUTORISÉ OU TOLÉRÉ (en mode pointage)
         if (accessState === 'AUTORISE' || accessState === 'TOLERANCE') {
           if (scanMode === 'pointage') {
+            const scanIso = new Date().toISOString();
             if (navigator.onLine) {
               const { error: insertError } = await supabase
                 .from('presences')
-                .insert([{ athlete_id: athlete.id }]);
-              
+                .insert([{ athlete_id: athlete.id, date_scan: scanIso }]);
+
               if (insertError) {
                 if (insertError.code === '23505') {
                   alreadyScanned = true;
@@ -346,6 +342,7 @@ export default function Scanner() {
                   toast.error("Erreur d'enregistrement: " + insertError.message);
                 }
               } else {
+                presenceRecorded = true;
                 setEntryCount(prev => prev + 1);
               }
             } else {
@@ -353,11 +350,32 @@ export default function Scanner() {
                 athlete_id: athlete.id,
                 nom: athlete.nom,
                 prenom: athlete.prenom,
-                date: new Date().toISOString()
+                date: scanIso
               };
               const updatedQueue = [...offlineQueue, newQueueItem];
               saveOfflineQueue(updatedQueue);
+              presenceRecorded = true;
               setEntryCount(prev => prev + 1);
+            }
+
+            // Met à jour le cache local & invalide le cache Admin/Dashboard immédiatement
+            if (presenceRecorded) {
+              invalidateAthletesCache();
+              invalidateDashboardCache();
+              try {
+                const cached = JSON.parse(localStorage.getItem(ATHLETES_CACHE_KEY) || '[]');
+                const updatedCache = cached.map((item) =>
+                  item.id === athlete.id
+                    ? {
+                        ...item,
+                        presences: [...(item.presences || []), { id: `local-${Date.now()}`, date_scan: scanIso }],
+                      }
+                    : item
+                );
+                localStorage.setItem(ATHLETES_CACHE_KEY, JSON.stringify(updatedCache));
+              } catch {
+                // ignore cache sync error
+              }
             }
           }
 
@@ -381,16 +399,24 @@ export default function Scanner() {
         }
 
         const storedAssurances = JSON.parse(localStorage.getItem('ovia_assurances_data') || '[]');
-        const athleteAssurance = storedAssurances.find(a => a.athlete_id === athlete.id);
+        const matchingAssurances = storedAssurances
+          .filter(a => String(a.athlete_id) === String(athlete.id))
+          .sort((a, b) => new Date(b.date_fin || 0) - new Date(a.date_fin || 0));
+        const athleteAssurance = matchingAssurances[0] || null;
         const insuranceStatus = calculateInsuranceStatus(athleteAssurance);
 
-        setAthleteData({ 
-          ...athlete, 
-          alreadyScanned, 
-          accessState, 
-          blockReason, 
-          presencesCount,
-          remainingSessions,
+        const nextConsumed = presenceRecorded ? presencesCount + 1 : presencesCount;
+        const nextRemaining = presenceRecorded ? Math.max(0, remainingSessions - 1) : remainingSessions;
+
+        setAthleteData({
+          ...athlete,
+          alreadyScanned,
+          presenceRecorded,
+          accessState,
+          blockReason,
+          presencesCount: nextConsumed,
+          remainingSessions: nextRemaining,
+          maxSessions,
           athleteAssurance,
           insuranceStatus
         });
@@ -487,6 +513,8 @@ export default function Scanner() {
                     toast.loading("Validation d'accès exceptionnelle...", { id: 'renew-scan' });
                     await supabase.from('cartes_acces').update({ statut: 'ACTIVE' }).eq('athlete_id', athleteData.id);
                     await supabase.from('presences').insert([{ athlete_id: athleteData.id }]);
+                    invalidateAthletesCache();
+                    invalidateDashboardCache();
                     if (soundEnabled) soundController.playSuccess();
                     toast.success("Séance exceptionnelle accordée !", { id: 'renew-scan' });
                     handleReset();
@@ -515,11 +543,11 @@ export default function Scanner() {
 
             {alreadyScanned ? (
               <div className="px-4 py-1 rounded-full text-xs sm:text-sm font-extrabold mb-2 text-white" style={{ backgroundColor: 'rgba(245, 158, 11, 0.95)' }}>
-                ⚠️ DÉJÀ POINTÉ AUJOURD'HUI
+                ⚠️ DÉJÀ POINTÉ AUJOURD&apos;HUI ({presencesCount}/{athleteData.maxSessions || 8})
               </div>
             ) : (
               <div className="px-4 py-1 rounded-full text-xs sm:text-sm font-extrabold mb-2 text-white" style={{ backgroundColor: 'rgba(0,0,0,0.3)' }}>
-                🏊 Séances restantes : {Math.max(0, remainingSessions - 1)}/8
+                🏊 Séances restantes : {remainingSessions}/{athleteData.maxSessions || 8}
               </div>
             )}
 
@@ -574,7 +602,9 @@ export default function Scanner() {
             </h2>
 
             <div className="px-4 py-1 rounded-full text-xs sm:text-sm font-extrabold mb-2 text-white" style={{ backgroundColor: 'rgba(0,0,0,0.3)' }}>
-              🟠 Séance d'essai {presencesCount + 1}/2 • Cotisation en attente
+              {alreadyScanned
+                ? `⚠️ Déjà pointé (${presencesCount}/2 essais utilisés)`
+                : `🟠 Séance d'essai ${Math.min(2, presencesCount)}/2 • Cotisation en attente`}
             </div>
 
             {/* Badge Statut Assurance */}
@@ -652,6 +682,8 @@ export default function Scanner() {
                   toast.loading("Déblocage d'accès en cours...", { id: 'unblock-scan' });
                   await supabase.from('cartes_acces').update({ statut: 'ACTIVE' }).eq('athlete_id', athleteData.id);
                   await supabase.from('presences').insert([{ athlete_id: athleteData.id }]);
+                  invalidateAthletesCache();
+                  invalidateDashboardCache();
                   if (soundEnabled) soundController.playSuccess();
                   toast.success("Passage exceptionnel accordé !", { id: 'unblock-scan' });
                   handleReset();

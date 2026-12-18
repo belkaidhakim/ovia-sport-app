@@ -11,6 +11,8 @@ import { Card, Button, PageHeader } from '../components/ui';
 import { generateMonthlyReportPDF } from '../utils/pdfHelpers';
 import { generatePDFReceipt } from '../utils/receiptGenerator';
 import { detectSiblingGroups } from '../utils/swimmingCategories';
+import { isDateCoveredToday } from '../utils/athleteHelpers';
+import { emitAthletesUpdated } from '../hooks/useAthletes';
 import { logFinancialAudit, fetchFinancialAuditLogs } from '../services/audit.service';
 import { useTheme } from '../contexts/ThemeContext';
 
@@ -158,6 +160,7 @@ export default function FinancialDashboard() {
   };
   const initialFormState = { athlete_id: '', montant_paye: '', mode_paiement: 'Espèces', periode_couverte_fin: getDefaultFinDate() };
   const [formData, setFormData] = useState(initialFormState);
+  const [resetQuotaOnPay, setResetQuotaOnPay] = useState(true);
   
   const [showDepenseForm, setShowDepenseForm] = useState(false);
   const [editingDepenseId, setEditingDepenseId] = useState(null);
@@ -195,8 +198,9 @@ export default function FinancialDashboard() {
           paymentMode: formData.mode_paiement
         });
         await fetchCotisations();
+        emitAthletesUpdated();
       } else {
-        await addCotisation(formData);
+        await addCotisation(formData, { resetQuota: resetQuotaOnPay });
         await logFinancialAudit({
           userId: user?.id,
           userEmail: user?.email,
@@ -389,7 +393,6 @@ export default function FinancialDashboard() {
   }, [filteredCotisations, filteredDepenses, totalAdhesion]);
 
   const expiredList = useMemo(() => {
-    const now = new Date();
     const lastCotisMap = new Map();
     cotisations.forEach(c => {
       if (c.athlete_id && c.periode_couverte_fin) {
@@ -403,7 +406,7 @@ export default function FinancialDashboard() {
 
     const list = [];
     lastCotisMap.forEach((c) => {
-      if (new Date(c.periode_couverte_fin) < now) {
+      if (!isDateCoveredToday(c.periode_couverte_fin)) {
         const athlete = athletes.find(a => a.id === c.athlete_id);
         if (athlete) {
           list.push({ 
@@ -731,6 +734,8 @@ export default function FinancialDashboard() {
         fraisInscription={fraisInscription}
         cotisationAdhesion={cotisationAdhesion}
         totalAdhesion={totalAdhesion}
+        resetQuota={resetQuotaOnPay}
+        setResetQuota={setResetQuotaOnPay}
       />
 
       <DepenseModal 

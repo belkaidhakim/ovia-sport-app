@@ -45,13 +45,17 @@ export async function createCotisation({ athleteId, montant, modePaiement, perio
   const fin = periodeFin || new Date(now.getTime() + COTISATION_VALIDITY_DAYS * 86_400_000)
     .toISOString().split('T')[0];
 
-  return supabase.from('cotisations').insert([{
-    athlete_id: athleteId,
-    montant_paye: Number(montant) || DEFAULT_COTISATION_MONTANT,
-    mode_paiement: modePaiement || 'Espèces',
-    date_paiement: now.toISOString().split('T')[0],
-    periode_couverte_fin: fin,
-  }]);
+  return supabase
+    .from('cotisations')
+    .insert([{
+      athlete_id: athleteId,
+      montant_paye: Number(montant) || DEFAULT_COTISATION_MONTANT,
+      mode_paiement: modePaiement || 'Espèces',
+      date_paiement: now.toISOString().split('T')[0],
+      periode_couverte_fin: fin,
+    }])
+    .select()
+    .maybeSingle();
 }
 
 /**

@@ -7,6 +7,7 @@
  */
 
 import { supabase } from '../supabaseClient';
+import { evaluateAthleteAccess, isDateCoveredToday } from '../utils/athleteHelpers';
 
 const JOURS_FR = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
@@ -20,6 +21,15 @@ const parseHoraires = (horairesText) => {
 };
 
 const DASHBOARD_ATHLETE_SELECT = `
+  id, nom, prenom, sexe, date_naissance, telephone, groupe, groupe_id,
+  est_actif, date_inscription, certificat_medical_valide,
+  cartes_acces(statut, date_dernier_paiement, quota_reset_at),
+  cotisations(montant_paye, date_paiement, periode_couverte_fin),
+  presences(date_scan),
+  groupes(id, nom, horaires)
+`;
+
+const DASHBOARD_ATHLETE_SELECT_LEGACY = `
   id, nom, prenom, sexe, date_naissance, telephone, groupe, groupe_id,
   est_actif, date_inscription, certificat_medical_valide,
   cartes_acces(statut, date_dernier_paiement),
@@ -70,12 +80,22 @@ export async function getDashboardOverview({ forceRefresh = false } = {}) {
       groupesRes,
       photoIdsRes,
       certIdsRes,
+      pricingRes,
     ] = await Promise.all([
       supabase
         .from('athletes')
         .select(DASHBOARD_ATHLETE_SELECT)
         .eq('est_actif', true)
-        .order('date_inscription', { ascending: false }),
+        .order('date_inscription', { ascending: false })
+        .then((res) =>
+          res.error && (res.error.code === '42703' || res.error.message?.includes('quota_reset_at'))
+            ? supabase
+                .from('athletes')
+                .select(DASHBOARD_ATHLETE_SELECT_LEGACY)
+                .eq('est_actif', true)
+                .order('date_inscription', { ascending: false })
+            : res
+        ),
       supabase
         .from('presences')
         .select('athlete_id')
@@ -99,6 +119,11 @@ export async function getDashboardOverview({ forceRefresh = false } = {}) {
         .eq('est_actif', true)
         .not('certificat_medical', 'is', null)
         .neq('certificat_medical', ''),
+      supabase
+        .from('club_settings')
+        .select('value')
+        .eq('key', 'cotisation_adhesion')
+        .maybeSingle(),
     ]);
 
     const { data: athletesData, error: athletesError } = athletesRes;
@@ -112,6 +137,8 @@ export async function getDashboardOverview({ forceRefresh = false } = {}) {
     const todayScans = todayScansRes.data;
     const weekScans = weekScansRes.data;
     const groupesData = groupesRes.data;
+    const parsedTarif = Number(pricingRes?.data?.value);
+    const tarifToUse = parsedTarif > 0 ? parsedTarif : 3000;
 
     let active = 0;
     let suspended = 0;
@@ -130,8 +157,9 @@ export async function getDashboardOverview({ forceRefresh = false } = {}) {
     (athletesData || []).forEach(athlete => {
       const rawCards = athlete.cartes_acces;
       const cardObj = Array.isArray(rawCards) ? rawCards[0] : rawCards;
-      const statut = cardObj?.statut || 'SUSPENDUE';
-      if (statut === 'ACTIVE') {
+      const statut = cardObj?.statut || 'ACTIVE';
+      const evalAccess = evaluateAthleteAccess(athlete);
+      if (evalAccess.code === 'AUTORISE' || evalAccess.code === 'TOLERANCE') {
         active++;
       } else {
         suspended++;
@@ -173,10 +201,7 @@ export async function getDashboardOverview({ forceRefresh = false } = {}) {
         });
       }
 
-      // Analyse des dates de cotisations
-      // Montant par défaut (la colonne `tarif` n'existe pas dans la table groupes)
-      const tarifToUse = 3000;
-
+      // Analyse des dates de cotisations (fin de journée locale inclusive)
       const validCotis = Array.isArray(athlete.cotisations)
         ? athlete.cotisations.filter(c => c && c.periode_couverte_fin && !isNaN(new Date(c.periode_couverte_fin).getTime()))
         : [];
@@ -185,17 +210,19 @@ export async function getDashboardOverview({ forceRefresh = false } = {}) {
         const sorted = [...validCotis].sort((a, b) => new Date(b.periode_couverte_fin) - new Date(a.periode_couverte_fin));
         const endDate = new Date(sorted[0].periode_couverte_fin);
         const endDateStr = isNaN(endDate.getTime()) ? '-' : endDate.toLocaleDateString('fr-FR');
+        const endDay = new Date(endDate);
+        endDay.setHours(23, 59, 59, 999);
 
-        if (endDate < now) {
-          const daysExpired = Math.max(1, Math.ceil((now - endDate) / (1000 * 60 * 60 * 24)));
+        if (!isDateCoveredToday(endDate)) {
+          const daysExpired = Math.max(1, Math.ceil((now - endDay) / (1000 * 60 * 60 * 24)));
           expiredList.push({
             ...athlete,
             endDateStr,
             daysExpired
           });
           missingRevenue += tarifToUse;
-        } else if (endDate >= now && endDate <= in7Days) {
-          const daysLeft = Math.max(0, Math.ceil((endDate - now) / (1000 * 60 * 60 * 24)));
+        } else if (endDay <= in7Days) {
+          const daysLeft = Math.max(0, Math.floor((endDay - now) / (1000 * 60 * 60 * 24)));
           expiringSoon.push({
             ...athlete,
             endDateStr,
@@ -209,23 +236,25 @@ export async function getDashboardOverview({ forceRefresh = false } = {}) {
           const payDate = new Date(lastPayment);
           const estEndDate = new Date(payDate.getTime() + 30 * 24 * 60 * 60 * 1000);
           const endDateStr = isNaN(estEndDate.getTime()) ? '-' : estEndDate.toLocaleDateString('fr-FR');
-          if (estEndDate < now) {
-            const daysExpired = Math.max(1, Math.ceil((now - estEndDate) / (1000 * 60 * 60 * 24)));
+          const estEndDay = new Date(estEndDate);
+          estEndDay.setHours(23, 59, 59, 999);
+          if (!isDateCoveredToday(estEndDate)) {
+            const daysExpired = Math.max(1, Math.ceil((now - estEndDay) / (1000 * 60 * 60 * 24)));
             expiredList.push({
               ...athlete,
               endDateStr,
               daysExpired
             });
             missingRevenue += tarifToUse;
-          } else if (estEndDate <= in7Days) {
-            const daysLeft = Math.max(0, Math.ceil((estEndDate - now) / (1000 * 60 * 60 * 24)));
+          } else if (estEndDay <= in7Days) {
+            const daysLeft = Math.max(0, Math.floor((estEndDay - now) / (1000 * 60 * 60 * 24)));
             expiringSoon.push({
               ...athlete,
               endDateStr,
               daysLeft
             });
           }
-        } else if (statut !== 'ACTIVE') {
+        } else if (statut !== 'ACTIVE' || evalAccess.code === 'BLOQUE') {
           expiredList.push({
             ...athlete,
             endDateStr: 'Non réglé',

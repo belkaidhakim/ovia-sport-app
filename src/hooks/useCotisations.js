@@ -1,5 +1,7 @@
 import { useState, useCallback } from 'react';
 import { supabase } from '../supabaseClient';
+import { resetPresences } from '../services/finances.service';
+import { emitAthletesUpdated } from './useAthletes';
 import toast from 'react-hot-toast';
 
 export function useCotisations() {
@@ -39,6 +41,7 @@ export function useCotisations() {
 
       if (error) throw error;
       setCotisations(prev => prev.filter(c => c.id !== id));
+      emitAthletesUpdated();
       toast.success("Paiement supprimé");
       return true;
     } catch (err) {
@@ -48,7 +51,7 @@ export function useCotisations() {
     }
   };
 
-  const addCotisation = async (cotisData) => {
+  const addCotisation = async (cotisData, { resetQuota = true } = {}) => {
     try {
       const { data, error } = await supabase
         .from('cotisations')
@@ -60,13 +63,21 @@ export function useCotisations() {
 
       if (error) throw error;
 
-      // Smart Access: Réactiver la carte d'accès de l'athlète automatiquement
+      // Smart Access : Réactiver la carte d'accès + réinitialiser le quota 0/8 si souhaité
       if (cotisData.athlete_id) {
         try {
           const datePay = cotisData.date_paiement || new Date().toISOString().split('T')[0];
+          const nowIso = new Date().toISOString();
+          if (resetQuota) {
+            await resetPresences(cotisData.athlete_id);
+          }
           await supabase
             .from('cartes_acces')
-            .update({ statut: 'ACTIVE', date_dernier_paiement: datePay })
+            .update({
+              statut: 'ACTIVE',
+              date_dernier_paiement: datePay,
+              ...(resetQuota ? { quota_reset_at: nowIso } : {}),
+            })
             .eq('athlete_id', cotisData.athlete_id);
         } catch (e) {
           console.warn('Carte acces update non-bloquant:', e);
@@ -78,7 +89,12 @@ export function useCotisations() {
       } else {
         await fetchCotisations();
       }
-      toast.success("Paiement enregistré");
+      emitAthletesUpdated();
+      toast.success(
+        resetQuota
+          ? "Paiement enregistré · Quota réinitialisé à 0/8 !"
+          : "Paiement enregistré"
+      );
       return true;
     } catch (err) {
       console.error('Erreur addCotisation:', err);

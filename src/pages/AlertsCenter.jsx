@@ -15,6 +15,7 @@ import {
 import { Link } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { useAthletes } from '../hooks/useAthletes';
+import { isDateCoveredToday } from '../utils/athleteHelpers';
 import { openWhatsAppChat } from '../utils/whatsappHelper';
 import { toast } from 'react-hot-toast';
 
@@ -73,8 +74,10 @@ export default function AlertsCenter() {
       const lastEndDate = sortedCotis[0]?.periode_couverte_fin ? new Date(sortedCotis[0].periode_couverte_fin) : null;
 
       if (lastEndDate) {
-        if (lastEndDate < now) {
-          const daysExpired = Math.max(1, Math.ceil((now - lastEndDate) / (1000 * 60 * 60 * 24)));
+        const endDay = new Date(lastEndDate);
+        endDay.setHours(23, 59, 59, 999);
+        if (!isDateCoveredToday(lastEndDate)) {
+          const daysExpired = Math.max(1, Math.ceil((now - endDay) / (1000 * 60 * 60 * 24)));
           cotis.push({
             id: `cotis-exp-${athlete.id}`,
             athleteId: athlete.id,
@@ -88,8 +91,8 @@ export default function AlertsCenter() {
             details: `Échéance le ${lastEndDate.toLocaleDateString('fr-FR')}`,
             date: lastEndDate
           });
-        } else if (lastEndDate <= in7Days) {
-          const daysLeft = Math.max(0, Math.ceil((lastEndDate - now) / (1000 * 60 * 60 * 24)));
+        } else if (endDay <= in7Days) {
+          const daysLeft = Math.max(0, Math.floor((endDay - now) / (1000 * 60 * 60 * 24)));
           cotis.push({
             id: `cotis-soon-${athlete.id}`,
             athleteId: athlete.id,

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { CreditCard } from 'lucide-react';
 import { calculateAge } from '../../utils/formatters';
 import { getSwimmingCategory } from '../../utils/swimmingCategories';
+import { evaluateAthleteAccess } from '../../utils/athleteHelpers';
 import { APP_EVENTS } from '../../config/constants';
 
 export default function DashboardAthletesTable({ athletes = [], groupStats = [] }) {
@@ -18,28 +19,8 @@ export default function DashboardAthletesTable({ athletes = [], groupStats = [] 
       const prenom = (a.prenom || '').toLowerCase();
       const matchesSearch = !q || nom.includes(q) || prenom.includes(q);
 
-      const card = Array.isArray(a.cartes_acces) ? a.cartes_acces[0] : a.cartes_acces;
-      const statut = card?.statut || 'SUSPENDUE';
-
-      // Calcul validité cotisation
-      const validCotisDates = Array.isArray(a.cotisations)
-        ? a.cotisations
-            .map(c => (c?.periode_couverte_fin ? new Date(c.periode_couverte_fin).getTime() : NaN))
-            .filter(t => !isNaN(t))
-        : [];
-
-      let isExpired = false;
-      if (validCotisDates.length > 0) {
-        if (Math.max(...validCotisDates) < Date.now()) isExpired = true;
-      } else if (card?.date_dernier_paiement) {
-        const payDate = new Date(card.date_dernier_paiement);
-        const estEndDate = new Date(payDate.getTime() + 30 * 24 * 60 * 60 * 1000);
-        if (!isNaN(estEndDate.getTime()) && estEndDate < new Date()) isExpired = true;
-      } else if (statut !== 'ACTIVE') {
-        isExpired = true;
-      }
-
-      const isBlocked = statut !== 'ACTIVE' || isExpired;
+      const evalAccess = evaluateAthleteAccess(a);
+      const isBlocked = evalAccess.code === 'BLOQUE';
 
       let matchesStatus = true;
       if (filterStatus === 'ACTIVE') matchesStatus = !isBlocked;
@@ -111,23 +92,12 @@ export default function DashboardAthletesTable({ athletes = [], groupStats = [] 
           </div>
         ) : (
           filteredAthletes.slice(0, 15).map((athlete) => {
-            const card = Array.isArray(athlete.cartes_acces) ? athlete.cartes_acces[0] : athlete.cartes_acces;
-            const statut = card?.statut || 'SUSPENDUE';
             const grp = Array.isArray(athlete.groupes) ? athlete.groupes[0] : athlete.groupes;
             const swimmingCat = getSwimmingCategory(athlete);
-            const validCotisDates = Array.isArray(athlete.cotisations)
-              ? athlete.cotisations
-                  .map(c => (c?.periode_couverte_fin ? new Date(c.periode_couverte_fin).getTime() : NaN))
-                  .filter(t => !isNaN(t))
-              : [];
-            let expirationDisplay = statut === 'ACTIVE' ? 'À jour' : 'Non réglé';
-            let isExpired = statut !== 'ACTIVE';
-            if (validCotisDates.length > 0) {
-              const maxDate = new Date(Math.max(...validCotisDates));
-              expirationDisplay = maxDate.toLocaleDateString('fr-FR');
-              isExpired = maxDate < new Date();
-            }
-            const isBlocked = statut !== 'ACTIVE' || isExpired;
+            const evalAccess = evaluateAthleteAccess(athlete);
+            const expirationDisplay = evalAccess.cotisStatus?.dateStr
+              || (evalAccess.code === 'AUTORISE' ? 'À jour' : evalAccess.code === 'TOLERANCE' ? 'Essai' : 'Non réglé');
+            const isBlocked = evalAccess.code === 'BLOQUE';
 
             return (
               <div
@@ -192,40 +162,13 @@ export default function DashboardAthletesTable({ athletes = [], groupStats = [] 
               </tr>
             ) : (
               filteredAthletes.slice(0, 15).map((athlete) => {
-                const card = Array.isArray(athlete.cartes_acces) ? athlete.cartes_acces[0] : athlete.cartes_acces;
-                const statut = card?.statut || 'SUSPENDUE';
                 const age = calculateAge(athlete.date_naissance);
                 const grp = Array.isArray(athlete.groupes) ? athlete.groupes[0] : athlete.groupes;
                 const swimmingCat = getSwimmingCategory(athlete);
-
-                // Expiration réelle
-                const validCotisDates = Array.isArray(athlete.cotisations)
-                  ? athlete.cotisations
-                      .map(c => (c?.periode_couverte_fin ? new Date(c.periode_couverte_fin).getTime() : NaN))
-                      .filter(t => !isNaN(t))
-                  : [];
-
-                let expirationDisplay = '-';
-                let isExpired = false;
-                if (validCotisDates.length > 0) {
-                  const maxDate = new Date(Math.max(...validCotisDates));
-                  expirationDisplay = maxDate.toLocaleDateString('fr-FR');
-                  if (maxDate < new Date()) isExpired = true;
-                } else if (card?.date_dernier_paiement) {
-                  const payDate = new Date(card.date_dernier_paiement);
-                  const estEndDate = new Date(payDate.getTime() + 30 * 24 * 60 * 60 * 1000);
-                  if (!isNaN(estEndDate.getTime())) {
-                    expirationDisplay = estEndDate.toLocaleDateString('fr-FR');
-                    if (estEndDate < new Date()) isExpired = true;
-                  }
-                } else if (statut === 'ACTIVE') {
-                  expirationDisplay = 'À jour (Saison)';
-                } else {
-                  expirationDisplay = 'Non réglé';
-                  isExpired = true;
-                }
-
-                const isBlocked = statut !== 'ACTIVE' || isExpired;
+                const evalAccess = evaluateAthleteAccess(athlete);
+                const expirationDisplay = evalAccess.cotisStatus?.dateStr
+                  || (evalAccess.code === 'AUTORISE' ? 'À jour (Saison)' : evalAccess.code === 'TOLERANCE' ? 'Essai' : 'Non réglé');
+                const isBlocked = evalAccess.code === 'BLOQUE';
 
                 return (
                   <tr

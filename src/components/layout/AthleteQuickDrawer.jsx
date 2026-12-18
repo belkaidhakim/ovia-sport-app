@@ -22,9 +22,10 @@ import {
 import DocumentViewerModal from '../DocumentViewerModal';
 import { supabase } from '../../supabaseClient';
 import { resetPresences } from '../../services/finances.service';
-import { getCyclePresencesCount } from '../../utils/athleteHelpers';
+import { getCyclePresencesCount, getSmartAccess, getCotisationStatus } from '../../utils/athleteHelpers';
 import { APP_EVENTS, DEFAULT_SESSION_QUOTA } from '../../config/constants';
 import { useAuth } from '../../contexts/AuthContext';
+import { emitAthletesUpdated } from '../../hooks/useAthletes';
 import toast from 'react-hot-toast';
 
 export default function AthleteQuickDrawer() {
@@ -43,13 +44,13 @@ export default function AthleteQuickDrawer() {
       setAthlete(incoming);
       setViewerDoc(null);
 
-      // Recharge les colonnes documents à jour depuis Supabase (au cas où l'adhérent vient de les déposer)
+      // Recharge les documents + statuts d'accès / cotisations / présences à jour depuis Supabase
       if (incoming.id) {
         try {
           const { data, error } = await supabase
             .from('athletes')
             .select(
-              'photo, certificat_medical, extrait_naissance, autorisation_parentale, certificat_medical_valide, telephone'
+              'photo, certificat_medical, extrait_naissance, autorisation_parentale, certificat_medical_valide, telephone, cartes_acces(statut, date_dernier_paiement, quota_reset_at), cotisations(periode_couverte_fin), presences(id, date_scan)'
             )
             .eq('id', incoming.id)
             .maybeSingle();
@@ -85,12 +86,23 @@ export default function AthleteQuickDrawer() {
   const handleQuickPresence = async () => {
     if (!athlete?.id) return;
     try {
+      const scanIso = new Date().toISOString();
       const { error } = await supabase.from('presences').insert([{
         athlete_id: athlete.id,
-        date_scan: new Date().toISOString(),
+        date_scan: scanIso,
       }]);
-      if (error) throw error;
-      setAthlete((prev) => ({ ...prev, seances: (prev.seances ?? getCyclePresencesCount(prev)) + 1 }));
+      if (error) {
+        if (error.code === '23505') {
+          toast('Déjà pointé présent aujourd\'hui !', { icon: '⚠️' });
+          return;
+        }
+        throw error;
+      }
+      setAthlete((prev) => ({
+        ...prev,
+        presences: [...(Array.isArray(prev.presences) ? prev.presences : []), { id: `tmp-${Date.now()}`, date_scan: scanIso }],
+      }));
+      emitAthletesUpdated();
       toast.success(`Pointage enregistré pour ${athlete.prenom} ! (+1 séance)`, { icon: '🏊‍♂️' });
     } catch (e) {
       toast.error('Erreur lors du pointage: ' + e.message);
@@ -103,7 +115,14 @@ export default function AthleteQuickDrawer() {
     try {
       await resetPresences(athlete.id);
       await supabase.from('cartes_acces').update({ statut: 'ACTIVE' }).eq('athlete_id', athlete.id);
-      setAthlete((prev) => ({ ...prev, seances: 0 }));
+      const nowIso = new Date().toISOString();
+      setAthlete((prev) => ({
+        ...prev,
+        cartes_acces: Array.isArray(prev.cartes_acces)
+          ? [{ ...prev.cartes_acces[0], statut: 'ACTIVE', quota_reset_at: nowIso }]
+          : { ...prev.cartes_acces, statut: 'ACTIVE', quota_reset_at: nowIso },
+      }));
+      emitAthletesUpdated();
       toast.success(`Assiduité réinitialisée à 0/8 pour ${athlete.prenom} !`, { icon: '🔄' });
     } catch (e) {
       toast.error('Erreur lors de la réinitialisation: ' + e.message);
@@ -134,7 +153,9 @@ export default function AthleteQuickDrawer() {
 
   if (!athlete) return null;
 
-  const presencesCount = athlete.seances ?? getCyclePresencesCount(athlete);
+  const presencesCount = getCyclePresencesCount(athlete);
+  const smartAccess = getSmartAccess(athlete);
+  const cotisInfo = getCotisationStatus(athlete.cotisations, athlete.cartes_acces);
   const initials = ((athlete.nom?.[0] || 'O') + (athlete.prenom?.[0] || 'S')).toUpperCase();
 
   const docs = [
@@ -184,8 +205,16 @@ export default function AthleteQuickDrawer() {
               <p className="text-xs text-slate-500 truncate">
                 {athlete.categorie || athlete.groupes?.nom || athlete.groupe || 'Section Natation'}
               </p>
-              <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                <CheckCircle2 className="w-3 h-3" /> Accès Bassin
+              <span
+                className={`inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded text-[10px] font-bold border ${
+                  smartAccess.code === 'AUTORISE'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                    : smartAccess.code === 'TOLERANCE'
+                      ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                      : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                }`}
+              >
+                <CheckCircle2 className="w-3 h-3" /> {smartAccess.label} · {smartAccess.sublabel}
               </span>
             </div>
           </div>
@@ -328,8 +357,16 @@ export default function AthleteQuickDrawer() {
               </h3>
               <div className="flex justify-between py-1">
                 <span className="text-slate-500">Statut Cotisation</span>
-                <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                  {athlete.cotisation || 'À jour'}
+                <span
+                  className={`font-bold ${
+                    cotisInfo.type === 'paid'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : cotisInfo.type === 'expired'
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : 'text-amber-600 dark:text-amber-400'
+                  }`}
+                >
+                  {cotisInfo.label}
                 </span>
               </div>
               <div className="flex justify-between py-1 items-center">

@@ -1,5 +1,5 @@
 import React from 'react';
-import { TrendingUp, X } from 'lucide-react';
+import { TrendingUp, X, RotateCcw } from 'lucide-react';
 import { Button } from '../ui';
 import { formatDA, formatName } from '../../utils/formatters';
 
@@ -14,7 +14,9 @@ export default function PaymentModal({
   siblingMap,
   fraisInscription,
   cotisationAdhesion,
-  totalAdhesion
+  totalAdhesion,
+  resetQuota = true,
+  setResetQuota
 }) {
   if (!isOpen) return null;
 
@@ -351,6 +353,32 @@ export default function PaymentModal({
               </div>
             </div>
           </div>
+
+          {!editingId && typeof setResetQuota === 'function' && (
+            <label
+              className="flex items-start gap-2.5 p-3 rounded-xl mb-5 cursor-pointer"
+              style={{
+                backgroundColor: 'rgba(14, 165, 233, 0.08)',
+                border: '1px solid rgba(14, 165, 233, 0.25)'
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={resetQuota}
+                onChange={(e) => setResetQuota(e.target.checked)}
+                className="rounded mt-0.5"
+              />
+              <div>
+                <div className="text-xs font-bold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
+                  <RotateCcw size={13} className="text-sky-500" />
+                  Réinitialiser le quota de séances (0/8)
+                </div>
+                <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  Débloque immédiatement la carte d&apos;accès et remet les séances du cycle à 0/8 pour le mois payé.
+                </div>
+              </div>
+            </label>
+          )}
 
           <div className="flex justify-end gap-3">
             <Button type="button" variant="secondary" onClick={onClose}>

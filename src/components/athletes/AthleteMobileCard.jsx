@@ -40,7 +40,7 @@ const AthleteMobileCard = React.memo(function AthleteMobileCard({
 
   const { age } = getAgeAndCategory(athlete.date_naissance, athlete.sexe);
   const swimCat = getSwimmingCategory(athlete);
-  const cotisInfo = getCotisationStatus(athlete.cotisations, athlete.cartes_acces?.statut);
+  const cotisInfo = getCotisationStatus(athlete.cotisations, athlete.cartes_acces);
   const smartAccess = getSmartAccess(athlete);
 
   const handleOpenDrawer = () => {
@@ -191,7 +191,11 @@ const AthleteMobileCard = React.memo(function AthleteMobileCard({
                 : 'bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800/60'
             }`}
           >
-            {cotisInfo.type === 'paid' ? `Payé · ${cotisInfo.dateStr || ''}` : 'Cotis. à régler'}
+            {cotisInfo.type === 'paid'
+              ? `Payé · ${cotisInfo.dateStr || ''}`
+              : cotisInfo.type === 'expired'
+                ? cotisInfo.label
+                : 'Cotis. à régler'}
           </span>
         )}
 

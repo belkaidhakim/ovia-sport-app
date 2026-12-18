@@ -32,7 +32,7 @@ const AthleteTableRow = React.memo(function AthleteTableRow({
 
   const { age, dateStr } = getAgeAndCategory(athlete.date_naissance, athlete.sexe);
   const swimCat = getSwimmingCategory(athlete);
-  const cotisInfo = getCotisationStatus(athlete.cotisations, athlete.cartes_acces?.statut);
+  const cotisInfo = getCotisationStatus(athlete.cotisations, athlete.cartes_acces);
   const smartAccess = getSmartAccess(athlete);
   const isMenuOpen = activeMenuId === athlete.id;
 

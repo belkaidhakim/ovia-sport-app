@@ -74,6 +74,7 @@ export const APP_EVENTS = {
   OPEN_ATHLETE_DRAWER: 'open-athlete-drawer',
   PERFORMANCES_UPDATED: 'ovia_performances_updated',
   INSCRIPTIONS_UPDATED: 'scb_inscriptions_updated',
+  ATHLETES_UPDATED: 'ovia_athletes_updated',
 };
 
 // ─── Saison sportive actuelle ─────────────────────────────

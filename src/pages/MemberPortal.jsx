@@ -15,6 +15,8 @@ import {
 } from 'recharts';
 import jsPDF from 'jspdf';
 import { getSwimmingCategory, getAthleteStoredPerformances, fetchAthleteCloudPerformances } from '../utils/swimmingCategories';
+import { getCyclePresencesCount, getSmartAccess } from '../utils/athleteHelpers';
+import { DEFAULT_SESSION_QUOTA } from '../config/constants';
 import { formatDA } from '../utils/formatters';
 import { loadClubLogoBase64 } from '../utils/pdfHelpers';
 import { saveOrSharePdf } from '../utils/pdfExportHelper';
@@ -416,7 +418,18 @@ export default function MemberPortal() {
     return session?.date_naissance ? getSwimmingCategory(session) : null;
   }, [session]);
 
-  const medicalValid = Boolean(session?.certificat_medical || session?.certificat_medical_valide);
+  const medicalValid = Boolean(session?.certificat_medical_valide);
+  const medicalUploadedPending = !medicalValid && Boolean(session?.certificat_medical);
+
+  const cyclePresencesCount = useMemo(
+    () => getCyclePresencesCount({ ...session, presences }),
+    [session, presences]
+  );
+  const cycleAccessInfo = useMemo(
+    () => getSmartAccess({ ...session, presences }),
+    [session, presences]
+  );
+  const maxCycleSessions = DEFAULT_SESSION_QUOTA || 8;
 
   const groupInfo = useMemo(() => {
     if (session?.groupes) {
@@ -1160,17 +1173,43 @@ export default function MemberPortal() {
                   <div className="flex justify-between items-start mb-3">
                     <div>
                       <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">{t.medicalCert}</span>
-                      <strong className={`text-lg font-black block mt-1 ${medicalValid ? 'text-emerald-400' : 'text-amber-400'}`}>
-                        {medicalValid ? t.medicalValid : t.medicalMissing}
+                      <strong
+                        className={`text-lg font-black block mt-1 ${
+                          medicalValid
+                            ? 'text-emerald-400'
+                            : medicalUploadedPending
+                              ? 'text-sky-400'
+                              : 'text-amber-400'
+                        }`}
+                      >
+                        {medicalValid
+                          ? t.medicalValid
+                          : medicalUploadedPending
+                            ? (lang === 'ar' ? 'في انتظار تأكيد النادي' : 'Reçu · En vérification')
+                            : t.medicalMissing}
                       </strong>
                     </div>
-                    <div className={`p-2 rounded-xl ${medicalValid ? 'bg-emerald-500/10 text-emerald-400' : 'bg-amber-500/10 text-amber-400'}`}>
+                    <div
+                      className={`p-2 rounded-xl ${
+                        medicalValid
+                          ? 'bg-emerald-500/10 text-emerald-400'
+                          : medicalUploadedPending
+                            ? 'bg-sky-500/10 text-sky-400'
+                            : 'bg-amber-500/10 text-amber-400'
+                      }`}
+                    >
                       <FileText size={18} />
                     </div>
                   </div>
 
                   <p className="text-xs text-slate-400 mt-2">
-                    {medicalValid ? t.medicalHintValid : t.medicalHintMissing}
+                    {medicalValid
+                      ? t.medicalHintValid
+                      : medicalUploadedPending
+                        ? (lang === 'ar'
+                            ? 'تم استلام الشهادة الطبية وهي قيد المراجعة من طرف الإدارة.'
+                            : 'Pièce déposée avec succès, en cours de validation par le secrétariat.')
+                        : t.medicalHintMissing}
                   </p>
 
                   <button
@@ -1239,10 +1278,54 @@ export default function MemberPortal() {
                     </div>
                   </div>
 
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    <span
+                      className={`px-3 py-1 rounded-xl text-xs font-black border ${
+                        cyclePresencesCount >= maxCycleSessions
+                          ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                          : 'bg-sky-500/15 text-sky-400 border-sky-500/30'
+                      }`}
+                    >
+                      {cyclePresencesCount}/{maxCycleSessions} {lang === 'ar' ? 'حصص في الباقة' : 'séances forfait'}
+                    </span>
                     <span className="px-3 py-1 rounded-xl bg-emerald-500/15 text-emerald-400 text-xs font-black border border-emerald-500/30">
                       {thisMonthPresences} {t.thisMonth}
                     </span>
+                  </div>
+                </div>
+
+                {/* Jauge de progression du forfait 8 séances (synchronisée avec le Scanner & Admin) */}
+                <div className="mb-4 p-3.5 rounded-2xl bg-white/5 border border-white/10">
+                  <div className="flex items-center justify-between text-xs font-bold mb-2">
+                    <span className="text-slate-300">
+                      {lang === 'ar' ? 'رصيد الحصص الحالية' : 'Forfait en cours'} :{' '}
+                      <strong className="text-white">{cyclePresencesCount}/{maxCycleSessions}</strong>
+                    </span>
+                    <span
+                      className={`text-[11px] font-extrabold ${
+                        cycleAccessInfo.code === 'AUTORISE'
+                          ? 'text-emerald-400'
+                          : cycleAccessInfo.code === 'TOLERANCE'
+                            ? 'text-amber-400'
+                            : 'text-rose-400'
+                      }`}
+                    >
+                      {cycleAccessInfo.label} · {cycleAccessInfo.sublabel}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-8 gap-1.5">
+                    {Array.from({ length: maxCycleSessions }).map((_, idx) => (
+                      <div
+                        key={idx}
+                        className={`h-2 rounded-sm transition-all ${
+                          idx < cyclePresencesCount
+                            ? cyclePresencesCount >= maxCycleSessions
+                              ? 'bg-rose-500'
+                              : 'bg-sky-400'
+                            : 'bg-slate-700'
+                        }`}
+                      />
+                    ))}
                   </div>
                 </div>
 
