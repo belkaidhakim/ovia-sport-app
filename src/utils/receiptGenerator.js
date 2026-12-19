@@ -7,7 +7,7 @@
 import jsPDF from 'jspdf';
 import toast from 'react-hot-toast';
 import { formatDA } from './formatters';
-import { loadClubLogoBase64 } from './pdfHelpers';
+import { loadClubLogoBase64, drawPaidStamp } from './pdfHelpers';
 import { saveOrSharePdf } from './pdfExportHelper';
 import { isNativePlatform } from './nativeBridge';
 
@@ -85,13 +85,27 @@ export async function generatePDFReceipt(cotisation, autoDownload = false) {
     doc.setTextColor(15, 23, 42);
     doc.text(cotisation.mode_paiement || 'Espèces', 60, 96);
 
+    doc.setTextColor(100, 116, 139);
+    doc.text('Statut :', 18, 104);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(5, 150, 105);
+    doc.text('PAYÉ', 60, 104);
+
+    // Tampon officiel PAYÉ
+    drawPaidStamp(doc, { x: 138, y: 72, width: 54, height: 27, dateStr: datePaiementStr });
+
     // Cachet & Signature
     doc.setFillColor(255, 255, 255);
     doc.roundedRect(110, 120, 82, 40, 3, 3, 'F');
     doc.setDrawColor(203, 213, 225);
+    doc.setLineWidth(0.4);
     doc.roundedRect(110, 120, 82, 40, 3, 3, 'S');
     doc.setFontSize(8);
+    doc.setTextColor(15, 23, 42);
     doc.text('Cachet & Signature Ovia Sport :', 116, 127);
+    doc.setFontSize(7.5);
+    doc.setTextColor(5, 150, 105);
+    doc.text('Mention : PAYÉ — Règlement enregistré.', 116, 134);
 
     // Footer
     doc.setDrawColor(226, 232, 240);

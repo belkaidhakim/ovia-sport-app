@@ -19,7 +19,7 @@ import { getSwimmingCategory, getAthleteStoredPerformances, fetchAthleteCloudPer
 import { getCyclePresencesCount, getSmartAccess } from '../utils/athleteHelpers';
 import { DEFAULT_SESSION_QUOTA, DEFAULT_SOCIAL_LINKS } from '../config/constants';
 import { formatDA } from '../utils/formatters';
-import { loadClubLogoBase64 } from '../utils/pdfHelpers';
+import { loadClubLogoBase64, drawPaidStamp } from '../utils/pdfHelpers';
 import { saveOrSharePdf } from '../utils/pdfExportHelper';
 import { portalTranslations } from '../config/portalTranslations';
 import MemberDocumentsSection from '../components/portal/MemberDocumentsSection';
@@ -441,8 +441,8 @@ export default function MemberPortal() {
       doc.text(`Matricule : ${session.token_qr || session.id?.slice(0, 8) || '-'}`, 18, 67);
       doc.text(`Groupe : ${session.groupes?.nom || session.groupe || 'Membre Club'}`, 18, 73);
 
-      doc.setFillColor(241, 245, 249); doc.roundedRect(18, 82, 174, 52, 4, 4, 'F');
-      doc.setDrawColor(203, 213, 225); doc.roundedRect(18, 82, 174, 52, 4, 4, 'S');
+      doc.setFillColor(241, 245, 249); doc.roundedRect(18, 82, 174, 58, 4, 4, 'F');
+      doc.setDrawColor(203, 213, 225); doc.roundedRect(18, 82, 174, 58, 4, 4, 'S');
 
       doc.setFontSize(11); doc.setTextColor(15, 23, 42);
       doc.text('DÉTAILS DU RÈGLEMENT', 24, 92);
@@ -462,13 +462,21 @@ export default function MemberPortal() {
       doc.setTextColor(15, 23, 42);
       doc.text(`${cotis.mode_paiement || 'Espèces'}`, 75, 122);
 
-      doc.setFillColor(255, 255, 255); doc.roundedRect(110, 145, 82, 38, 3, 3, 'F');
-      doc.setDrawColor(203, 213, 225); doc.roundedRect(110, 145, 82, 38, 3, 3, 'S');
+      doc.setFontSize(10); doc.setTextColor(100, 116, 139);
+      doc.text('Statut :', 24, 132);
+      doc.setFont('helvetica', 'bold'); doc.setTextColor(5, 150, 105);
+      doc.text('PAYÉ', 75, 132);
+
+      drawPaidStamp(doc, { x: 134, y: 92, width: 52, height: 27, dateStr: datePaiementStr });
+
+      doc.setFillColor(255, 255, 255); doc.roundedRect(110, 150, 82, 38, 3, 3, 'F');
+      doc.setDrawColor(203, 213, 225); doc.setLineWidth(0.4); doc.roundedRect(110, 150, 82, 38, 3, 3, 'S');
       doc.setFontSize(8.5); doc.setTextColor(71, 85, 105);
-      doc.text('Cachet numérique & Validation Ovia Sport', 115, 152);
-      doc.setFontSize(7.5); doc.setTextColor(148, 163, 184);
-      doc.text('Document généré via l\'Espace Adhérent officiel.', 115, 160);
-      doc.text('Fait foi de paiement sous réserve d\'encaissement.', 115, 165);
+      doc.text('Cachet numérique & Validation Ovia Sport', 115, 157);
+      doc.setFontSize(7.5); doc.setTextColor(5, 150, 105);
+      doc.text('Statut : PAYÉ — Reçu officiel de règlement.', 115, 165);
+      doc.setTextColor(148, 163, 184);
+      doc.text('Document généré via l\'Espace Adhérent officiel.', 115, 171);
 
       doc.setDrawColor(226, 232, 240); doc.line(18, 275, 192, 275);
       doc.setFontSize(7.5); doc.setTextColor(148, 163, 184);
@@ -1985,9 +1993,14 @@ export default function MemberPortal() {
                             </span>
                           </div>
                           <div>
-                            <strong className="text-sm font-extrabold text-white block">
-                              Cotisation Ovia Sport · {formatDA(cotis.montant_paye)}
-                            </strong>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <strong className="text-sm font-extrabold text-white">
+                                Cotisation Ovia Sport · {formatDA(cotis.montant_paye)}
+                              </strong>
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/35">
+                                PAYÉ
+                              </span>
+                            </div>
                             <span className="text-xs text-slate-400 block mt-0.5">
                               {t.paidOn} : {new Date(cotis.date_paiement).toLocaleDateString('fr-FR')} · {t.coveredPeriod} : jusqu&apos;au{' '}
                               {new Date(cotis.periode_couverte_fin).toLocaleDateString('fr-FR')}

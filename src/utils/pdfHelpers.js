@@ -208,3 +208,39 @@ export const generateMonthlyReportPDF = async (stats, filterMonth, filterYear) =
   await saveOrSharePdf(doc, `Rapport_Financier_OVS_${monthName}_${yearName}.pdf`);
 };
 
+/**
+ * Dessine un tampon officiel « PAYÉ » sur un reçu de paiement jsPDF
+ */
+export const drawPaidStamp = (
+  doc,
+  { x = 136, y = 72, width = 54, height = 27, dateStr = '' } = {}
+) => {
+  // Fond émeraude pâle + double bordure officielle
+  doc.setFillColor(236, 253, 245);
+  doc.roundedRect(x, y, width, height, 3, 3, 'F');
+  doc.setDrawColor(16, 185, 129);
+  doc.setLineWidth(1.1);
+  doc.roundedRect(x, y, width, height, 3, 3, 'S');
+  doc.setLineWidth(0.35);
+  doc.roundedRect(x + 1.5, y + 1.5, width - 3, height - 3, 2, 2, 'S');
+
+  const centerX = x + width / 2;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(20);
+  doc.setTextColor(5, 150, 105);
+  doc.text('PAYÉ', centerX, y + 13.5, { align: 'center' });
+
+  doc.setFontSize(7.2);
+  doc.setTextColor(16, 185, 129);
+  doc.text(
+    dateStr && dateStr !== '-' ? `Réglé le ${dateStr}` : 'OVIA SPORT · ACQUITTÉ',
+    centerX,
+    y + 19.5,
+    { align: 'center' }
+  );
+
+  doc.setFontSize(6.2);
+  doc.setTextColor(4, 120, 87);
+  doc.text('OVIA SPORT · QUITTANCE OFFICIELLE', centerX, y + 23.8, { align: 'center' });
+};
+
