@@ -9,6 +9,7 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { ALL_ADMIN_ROLES } from '../config/constants';
 
 /**
  * Loader minimaliste pendant la vérification auth
@@ -56,8 +57,8 @@ export default function ProtectedRoute({ children, allowedRoles }) {
 
   if (loading) return <AuthLoader />;
 
-  if (!session) {
-    // Conserve l'URL courante pour rediriger après connexion
+  if (!session || !role || !ALL_ADMIN_ROLES.includes(role)) {
+    // Bloque tout compte sans rôle staff valide et évite toute boucle de redirection
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 

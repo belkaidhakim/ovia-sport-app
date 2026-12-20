@@ -165,31 +165,45 @@ export const AuthProvider = ({ children }) => {
       if (profileError || !profileData) {
         console.error('[AuthContext] Profil utilisateur introuvable:', profileError?.message);
         setRole(null);
+        setUser(null);
+        setSession(null);
+        await supabase.auth.signOut().catch(() => {});
         return;
       }
 
-      // Blocage effectif des comptes suspendus par l'administrateur
+      // Blocage effectif des comptes suspendus ou non activés par l'administrateur
       const isSuspended =
         profileData.is_active === false ||
         profileData.statut === 'SUSPENDUE' ||
         profileData.role === 'inactif';
 
       if (isSuspended) {
-        console.warn('[AuthContext] Compte staff suspendu — déconnexion forcée.');
+        console.warn('[AuthContext] Compte staff suspendu ou en attente — déconnexion forcée.');
         setRole(null);
         setUser(null);
         setSession(null);
-        toast.error("Votre compte a été suspendu par l'administrateur.");
+        toast.error("Accès bloqué : votre compte est en attente d'activation ou suspendu par l'administrateur.");
         await supabase.auth.signOut().catch(() => {});
         return;
       }
 
       const knownRoles = Object.values(ROLES);
       const userRole = profileData?.role;
-      setRole(knownRoles.includes(userRole) ? userRole : null);
+      if (!knownRoles.includes(userRole)) {
+        console.warn('[AuthContext] Rôle non autorisé — déconnexion forcée.');
+        setRole(null);
+        setUser(null);
+        setSession(null);
+        toast.error("Accès refusé : aucun rôle staff valide attribué à ce compte.");
+        await supabase.auth.signOut().catch(() => {});
+        return;
+      }
+      setRole(userRole);
     } catch (err) {
       console.error('[AuthContext] Erreur fetchUserRole:', err);
       setRole(null);
+      setUser(null);
+      setSession(null);
     } finally {
       setLoading(false);
     }

@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
 import { supabase } from '../supabaseClient';
 import toast from 'react-hot-toast';
-import { Lock, Mail, Loader } from 'lucide-react';
+import { Lock, Mail, Loader, ShieldCheck } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { ALL_ADMIN_ROLES } from '../config/constants';
 
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [isSignUp, setIsSignUp] = useState(false);
   const navigate = useNavigate();
 
   const handleLogin = async (e) => {
@@ -20,24 +20,9 @@ export default function Login() {
     }
 
     setLoading(true);
-    
     const cleanEmail = (email || '').trim().toLowerCase();
-    
-    if (isSignUp) {
-      const { error } = await supabase.auth.signUp({
-        email: cleanEmail,
-        password,
-      });
 
-      if (error) {
-        toast.error("Erreur d'inscription: " + error.message);
-        setLoading(false);
-      } else {
-        toast.success("Compte créé avec succès ! Connectez-vous.");
-        setIsSignUp(false);
-        setLoading(false);
-      }
-    } else {
+    try {
       const { error } = await supabase.auth.signInWithPassword({
         email: cleanEmail,
         password,
@@ -47,33 +32,67 @@ export default function Login() {
         console.error('[Login Error]', error);
         const msg = (error.message || '').toLowerCase();
         if (msg.includes('email not confirmed')) {
-          toast.error("Votre adresse email n'a pas encore été confirmée. Veuillez vérifier votre boîte mail ou demander à l'administrateur d'activer votre compte sur Supabase.", { duration: 7000 });
+          toast.error("Votre adresse email n'a pas encore été confirmée par l'administrateur.", { duration: 7000 });
         } else if (msg.includes('invalid login credentials')) {
-          toast.error("Identifiants incorrects. Vérifiez votre email et mot de passe (ou assurez-vous que le compte a bien été confirmé dans Supabase).", { duration: 6000 });
+          toast.error('Identifiants incorrects. Vérifiez votre email et votre mot de passe.', { duration: 6000 });
         } else {
           toast.error(`Erreur de connexion : ${error.message}`);
         }
         setLoading(false);
+        return;
+      }
+
+      const { data: { user: loggedUser } } = await supabase.auth.getUser();
+      if (!loggedUser) {
+        await supabase.auth.signOut().catch(() => {});
+        toast.error('Session invalide. Veuillez réessayer.');
+        setLoading(false);
+        return;
+      }
+
+      // Vérification stricte : le compte doit figurer dans `profiles` avec un rôle staff actif
+      let profile = null;
+      const fullRes = await supabase
+        .from('profiles')
+        .select('role, is_active, statut')
+        .eq('id', loggedUser.id)
+        .maybeSingle();
+
+      if (fullRes.error && (fullRes.error.code === '42703' || fullRes.error.message?.includes('column'))) {
+        const fallbackRes = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', loggedUser.id)
+          .maybeSingle();
+        profile = fallbackRes.data;
       } else {
-        toast.success('Connexion réussie');
-        try {
-          const { data: { user: loggedUser } } = await supabase.auth.getUser();
-          if (loggedUser) {
-            const { data: profile } = await supabase
-              .from('profiles')
-              .select('role')
-              .eq('id', loggedUser.id)
-              .single();
-            if (profile?.role === 'entraineur') {
-              navigate('/scanner');
-              return;
-            }
-          }
-        } catch (e) {
-          console.warn('[Login] Role redirect fallback:', e);
-        }
+        profile = fullRes.data;
+      }
+
+      const isAuthorizedStaff =
+        profile &&
+        ALL_ADMIN_ROLES.includes(profile.role) &&
+        profile.is_active !== false &&
+        profile.statut !== 'SUSPENDUE' &&
+        profile.role !== 'inactif';
+
+      if (!isAuthorizedStaff) {
+        await supabase.auth.signOut().catch(() => {});
+        toast.error("Accès refusé : compte non autorisé ou désactivé. Contactez l'administrateur.", { duration: 7000 });
+        setLoading(false);
+        return;
+      }
+
+      toast.success('Connexion réussie');
+      if (profile.role === 'entraineur') {
+        navigate('/scanner');
+      } else {
         navigate('/dashboard');
       }
+    } catch (err) {
+      console.error('[Login] Unexpected error:', err);
+      toast.error('Erreur réseau lors de la connexion.');
+      setLoading(false);
     }
   };
 
@@ -228,27 +247,31 @@ export default function Login() {
                 Patientez...
               </>
             ) : (
-              isSignUp ? "Créer mon compte" : "Se connecter"
+              'Se connecter'
             )}
           </motion.button>
         </motion.form>
         
-        <div style={{ marginTop: '1.25rem', textAlign: 'center' }}>
-          <button 
-            type="button" 
-            onClick={() => setIsSignUp(!isSignUp)}
-            style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', fontSize: '0.8rem', cursor: 'pointer' }}
-          >
-            {isSignUp ? "Vous avez déjà un compte ? " : "Pas encore de compte ? "}
-            <span style={{ color: 'var(--accent-primary-hover)', textDecoration: 'underline' }}>
-              {isSignUp ? "Connectez-vous" : "S'inscrire"}
-            </span>
-          </button>
+        <div
+          style={{
+            marginTop: '1.35rem',
+            padding: '0.65rem 0.85rem',
+            borderRadius: '0.75rem',
+            background: 'rgba(14, 165, 233, 0.08)',
+            border: '1px solid rgba(56, 189, 248, 0.2)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            fontSize: '0.72rem',
+            color: 'var(--text-secondary)',
+            lineHeight: 1.45,
+          }}
+        >
+          <ShieldCheck size={16} style={{ color: '#38bdf8', flexShrink: 0 }} />
+          <span>
+            Accès strictement réservé au personnel autorisé. Les comptes staff sont créés uniquement par l&apos;administrateur.
+          </span>
         </div>
-        
-        <p style={{ marginTop: '1.5rem', fontSize: '0.7rem', color: 'var(--text-muted)', textAlign: 'center', lineHeight: 1.5 }}>
-          Accès restreint aux administrateurs du club.<br/>En cas de problème, contactez le support technique.
-        </p>
 
       </motion.div>
     </div>

@@ -177,7 +177,8 @@ export default function UsersManagement() {
             id: authData.user.id,
             email: cleanEmail,
             role: newRole,
-            is_active: true
+            is_active: true,
+            statut: 'ACTIVE'
           });
 
         if (profileError) {
