@@ -104,23 +104,34 @@ export default function ClubProAppShell({ children }) {
     });
   };
 
-  // ── Charger les compteurs sidebar (et réagir aux mises à jour en temps réel)
+  // ── Charger les compteurs sidebar (pause polling quand onglet masqué)
   useEffect(() => {
+    let active = true;
     const loadCounts = async () => {
       try {
         const data = await fetchSidebarCounts();
+        if (!active) return;
         setCounts(data);
         setPendingNotifications(role === "entraineur" ? false : (data.inscriptions > 0 || data.pendingCotis > 0));
       } catch (e) {
         console.warn("[AppShell] Counts fetch warning:", e);
       }
     };
+    const onTick = () => {
+      if (document.visibilityState === "visible") loadCounts();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") loadCounts();
+    };
     loadCounts();
-    const interval = setInterval(loadCounts, SIDEBAR_REFRESH_INTERVAL);
+    const interval = setInterval(onTick, SIDEBAR_REFRESH_INTERVAL);
+    document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener(APP_EVENTS.INSCRIPTIONS_UPDATED, loadCounts);
     window.addEventListener(APP_EVENTS.ATHLETES_UPDATED, loadCounts);
     return () => {
+      active = false;
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener(APP_EVENTS.INSCRIPTIONS_UPDATED, loadCounts);
       window.removeEventListener(APP_EVENTS.ATHLETES_UPDATED, loadCounts);
     };

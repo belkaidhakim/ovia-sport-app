@@ -1,4 +1,3 @@
-import jsPDF from 'jspdf';
 import { loadClubLogoBase64 } from './pdfHelpers';
 import { saveOrSharePdf } from './pdfExportHelper';
 
@@ -32,6 +31,7 @@ export async function generateOfficialRegistrationFormPdf({
 } = {}) {
   try {
     const logoBase64 = await loadClubLogoBase64();
+    const { jsPDF } = await import('jspdf');
     const doc = new jsPDF({
       orientation: 'portrait',
       unit: 'mm',

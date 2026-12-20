@@ -1,7 +1,6 @@
 /**
  * Utilitaires partagés pour la génération de documents PDF officiels (jsPDF)
  */
-import { jsPDF } from 'jspdf';
 import { saveOrSharePdf } from './pdfExportHelper';
 
 let cachedLogoBase64 = null;
@@ -60,6 +59,7 @@ export const generateMonthlyReportPDF = async (stats, filterMonth, filterYear) =
     console.warn('Logo non chargé:', e);
   }
 
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',

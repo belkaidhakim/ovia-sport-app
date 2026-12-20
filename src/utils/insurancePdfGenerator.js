@@ -1,4 +1,3 @@
-import jsPDF from 'jspdf';
 import { loadClubLogoBase64 } from './pdfHelpers';
 import { saveOrSharePdf } from './pdfExportHelper';
 
@@ -15,6 +14,7 @@ export async function generateBordereauCollectifPdf({
   athletes = []
 } = {}) {
   try {
+    const { jsPDF } = await import('jspdf');
     const doc = new jsPDF({
       orientation: 'landscape',
       unit: 'mm',
@@ -214,6 +214,7 @@ export async function generateAttestationAssurancePdf({
   clubName = 'OVIA SPORT'
 } = {}) {
   try {
+    const { jsPDF } = await import('jspdf');
     const doc = new jsPDF({
       orientation: 'portrait',
       unit: 'mm',
@@ -362,6 +363,7 @@ export async function generateBordereauFederalFanPdf({
   athletes = []
 } = {}) {
   try {
+    const { jsPDF } = await import('jspdf');
     const doc = new jsPDF({
       orientation: 'landscape',
       unit: 'mm',

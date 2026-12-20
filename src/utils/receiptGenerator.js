@@ -4,7 +4,6 @@
  * =====================================================
  */
 
-import jsPDF from 'jspdf';
 import toast from 'react-hot-toast';
 import { formatDA } from './formatters';
 import { loadClubLogoBase64, drawPaidStamp } from './pdfHelpers';
@@ -19,6 +18,7 @@ export async function generatePDFReceipt(cotisation, autoDownload = false) {
       logoBase64 = await loadClubLogoBase64();
     } catch {}
 
+    const { jsPDF } = await import('jspdf');
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     const receiptNumber = `OVS-REC-${
       cotisation.id ? cotisation.id.substring(0, 8).toUpperCase() : Date.now().toString().slice(-6)

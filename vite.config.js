@@ -43,15 +43,16 @@ export default defineConfig({
       workbox: {
         cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg}'],
+        globIgnores: ['**/downloads/**', '**/hero-bg.jpg'],
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/.*\.supabase\.co\/rest\/v1\/(club_settings|groupes|athletes|presences|cotisations|cartes_acces).*/i,
+            urlPattern: /^https:\/\/.*\.supabase\.co\/rest\/v1\/(club_settings|groupes).*/i,
             handler: 'NetworkFirst',
             options: {
-              cacheName: 'supabase-cache',
+              cacheName: 'supabase-public-cache',
               expiration: {
-                maxEntries: 80,
-                maxAgeSeconds: 60 * 60 * 24 * 3 // 3 days
+                maxEntries: 30,
+                maxAgeSeconds: 60 * 60 * 24 // 1 day
               },
               cacheableResponse: {
                 statuses: [200]

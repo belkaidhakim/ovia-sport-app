@@ -14,7 +14,6 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { 
   LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid 
 } from 'recharts';
-import jsPDF from 'jspdf';
 import { getSwimmingCategory, getAthleteStoredPerformances, fetchAthleteCloudPerformances } from '../utils/swimmingCategories';
 import { getCyclePresencesCount, getSmartAccess } from '../utils/athleteHelpers';
 import { DEFAULT_SESSION_QUOTA, DEFAULT_SOCIAL_LINKS } from '../config/constants';
@@ -179,7 +178,14 @@ export default function MemberPortal() {
 
       let query = supabase
         .from('athletes')
-        .select(`*, cotisations (*), cartes_acces (*), groupes (*)`)
+        .select(`
+          id, nom, prenom, date_naissance, sexe, groupe, groupe_id, famille_id,
+          token_qr, est_actif, telephone, telephone_tuteur, contact_urgence, photo,
+          certificat_medical_valide,
+          cotisations (id, montant_paye, date_paiement, periode_couverte_fin, mode_paiement),
+          cartes_acces (statut, date_dernier_paiement, quota_reset_at),
+          groupes (id, nom)
+        `)
         .eq('est_actif', true);
 
       if (athleteObj.famille_id) {
@@ -412,6 +418,7 @@ export default function MemberPortal() {
   const handleDownloadReceipt = async (cotis) => {
     const toastId = toast.loading(lang === 'ar' ? 'جارٍ إنشاء الوصل...' : 'Génération du reçu...');
     try {
+      const { jsPDF } = await import('jspdf');
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
       const logoBase64 = await loadClubLogoBase64();
       const receiptNumber = `OVS-REC-${cotis.id ? cotis.id.substring(0, 8).toUpperCase() : Date.now().toString().slice(-6)}`;

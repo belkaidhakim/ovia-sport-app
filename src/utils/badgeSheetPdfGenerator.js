@@ -3,7 +3,6 @@
  * Prêt à imprimer sur feuille A4 (4 ou 8 cartes par page avec repères de découpe pour plastification)
  */
 
-import jsPDF from 'jspdf';
 import QRCode from 'qrcode';
 import { loadClubLogoBase64 } from './pdfHelpers';
 import { getSwimmingCategory } from './swimmingCategories';
@@ -18,6 +17,7 @@ import { saveOrSharePdf } from './pdfExportHelper';
 export const generateBadgeSheetPDF = async (athletesList = [], filename = 'Planche_Badges_OVS.pdf') => {
   if (!athletesList || athletesList.length === 0) return;
 
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',

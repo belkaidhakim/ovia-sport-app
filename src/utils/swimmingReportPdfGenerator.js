@@ -3,7 +3,6 @@
  * Prêt à imprimer et à remettre aux parents ou athlètes d'Ovia Sport
  */
 
-import jsPDF from 'jspdf';
 import { loadClubLogoBase64 } from './pdfHelpers';
 import { getSwimmingCategory } from './swimmingCategories';
 import { formatName } from './formatters';
@@ -12,6 +11,7 @@ import { saveOrSharePdf } from './pdfExportHelper';
 export const generateSwimmingReportPDF = async (athlete, performances = []) => {
   if (!athlete) return;
 
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',

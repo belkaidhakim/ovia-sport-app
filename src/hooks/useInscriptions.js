@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
+import { STORAGE_KEYS } from '../config/constants';
 import toast from 'react-hot-toast';
 
 export function useInscriptions() {
@@ -10,7 +11,7 @@ export function useInscriptions() {
 
   const getLocalBackups = () => {
     try {
-      const stored = localStorage.getItem('local_inscriptions_backup');
+      const stored = localStorage.getItem(STORAGE_KEYS.INSCRIPTIONS_BACKUP);
       return stored ? JSON.parse(stored) : [];
     } catch {
       return [];
@@ -83,20 +84,26 @@ export function useInscriptions() {
     window.addEventListener('storage', handleLocalUpdate);
     window.addEventListener('scb_inscriptions_updated', handleLocalUpdate);
 
-    // Abonnement temps réel Supabase
+    // Abonnement temps réel Supabase (debouncé 350ms pour éviter les rafales de requêtes)
     let channel = null;
+    let realtimeDebounce = null;
+    const debouncedFetch = () => {
+      if (realtimeDebounce) clearTimeout(realtimeDebounce);
+      realtimeDebounce = setTimeout(() => {
+        fetchInscriptions();
+      }, 350);
+    };
     try {
       channel = supabase
         .channel('realtime:inscriptions')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'inscriptions' }, () => {
-          fetchInscriptions();
-        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'inscriptions' }, debouncedFetch)
         .subscribe();
     } catch (e) {
       console.warn('Realtime subscription note:', e);
     }
 
     return () => {
+      if (realtimeDebounce) clearTimeout(realtimeDebounce);
       window.removeEventListener('storage', handleLocalUpdate);
       window.removeEventListener('scb_inscriptions_updated', handleLocalUpdate);
       if (channel) {

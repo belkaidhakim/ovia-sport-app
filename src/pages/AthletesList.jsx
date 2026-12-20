@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, Suspense } from 'react';
 import { 
   Upload, Download, Link2, Plus, Printer, Mail,
   ExternalLink, ShieldCheck, ChevronLeft, ChevronRight,
@@ -22,7 +22,8 @@ import { useAthletes } from '../hooks/useAthletes';
 import { useGroupes } from '../hooks/useGroupes';
 import { useRegistrationSettings } from '../hooks/useRegistrationSettings';
 import { useAuth } from '../contexts/AuthContext';
-import PendingInscriptions from './PendingInscriptions';
+
+const PendingInscriptions = React.lazy(() => import('./PendingInscriptions'));
 
 // Sous-composants modulaires
 import AthletesKPIs from '../components/athletes/AthletesKPIs';
@@ -710,7 +711,9 @@ export default function AthletesList() {
         {/* CONTENU SELON L'ONGLET ACTIF */}
         {activeTab === 'attente' ? (
           <div className="p-4">
-            <PendingInscriptions embedded={true} />
+            <Suspense fallback={<div className="py-12 text-center text-sm text-slate-400">Chargement des pré-inscriptions…</div>}>
+              <PendingInscriptions embedded={true} />
+            </Suspense>
           </div>
         ) : activeTab === 'archives' ? (
           <div className="p-3 sm:p-4">
