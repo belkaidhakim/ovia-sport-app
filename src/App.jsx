@@ -150,14 +150,20 @@ function AndroidBackButtonHandler() {
   const navigate = useNavigate();
   const location = useLocation();
   const lastBackPressRef = useRef(0);
+  const pathnameRef = useRef(location.pathname);
+
+  useEffect(() => {
+    pathnameRef.current = location.pathname;
+  }, [location.pathname]);
 
   useEffect(() => {
     if (!isNativeAndroid()) return undefined;
 
+    let disposed = false;
     let listenerHandle = null;
     const setupListener = async () => {
       try {
-        listenerHandle = await CapacitorApp.addListener('backButton', ({ canGoBack }) => {
+        const handle = await CapacitorApp.addListener('backButton', ({ canGoBack }) => {
           // 1. Si une modale avec bouton de fermeture est ouverte, la fermer d'abord
           const closeBtn = document.querySelector('[aria-label="Fermer"]');
           if (closeBtn instanceof HTMLElement) {
@@ -167,7 +173,7 @@ function AndroidBackButtonHandler() {
 
           // 2. Si on n'est pas sur un écran racine, revenir en arrière dans l'historique React
           const rootPaths = ['/', '/dashboard', '/login'];
-          if (!rootPaths.includes(location.pathname) && (canGoBack || window.history.length > 1)) {
+          if (!rootPaths.includes(pathnameRef.current) && (canGoBack || window.history.length > 1)) {
             navigate(-1);
             return;
           }
@@ -185,6 +191,11 @@ function AndroidBackButtonHandler() {
             });
           }
         });
+        if (disposed) {
+          handle?.remove?.();
+        } else {
+          listenerHandle = handle;
+        }
       } catch {
         // Ignore hors environnement Capacitor
       }
@@ -193,11 +204,12 @@ function AndroidBackButtonHandler() {
     setupListener();
 
     return () => {
+      disposed = true;
       if (listenerHandle && typeof listenerHandle.remove === 'function') {
         listenerHandle.remove();
       }
     };
-  }, [location.pathname, navigate]);
+  }, [navigate]);
 
   return null;
 }

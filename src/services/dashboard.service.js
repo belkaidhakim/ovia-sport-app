@@ -11,7 +11,7 @@
 
 import { supabase } from '../supabaseClient';
 import { evaluateAthleteAccess, isDateCoveredToday } from '../utils/athleteHelpers';
-import { calculateInsuranceStatus } from '../hooks/useAssurances';
+import { calculateInsuranceStatus } from '../utils/insuranceHelpers';
 
 const JOURS_FR = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 

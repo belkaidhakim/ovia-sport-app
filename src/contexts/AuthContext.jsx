@@ -1,8 +1,9 @@
 /* eslint-disable react-refresh/only-export-components */
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { supabase } from '../supabaseClient';
-import { ROLES, STORAGE_KEYS } from '../config/constants';
+import { STORAGE_KEYS } from '../config/constants';
+import { fetchAndValidateStaffProfile } from '../services/auth.service';
 
 const AuthContext = createContext({});
 
@@ -86,6 +87,7 @@ export const AuthProvider = ({ children }) => {
   const [role, setRole] = useState(null); // 'admin', 'secretaire', 'entraineur'
   const [loading, setLoading] = useState(true);
   const [showOfflineHint, setShowOfflineHint] = useState(false);
+  const roleFetchRef = useRef({ userId: null, promise: null });
 
   useEffect(() => {
     let mounted = true;
@@ -95,6 +97,19 @@ export const AuthProvider = ({ children }) => {
       if (mounted) setShowOfflineHint(true);
     }, 5000);
 
+    const resolveRole = (userId) => {
+      if (roleFetchRef.current.userId === userId && roleFetchRef.current.promise) {
+        return roleFetchRef.current.promise;
+      }
+      const p = fetchUserRole(userId).finally(() => {
+        if (roleFetchRef.current.promise === p) {
+          roleFetchRef.current = { userId: null, promise: null };
+        }
+      });
+      roleFetchRef.current = { userId, promise: p };
+      return p;
+    };
+
     async function getSession() {
       try {
         const { data: { session: currentSession } } = await supabase.auth.getSession();
@@ -103,7 +118,7 @@ export const AuthProvider = ({ children }) => {
           setSession(currentSession);
           setUser(currentSession?.user ?? null);
           if (currentSession?.user) {
-            await fetchUserRole(currentSession.user.id);
+            await resolveRole(currentSession.user.id);
           } else {
             setLoading(false);
           }
@@ -117,12 +132,16 @@ export const AuthProvider = ({ children }) => {
     getSession();
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, nextSession) => {
+      (_event, nextSession) => {
         if (!mounted) return;
         setSession(nextSession);
         setUser(nextSession?.user ?? null);
         if (nextSession?.user) {
-          await fetchUserRole(nextSession.user.id);
+          // Diffère l'appel PostgREST hors du callback interne Supabase Auth (anti-deadlock v2)
+          const uid = nextSession.user.id;
+          setTimeout(() => {
+            if (mounted) resolveRole(uid);
+          }, 0);
         } else {
           setRole(null);
           setLoading(false);
@@ -139,66 +158,24 @@ export const AuthProvider = ({ children }) => {
 
   async function fetchUserRole(userId) {
     try {
-      // Récupération du rôle + vérification du statut actif/suspendu (avec repli si colonne absente)
-      let profileData = null;
-      let profileError = null;
-
-      const fullRes = await supabase
-        .from('profiles')
-        .select('role, is_active, statut')
-        .eq('id', userId)
-        .single();
-
-      if (fullRes.error && (fullRes.error.code === '42703' || fullRes.error.message?.includes('column'))) {
-        const fallbackRes = await supabase
-          .from('profiles')
-          .select('role')
-          .eq('id', userId)
-          .single();
-        profileData = fallbackRes.data;
-        profileError = fallbackRes.error;
-      } else {
-        profileData = fullRes.data;
-        profileError = fullRes.error;
-      }
-
-      if (profileError || !profileData) {
-        console.error('[AuthContext] Profil utilisateur introuvable:', profileError?.message);
+      const check = await fetchAndValidateStaffProfile(userId);
+      if (!check.valid) {
         setRole(null);
         setUser(null);
         setSession(null);
+        if (check.reason === 'suspended') {
+          toast.error("Accès bloqué : votre compte est en attente d'activation ou suspendu par l'administrateur.", {
+            id: 'auth-blocked-toast',
+          });
+        } else if (check.reason === 'invalid_role') {
+          toast.error('Accès refusé : aucun rôle staff valide attribué à ce compte.', {
+            id: 'auth-blocked-toast',
+          });
+        }
         await supabase.auth.signOut().catch(() => {});
         return;
       }
-
-      // Blocage effectif des comptes suspendus ou non activés par l'administrateur
-      const isSuspended =
-        profileData.is_active === false ||
-        profileData.statut === 'SUSPENDUE' ||
-        profileData.role === 'inactif';
-
-      if (isSuspended) {
-        console.warn('[AuthContext] Compte staff suspendu ou en attente — déconnexion forcée.');
-        setRole(null);
-        setUser(null);
-        setSession(null);
-        toast.error("Accès bloqué : votre compte est en attente d'activation ou suspendu par l'administrateur.");
-        await supabase.auth.signOut().catch(() => {});
-        return;
-      }
-
-      const knownRoles = Object.values(ROLES);
-      const userRole = profileData?.role;
-      if (!knownRoles.includes(userRole)) {
-        console.warn('[AuthContext] Rôle non autorisé — déconnexion forcée.');
-        setRole(null);
-        setUser(null);
-        setSession(null);
-        toast.error("Accès refusé : aucun rôle staff valide attribué à ce compte.");
-        await supabase.auth.signOut().catch(() => {});
-        return;
-      }
-      setRole(userRole);
+      setRole(check.role);
     } catch (err) {
       console.error('[AuthContext] Erreur fetchUserRole:', err);
       setRole(null);

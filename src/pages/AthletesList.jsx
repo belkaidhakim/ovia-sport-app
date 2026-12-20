@@ -15,6 +15,7 @@ import { getCotisationStatus, getSmartAccess, getCyclePresencesCount } from '../
 import { DEFAULT_SESSION_QUOTA } from '../config/constants';
 import { generateBadgeSheetPDF } from '../utils/badgeSheetPdfGenerator';
 import { generateOfficialRegistrationFormPdf } from '../utils/registrationFormPdfGenerator';
+import { downloadSafeCsv, toLocalDateKey } from '../utils/csvHelper';
 import toast from 'react-hot-toast';
 import Papa from 'papaparse';
 import { useAthletes } from '../hooks/useAthletes';
@@ -210,16 +211,7 @@ export default function AthletesList() {
       date_inscription: a.date_inscription ? new Date(a.date_inscription).toLocaleDateString('fr-FR') : ''
     }));
 
-    const csv = Papa.unparse(exportData, { delimiter: ";" });
-    const BOM = "\uFEFF";
-    const blob = new Blob([BOM + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute("download", `export_athletes_ovia_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadSafeCsv(`export_athletes_ovia_${toLocalDateKey(new Date())}.csv`, exportData);
     toast.success(`${listToExport.length} athlètes exportés en CSV`);
   };
 
@@ -395,8 +387,11 @@ export default function AthletesList() {
         const fourteenDaysAgo = Date.now() - 14 * 24 * 60 * 60 * 1000;
         const presList = Array.isArray(athlete.presences) ? athlete.presences.filter(p => p && p.date_scan) : [];
         if (presList.length > 0) {
-          const latestTs = Math.max(...presList.map(p => new Date(p.date_scan).getTime()));
-          matchesQuickView = !isNaN(latestTs) && latestTs < fourteenDaysAgo;
+          const latestTs = presList.reduce((max, p) => {
+            const ts = new Date(p.date_scan).getTime();
+            return Number.isFinite(ts) && ts > max ? ts : max;
+          }, -Infinity);
+          matchesQuickView = Number.isFinite(latestTs) && latestTs < fourteenDaysAgo;
         } else {
           matchesQuickView = false;
         }
@@ -419,8 +414,11 @@ export default function AthletesList() {
       if (!a.certificat_medical_valide) medicalMissing++;
       const presList = Array.isArray(a.presences) ? a.presences.filter(p => p && p.date_scan) : [];
       if (presList.length > 0) {
-        const latestTs = Math.max(...presList.map(p => new Date(p.date_scan).getTime()));
-        if (!isNaN(latestTs) && latestTs < fourteenDaysAgo) dropoutCount++;
+        const latestTs = presList.reduce((max, p) => {
+          const ts = new Date(p.date_scan).getTime();
+          return Number.isFinite(ts) && ts > max ? ts : max;
+        }, -Infinity);
+        if (Number.isFinite(latestTs) && latestTs < fourteenDaysAgo) dropoutCount++;
       } else {
         neverScannedCount++;
       }
@@ -445,14 +443,37 @@ export default function AthletesList() {
   const startIndex = filteredAthletes.length === 0 ? 0 : itemsPerPage === -1 ? 1 : (currentPage - 1) * itemsPerPage + 1;
   const endIndex = itemsPerPage === -1 ? filteredAthletes.length : Math.min(filteredAthletes.length, currentPage * itemsPerPage);
 
-  // Statistiques KPI Directeur Sportif
-  const totalActifs = athletes.length;
-  const payeCount = athletes.filter(a => getCotisationStatus(a.cotisations, a.cartes_acces).type === 'paid').length;
-  const enAttenteCount = totalActifs - payeCount;
-  const autorisesAccessCount = athletes.filter(a => getSmartAccess(a).code === 'AUTORISE').length;
-  const essaiAccessCount = athletes.filter(a => getSmartAccess(a).code === 'TOLERANCE').length;
-  const medicalCount = athletes.filter(a => a.certificat_medical_valide).length;
-  const medicalPercent = totalActifs > 0 ? Math.round((medicalCount / totalActifs) * 100) : 0;
+  // Statistiques KPI Directeur Sportif (mémoïsées en 1 seul passage)
+  const {
+    totalActifs,
+    payeCount,
+    enAttenteCount,
+    autorisesAccessCount,
+    essaiAccessCount,
+    medicalPercent,
+  } = useMemo(() => {
+    const total = athletes.length;
+    let paid = 0;
+    let authorized = 0;
+    let trial = 0;
+    let medical = 0;
+    for (let i = 0; i < total; i += 1) {
+      const a = athletes[i];
+      if (getCotisationStatus(a.cotisations, a.cartes_acces).type === 'paid') paid += 1;
+      const code = getSmartAccess(a).code;
+      if (code === 'AUTORISE') authorized += 1;
+      else if (code === 'TOLERANCE') trial += 1;
+      if (a.certificat_medical_valide) medical += 1;
+    }
+    return {
+      totalActifs: total,
+      payeCount: paid,
+      enAttenteCount: total - paid,
+      autorisesAccessCount: authorized,
+      essaiAccessCount: trial,
+      medicalPercent: total > 0 ? Math.round((medical / total) * 100) : 0,
+    };
+  }, [athletes]);
 
   // Gestion de la sélection par case à cocher (sur la page courante)
   const toggleSelectAll = () => {

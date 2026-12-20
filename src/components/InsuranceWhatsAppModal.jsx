@@ -77,7 +77,7 @@ export default function InsuranceWhatsAppModal({
     const text = currentTemplate.getMessage(athlete, deadline);
     const encoded = encodeURIComponent(text);
 
-    window.open(`https://wa.me/${cleanPhone}?text=${encoded}`, '_blank');
+    window.open(`https://wa.me/${cleanPhone}?text=${encoded}`, '_blank', 'noopener,noreferrer');
 
     setSentMap(prev => ({
       ...prev,
@@ -96,7 +96,7 @@ export default function InsuranceWhatsAppModal({
       return;
     }
     const text = currentTemplate.getMessage(athlete, deadline);
-    window.open(`sms:${rawPhone}?body=${encodeURIComponent(text)}`, '_blank');
+    window.open(`sms:${rawPhone}?body=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
 
     setSentMap(prev => ({
       ...prev,

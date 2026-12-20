@@ -9,7 +9,8 @@ import {
 } from 'lucide-react';
 import BadgeGenerator from '../components/BadgeGenerator';
 import { soundController } from '../utils/audioFeedback';
-import { calculateInsuranceStatus } from '../hooks/useAssurances';
+import { calculateInsuranceStatus } from '../utils/insuranceHelpers';
+import { safeJsonParse } from '../utils/csvHelper';
 import { evaluateAthleteAccess } from '../utils/athleteHelpers';
 import { invalidateAthletesCache } from '../hooks/useAthletes';
 import { invalidateDashboardCache } from '../services/dashboard.service';
@@ -49,10 +50,10 @@ export default function Scanner() {
         if (!error && typeof data === 'boolean') {
           valid = data;
         } else {
-          valid = cleaned === '2026';
+          toast.error('Impossible de vérifier le code PIN (connexion requise).');
         }
       } catch {
-        valid = cleaned === '2026';
+        toast.error('Impossible de vérifier le code PIN (serveur injoignable).');
       }
 
       if (valid) {
@@ -147,8 +148,8 @@ export default function Scanner() {
 
   // Synchronisation des pointages hors-ligne vers Supabase
   const syncOfflinePresences = useCallback(async () => {
-    const queue = JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]');
-    if (queue.length === 0 || !navigator.onLine) return;
+    const queue = safeJsonParse(localStorage.getItem(OFFLINE_QUEUE_KEY), []);
+    if (!Array.isArray(queue) || queue.length === 0 || !navigator.onLine) return;
 
     const toastId = toast.loading(`Synchronisation de ${queue.length} pointage(s) hors-ligne...`);
     let successCount = 0;
@@ -259,7 +260,8 @@ export default function Scanner() {
             let res = await supabase
               .from('athletes')
               .select(`
-                *,
+                id, nom, prenom, photo, token_qr, est_actif, groupe,
+                date_naissance, certificat_medical_valide,
                 cartes_acces (statut, date_dernier_paiement, quota_reset_at),
                 cotisations (periode_couverte_fin),
                 groupes (nom),
@@ -273,7 +275,8 @@ export default function Scanner() {
               res = await supabase
                 .from('athletes')
                 .select(`
-                  *,
+                  id, nom, prenom, photo, token_qr, est_actif, groupe,
+                  date_naissance, certificat_medical_valide,
                   cartes_acces (statut, date_dernier_paiement),
                   cotisations (periode_couverte_fin),
                   groupes (nom),
@@ -319,11 +322,17 @@ export default function Scanner() {
 
         // Mise à jour automatique de la carte en SUSPENDUE uniquement en mode pointage réel quand quota 8/8 atteint
         if (accessState === 'QUOTA_EXCEDE' && scanMode === 'pointage' && navigator.onLine) {
-          supabase
-            .from('cartes_acces')
-            .update({ statut: 'SUSPENDUE' })
-            .eq('athlete_id', athlete.id)
-            .catch(() => {});
+          try {
+            const { error: cardErr } = await supabase
+              .from('cartes_acces')
+              .update({ statut: 'SUSPENDUE' })
+              .eq('athlete_id', athlete.id);
+            if (cardErr) {
+              console.warn('[Scanner] Suspension carte quota échouée:', cardErr.message);
+            }
+          } catch (cardEx) {
+            console.warn('[Scanner] Exception suspension carte:', cardEx);
+          }
         }
 
         // ENREGISTREMENT DE LA PRÉSENCE SI AUTORISÉ OU TOLÉRÉ (en mode pointage)
@@ -398,8 +407,8 @@ export default function Scanner() {
           hapticError();
         }
 
-        const storedAssurances = JSON.parse(localStorage.getItem('ovia_assurances_data') || '[]');
-        const matchingAssurances = storedAssurances
+        const storedAssurances = safeJsonParse(localStorage.getItem('ovia_assurances_data'), []);
+        const matchingAssurances = (Array.isArray(storedAssurances) ? storedAssurances : [])
           .filter(a => String(a.athlete_id) === String(athlete.id))
           .sort((a, b) => new Date(b.date_fin || 0) - new Date(a.date_fin || 0));
         const athleteAssurance = matchingAssurances[0] || null;
@@ -719,7 +728,7 @@ export default function Scanner() {
               type="password"
               inputMode="numeric"
               autoComplete="off"
-              placeholder="Code PIN borne (ex: 2026)"
+              placeholder="Code PIN de la borne"
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value)}
               className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-center text-lg font-mono tracking-[0.35em] text-white outline-none focus:border-sky-500"

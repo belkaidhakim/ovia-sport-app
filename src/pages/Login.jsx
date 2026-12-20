@@ -4,7 +4,8 @@ import toast from 'react-hot-toast';
 import { Lock, Mail, Loader, ShieldCheck } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ALL_ADMIN_ROLES } from '../config/constants';
+import { ROLES } from '../config/constants';
+import { fetchAndValidateStaffProfile } from '../services/auth.service';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -50,41 +51,20 @@ export default function Login() {
         return;
       }
 
-      // Vérification stricte : le compte doit figurer dans `profiles` avec un rôle staff actif
-      let profile = null;
-      const fullRes = await supabase
-        .from('profiles')
-        .select('role, is_active, statut')
-        .eq('id', loggedUser.id)
-        .maybeSingle();
-
-      if (fullRes.error && (fullRes.error.code === '42703' || fullRes.error.message?.includes('column'))) {
-        const fallbackRes = await supabase
-          .from('profiles')
-          .select('role')
-          .eq('id', loggedUser.id)
-          .maybeSingle();
-        profile = fallbackRes.data;
-      } else {
-        profile = fullRes.data;
-      }
-
-      const isAuthorizedStaff =
-        profile &&
-        ALL_ADMIN_ROLES.includes(profile.role) &&
-        profile.is_active !== false &&
-        profile.statut !== 'SUSPENDUE' &&
-        profile.role !== 'inactif';
-
-      if (!isAuthorizedStaff) {
+      // Vérification stricte via service partagé (anti-duplication avec AuthContext)
+      const check = await fetchAndValidateStaffProfile(loggedUser.id);
+      if (!check.valid) {
         await supabase.auth.signOut().catch(() => {});
-        toast.error("Accès refusé : compte non autorisé ou désactivé. Contactez l'administrateur.", { duration: 7000 });
+        toast.error("Accès refusé : compte non autorisé ou désactivé. Contactez l'administrateur.", {
+          id: 'auth-blocked-toast',
+          duration: 7000,
+        });
         setLoading(false);
         return;
       }
 
       toast.success('Connexion réussie');
-      if (profile.role === 'entraineur') {
+      if (check.role === ROLES.ENTRAINEUR) {
         navigate('/scanner');
       } else {
         navigate('/dashboard');

@@ -126,12 +126,16 @@ export default function MemberPortal() {
   const [parentWaMessage, setParentWaMessage] = useState('');
 
   useEffect(() => {
-    fetchClubWhatsAppNumber().then((num) => {
-      if (num) setClubWhatsapp(num);
-    });
-    fetchClubSocialLinks().then((links) => {
-      if (links) setSocialLinks(links);
-    });
+    fetchClubWhatsAppNumber()
+      .then((num) => {
+        if (num) setClubWhatsapp(num);
+      })
+      .catch(() => {});
+    fetchClubSocialLinks()
+      .then((links) => {
+        if (links) setSocialLinks(links);
+      })
+      .catch(() => {});
     if (session?.id) {
       fetchAthleteData(session.id);
       loadPerformances(session.id);

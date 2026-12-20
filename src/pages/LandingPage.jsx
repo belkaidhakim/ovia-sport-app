@@ -140,16 +140,23 @@ export default function HomePage() {
         if (!active) return;
         setLiveClubStats({
           groupesCount: count && count > 0 ? count : 6,
-          inscriptionsOpen: setting?.value === undefined ? true : Boolean(setting.value),
+          inscriptionsOpen:
+            setting?.value === undefined
+              ? true
+              : typeof setting.value === 'object' && setting.value !== null
+                ? setting.value.is_open !== false
+                : Boolean(setting.value),
         });
       } catch {
         // Garde les valeurs par défaut hors-ligne
       }
     };
     fetchPublicOverview();
-    fetchClubSocialLinks().then((links) => {
-      if (active && links) setSocialLinks(links);
-    });
+    fetchClubSocialLinks()
+      .then((links) => {
+        if (active && links) setSocialLinks(links);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };

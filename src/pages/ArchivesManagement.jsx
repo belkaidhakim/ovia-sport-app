@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
-import Papa from 'papaparse';
+import { downloadSafeCsv, toLocalDateKey } from '../utils/csvHelper';
 import { Card, StatCard, Button, Skeleton, PageHeader } from '../components/ui';
 import { useAthletes } from '../hooks/useAthletes';
 import { useGroupes } from '../hooks/useGroupes';
@@ -214,16 +214,7 @@ export default function ArchivesManagement() {
       'Statut': 'ARCHIVÉ / INACTIF'
     }));
 
-    const csv = Papa.unparse(dataToExport);
-    // Ajout du BOM UTF-8 pour affichage correct des caractères arabes et accents sous Excel
-    const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `archives_membres_ovia_sport_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadSafeCsv(`archives_membres_ovia_sport_${toLocalDateKey(new Date())}.csv`, dataToExport);
     toast.success("Fichier CSV exporté avec succès !");
   };
 

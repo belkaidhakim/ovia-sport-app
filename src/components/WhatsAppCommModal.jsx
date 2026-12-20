@@ -150,13 +150,15 @@ export default function WhatsAppCommModal({
     setMessageText(buildTextForTemplate(defaultTemplateId, cachedStore, primaryRecipient, isMulti));
     setIsMessageDirty(false);
 
-    fetchSavedWhatsAppTemplates().then((store) => {
-      if (cancelled) return;
-      setSavedTemplates(store);
-      const initialMsg = buildTextForTemplate(defaultTemplateId, store, primaryRecipient, isMulti);
-      setMessageText(initialMsg);
-      setIsMessageDirty(false);
-    });
+    fetchSavedWhatsAppTemplates()
+      .then((store) => {
+        if (cancelled) return;
+        setSavedTemplates(store);
+        const initialMsg = buildTextForTemplate(defaultTemplateId, store, primaryRecipient, isMulti);
+        setMessageText(initialMsg);
+        setIsMessageDirty(false);
+      })
+      .catch(() => {});
 
     return () => {
       cancelled = true;

@@ -22,6 +22,8 @@ import {
   Smartphone
 } from 'lucide-react';
 import { supabase } from '../../supabaseClient';
+import { STORAGE_KEYS } from '../../config/constants';
+import { safeJsonParse } from '../../utils/csvHelper';
 import { APP_EVENTS } from '../../config/constants';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -43,18 +45,17 @@ export default function CommandPaletteModal({ isOpen, onClose }) {
     if (!isOpen) return;
     setQuery('');
     setSelectedIndex(0);
-    setTimeout(() => inputRef.current?.focus(), 40);
+    const focusTimer = setTimeout(() => inputRef.current?.focus(), 40);
 
     try {
-      const cached = localStorage.getItem('ovia_athletes_cache_v1');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed?.data) && parsed.data.length > 0) {
-          setAthletes(parsed.data);
-          return;
-        }
+      const parsed = safeJsonParse(localStorage.getItem(STORAGE_KEYS.CACHED_ATHLETES), null);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        setAthletes(parsed);
+        return () => clearTimeout(focusTimer);
       }
-    } catch {}
+    } catch {
+      // ignore cache errors
+    }
 
     let active = true;
     const fetchLightAthletes = async () => {
@@ -63,7 +64,7 @@ export default function CommandPaletteModal({ isOpen, onClose }) {
         const { data } = await supabase
           .from('athletes')
           .select('id, nom, prenom, telephone, groupe, photo, date_naissance, groupes(nom), cartes_acces(statut)')
-          .or('statut.is.null,statut.neq.ARCHIVE')
+          .eq('est_actif', true)
           .order('nom', { ascending: true })
           .limit(150);
         if (active && data) setAthletes(data);
@@ -74,7 +75,10 @@ export default function CommandPaletteModal({ isOpen, onClose }) {
       }
     };
     fetchLightAthletes();
-    return () => { active = false; };
+    return () => {
+      active = false;
+      clearTimeout(focusTimer);
+    };
   }, [isOpen]);
 
   const quickActions = useMemo(() => {

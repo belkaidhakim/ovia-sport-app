@@ -15,6 +15,7 @@ import { isDateCoveredToday } from '../utils/athleteHelpers';
 import { emitAthletesUpdated } from '../hooks/useAthletes';
 import { logFinancialAudit, fetchFinancialAuditLogs } from '../services/audit.service';
 import { useTheme } from '../contexts/ThemeContext';
+import { downloadSafeCsv, toLocalDateKey } from '../utils/csvHelper';
 
 // Sous-composants modulaires finances
 import FinancialKPIs from '../components/finances/FinancialKPIs';
@@ -282,9 +283,9 @@ export default function FinancialDashboard() {
     loadAuditLogs();
   }, [loadAuditLogs]);
 
-  // Synthèse Caisse Journalière (Aujourd'hui) ventilée par mode de paiement
+  // Synthèse Caisse Journalière (Aujourd'hui — heure locale) ventilée par mode de paiement
   const dailyCashSummary = useMemo(() => {
-    const todayKey = new Date().toISOString().split('T')[0];
+    const todayKey = toLocalDateKey(new Date());
     const todayCotis = cotisations.filter(c => c.date_paiement && c.date_paiement.startsWith(todayKey));
     const todayDeps = depenses.filter(d => d.date_depense && d.date_depense.startsWith(todayKey));
 
@@ -428,17 +429,18 @@ export default function FinancialDashboard() {
   const paginatedList = useMemo(() => currentList.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE), [currentList, currentPage]);
 
   const exportToCSV = () => {
+    const todayKey = toLocalDateKey(new Date());
     let headers, rows, filename;
     if (activeTab === 'revenus') {
       headers = ['Date', 'Membre', 'Montant (DZ)', 'Mode de paiement', 'Date de fin couverte'];
       rows = filteredCotisations.map(c => [
         new Date(c.date_paiement).toLocaleDateString('fr-FR'),
-        `${c.athletes?.nom} ${c.athletes?.prenom}`,
+        `${c.athletes?.nom || ''} ${c.athletes?.prenom || ''}`.trim(),
         c.montant_paye,
         c.mode_paiement,
         new Date(c.periode_couverte_fin).toLocaleDateString('fr-FR')
       ]);
-      filename = `revenus_${new Date().toISOString().split('T')[0]}.csv`;
+      filename = `revenus_${todayKey}.csv`;
     } else {
       headers = ['Date', 'Description', 'Catégorie', 'Montant (DZ)'];
       rows = filteredDepenses.map(d => [
@@ -447,15 +449,9 @@ export default function FinancialDashboard() {
         d.categorie,
         d.montant
       ]);
-      filename = `depenses_${new Date().toISOString().split('T')[0]}.csv`;
+      filename = `depenses_${todayKey}.csv`;
     }
-    const BOM = "\uFEFF";
-    const csvContent = BOM + headers.join(";") + "\n" + rows.map(e => e.join(";")).join("\n");
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = filename;
-    link.click();
+    downloadSafeCsv(filename, rows, { columns: headers });
   };
 
   const handleMonthlyReport = async () => {

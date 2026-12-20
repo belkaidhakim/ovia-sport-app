@@ -125,7 +125,8 @@ export async function generatePDFReceipt(cotisation, autoDownload = false) {
     } else {
       const pdfBlob = doc.output('blob');
       const pdfUrl = URL.createObjectURL(pdfBlob);
-      window.open(pdfUrl, '_blank');
+      window.open(pdfUrl, '_blank', 'noopener,noreferrer');
+      setTimeout(() => URL.revokeObjectURL(pdfUrl), 60_000);
       toast.dismiss(toastId);
     }
   } catch (e) {

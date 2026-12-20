@@ -69,12 +69,13 @@ export default function SportsTracking() {
     }
   }, [groupes, selectedGroupId]);
 
-  // Athlètes du groupe sélectionné
+  // Athlètes du groupe sélectionné (O(N) au lieu de O(N*M))
   const groupAthletes = useMemo(() => {
     if (!selectedGroupId) return [];
-    return athletes.filter(a => 
-      String(a.groupe_id) === String(selectedGroupId) || 
-      (a.groupes?.nom && a.groupes.nom === groupes.find(g => String(g.id) === String(selectedGroupId))?.nom)
+    const selectedGroupName = groupes.find(g => String(g.id) === String(selectedGroupId))?.nom;
+    return athletes.filter(a =>
+      String(a.groupe_id) === String(selectedGroupId) ||
+      (selectedGroupName && a.groupes?.nom === selectedGroupName)
     );
   }, [athletes, selectedGroupId, groupes]);
 

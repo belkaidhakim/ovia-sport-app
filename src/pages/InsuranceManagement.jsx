@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
-import Papa from 'papaparse';
+import { downloadSafeCsv, toLocalDateKey } from '../utils/csvHelper';
 import { Button, PageHeader } from '../components/ui';
 import { supabase } from '../supabaseClient';
 import { useAthletes } from '../hooks/useAthletes';
@@ -70,17 +70,15 @@ export default function InsuranceManagement() {
     fetchAthletes(false);
   }, [fetchAthletes]);
 
-  // Synchronisation proactive du lieu de naissance depuis les inscriptions (1 seule fois par session)
+  // Synchronisation proactive du lieu de naissance depuis les inscriptions (1 seule fois par session une fois les athlètes chargés)
   useEffect(() => {
     const syncMissingLieux = async () => {
       try {
+        if (athletes.length === 0) return;
         if (sessionStorage.getItem('ovia_lieux_synced_v1') === '1') return;
         const missingAthletes = athletes.filter(a => !a.lieu_naissance && a.nom && a.prenom);
-        if (!missingAthletes.length) {
-          sessionStorage.setItem('ovia_lieux_synced_v1', '1');
-          return;
-        }
         sessionStorage.setItem('ovia_lieux_synced_v1', '1');
+        if (!missingAthletes.length) return;
 
         const { data: inscData, error: inscError } = await supabase
           .from('inscriptions')
@@ -97,7 +95,6 @@ export default function InsuranceManagement() {
             );
             if (match && match.lieu_naissance) {
               const cleanLieu = match.lieu_naissance.trim();
-              ath.lieu_naissance = cleanLieu;
               updates.push(
                 supabase
                   .from('athletes')
@@ -108,6 +105,7 @@ export default function InsuranceManagement() {
           }
           if (updates.length > 0) {
             await Promise.allSettled(updates);
+            fetchAthletes(false);
           }
         }
       } catch (err) {
@@ -758,15 +756,7 @@ export default function InsuranceManagement() {
       'Prime (DA)': ath.assurance?.montant || 0
     }));
 
-    const csv = Papa.unparse(csvData);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `Assurances_OviaSport_${Date.now()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadSafeCsv(`Assurances_OviaSport_${toLocalDateKey(new Date())}.csv`, csvData);
     toast.success('Fichier CSV exporté avec succès !');
   };
 

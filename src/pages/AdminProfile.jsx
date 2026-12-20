@@ -44,11 +44,13 @@ export default function AdminProfile() {
 
   useEffect(() => {
     if (!canManageClubSettings) return;
-    fetchClubWhatsAppNumber().then((num) => setClubWhatsapp(num || ''));
-    fetchClubSocialLinks().then((links) => {
-      if (links?.facebook) setClubFacebook(links.facebook);
-      if (links?.instagram) setClubInstagram(links.instagram);
-    });
+    fetchClubWhatsAppNumber().then((num) => setClubWhatsapp(num || '')).catch(() => {});
+    fetchClubSocialLinks()
+      .then((links) => {
+        if (links?.facebook) setClubFacebook(links.facebook);
+        if (links?.instagram) setClubInstagram(links.instagram);
+      })
+      .catch(() => {});
     supabase
       .from('club_settings')
       .select('value')
