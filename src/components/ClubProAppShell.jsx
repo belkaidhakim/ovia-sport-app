@@ -267,30 +267,30 @@ export default function ClubProAppShell({ children }) {
           SIDEBAR (Rétractable sur Desktop w-64 <-> w-20)
       ══════════════════════════════════════════════════════════ */}
       <aside
-        className={`fixed lg:sticky top-0 lg:top-0 bottom-0 lg:h-screen left-0 z-50 safe-top safe-bottom ${
-          sidebarCollapsed ? "lg:w-20" : "lg:w-64"
-        } w-64 bg-slate-900 text-slate-300 flex flex-col shrink-0 border-r border-slate-800 select-none transform transition-all duration-200 ease-in-out ${
-          mobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+        className={`fixed lg:sticky top-0 bottom-0 lg:h-screen left-0 z-50 safe-top safe-bottom ${
+          sidebarCollapsed ? "lg:w-[72px]" : "lg:w-60"
+        } w-64 bg-white dark:bg-[#0B1120] text-slate-600 dark:text-slate-300 flex flex-col shrink-0 border-r border-slate-200/80 dark:border-slate-800/80 select-none transform transition-all duration-200 ease-smooth ${
+          mobileMenuOpen ? "translate-x-0 shadow-elevated" : "-translate-x-full lg:translate-x-0"
         }`}
       >
         {/* Logo & Bouton Réduire */}
-        <div className={`h-16 ${sidebarCollapsed ? "px-3 justify-center" : "px-5 justify-between"} flex items-center border-b border-slate-800`}>
+        <div className={`h-16 ${sidebarCollapsed ? "px-3 justify-center" : "px-4 justify-between"} flex items-center border-b border-slate-100 dark:border-slate-800/80`}>
           <Link
             to={isEntraineur ? "/scanner" : "/dashboard"}
-            className="flex items-center gap-3 no-underline min-w-0"
+            className="flex items-center gap-2.5 no-underline min-w-0"
             title={`${CLUB_NAME} · ${CLUB_SUBTITLE}`}
           >
             <img
               src="/logo.jpg"
               alt={`Logo ${CLUB_NAME}`}
-              className="w-9 h-9 rounded-xl object-cover border-2 border-cyan-400/60 shadow-inner bg-white shrink-0"
+              className="w-8 h-8 rounded-xl object-cover border border-slate-200 dark:border-slate-700 bg-white shrink-0 shadow-xs"
             />
             {!sidebarCollapsed && (
               <div className="min-w-0">
-                <span className="font-black text-white text-sm tracking-wider block leading-none truncate">
+                <span className="font-display font-extrabold text-slate-900 dark:text-white text-sm tracking-tight block leading-none truncate">
                   {CLUB_NAME}
                 </span>
-                <span className="text-[10px] text-cyan-400 font-bold uppercase tracking-wider truncate block mt-0.5">
+                <span className="text-[10px] text-aqua-600 dark:text-aqua-400 font-semibold uppercase tracking-wider truncate block mt-0.5">
                   {CLUB_SUBTITLE}
                 </span>
               </div>
@@ -300,7 +300,7 @@ export default function ClubProAppShell({ children }) {
           <button
             type="button"
             onClick={toggleSidebarCollapse}
-            className="hidden lg:flex p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer shrink-0"
+            className="hidden lg:flex p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0 border-0 bg-transparent"
             title={sidebarCollapsed ? "Déployer le menu latéral" : "Réduire le menu en mode icônes"}
             aria-label="Basculer la largeur du menu"
           >
@@ -308,7 +308,7 @@ export default function ClubProAppShell({ children }) {
           </button>
 
           <button
-            className="lg:hidden p-1 text-slate-400 hover:text-white cursor-pointer"
+            className="lg:hidden p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-lg cursor-pointer border-0 bg-transparent"
             onClick={() => setMobileMenuOpen(false)}
             aria-label="Fermer le menu"
           >
@@ -318,23 +318,23 @@ export default function ClubProAppShell({ children }) {
 
         {/* Saison active */}
         {!sidebarCollapsed ? (
-          <div className="p-3.5 border-b border-slate-800/80">
-            <div className="bg-slate-800/70 rounded-lg p-2.5 flex items-center justify-between border border-slate-700/60">
-              <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-cyan-400 shrink-0" />
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold mb-0">Saison Active</p>
-                  <p className="text-xs font-black text-white tracking-wide mb-0">{CURRENT_SEASON}</p>
+          <div className="px-3 py-3 border-b border-slate-100 dark:border-slate-800/70">
+            <div className="bg-slate-50 dark:bg-slate-900/90 rounded-xl px-3 py-2 flex items-center justify-between border border-slate-200/70 dark:border-slate-800">
+              <div className="flex items-center gap-2 min-w-0">
+                <Calendar className="w-3.5 h-3.5 text-aqua-600 dark:text-aqua-400 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 font-semibold mb-0">Saison Active</p>
+                  <p className="text-xs font-bold text-slate-900 dark:text-white tracking-tight tabular-nums mb-0">{CURRENT_SEASON}</p>
                 </div>
               </div>
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" title="Saison en cours" />
+              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Saison en cours" />
             </div>
           </div>
         ) : (
-          <div className="py-3 border-b border-slate-800/80 flex justify-center" title={`Saison Active : ${CURRENT_SEASON}`}>
-            <div className="w-10 h-10 rounded-xl bg-slate-800/70 border border-slate-700/60 flex items-center justify-center relative">
-              <Calendar className="w-4 h-4 text-cyan-400" />
-              <span className="w-2 h-2 rounded-full bg-emerald-400 absolute top-1.5 right-1.5" />
+          <div className="py-3 border-b border-slate-100 dark:border-slate-800/70 flex justify-center" title={`Saison Active : ${CURRENT_SEASON}`}>
+            <div className="w-9 h-9 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 flex items-center justify-center relative">
+              <Calendar className="w-4 h-4 text-aqua-600 dark:text-aqua-400" />
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 absolute top-1.5 right-1.5" />
             </div>
           </div>
         )}
@@ -344,11 +344,11 @@ export default function ClubProAppShell({ children }) {
           {navigation.map((group) => (
             <div key={group.section}>
               {!sidebarCollapsed && (
-                <p className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <p className="px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                   {group.section}
                 </p>
               )}
-              <div className="space-y-1">
+              <div className="space-y-0.5">
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const isActive = activeMenu === item.id;
@@ -359,34 +359,43 @@ export default function ClubProAppShell({ children }) {
                       title={sidebarCollapsed ? `${item.label}${item.badge ? ` (${item.badge})` : ""}` : undefined}
                       aria-current={isActive ? "page" : undefined}
                       className={`w-full flex items-center ${
-                        sidebarCollapsed ? "justify-center px-2 py-2.5" : "justify-between px-3 py-2"
-                      } rounded-lg text-xs font-bold transition no-underline relative ${
+                        sidebarCollapsed ? "justify-center px-2 py-2.5" : "justify-between px-2.5 py-2"
+                      } rounded-xl text-[13px] font-medium transition-all no-underline relative ${
                         isActive
-                          ? "bg-blue-600 text-white shadow-sm shadow-blue-600/30"
-                          : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-100"
+                          ? "bg-primary-50 dark:bg-primary-500/15 text-primary-700 dark:text-primary-300 font-semibold"
+                          : "text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100"
                       }`}
                     >
-                      <div className="flex items-center gap-2.5">
-                        {Icon && <Icon className="w-4 h-4 shrink-0" />}
-                        {!sidebarCollapsed && <span>{item.label}</span>}
+                      {isActive && !sidebarCollapsed && (
+                        <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-r-full bg-primary-600 dark:bg-primary-400" aria-hidden="true" />
+                      )}
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {Icon && (
+                          <Icon
+                            className={`w-4 h-4 shrink-0 ${
+                              isActive ? "text-primary-600 dark:text-primary-400" : "text-slate-400 dark:text-slate-500"
+                            }`}
+                          />
+                        )}
+                        {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                       </div>
                       {!sidebarCollapsed && Boolean(item.badge) && (
                         <span
-                          className={`px-1.5 py-0.5 text-[10px] rounded-full font-black ${
+                          className={`px-1.5 py-0.5 text-[10px] rounded-full font-bold tabular-nums shrink-0 ${
                             item.badgeHighlight
-                              ? "bg-amber-500 text-slate-950 shadow-xs"
+                              ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"
                               : isActive
-                              ? "bg-blue-800 text-white"
+                              ? "bg-primary-600 text-white"
                               : item.badge === "Live"
-                              ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-                              : "bg-slate-800 text-slate-300"
+                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/25"
+                              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                           }`}
                         >
                           {item.badge}
                         </span>
                       )}
                       {sidebarCollapsed && item.badge && item.badge !== "Live" && (
-                        <span className="w-2 h-2 rounded-full bg-cyan-400 absolute top-1.5 right-1.5" />
+                        <span className="w-2 h-2 rounded-full bg-primary-600 dark:bg-primary-400 absolute top-1.5 right-1.5" />
                       )}
                     </Link>
                   );
@@ -397,32 +406,30 @@ export default function ClubProAppShell({ children }) {
         </nav>
 
         {/* Profil admin */}
-        <div className={`p-3 border-t border-slate-800 flex items-center ${sidebarCollapsed ? "flex-col gap-2" : "justify-between gap-2"} bg-slate-950/40`}>
+        <div className={`p-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center ${sidebarCollapsed ? "flex-col gap-2" : "justify-between gap-2"}`}>
           <Link
             to="/profil"
-            className="flex items-center gap-2 min-w-0 hover:opacity-85 transition group no-underline"
+            className="flex items-center gap-2.5 min-w-0 hover:opacity-85 transition group no-underline"
             title={`Mon Profil (${displayName})`}
           >
-            <div className="w-8 h-8 rounded-full bg-blue-600/30 border border-blue-500/40 flex items-center justify-center text-xs font-black text-cyan-300 shrink-0 group-hover:scale-105 transition-transform">
+            <div className="w-8 h-8 rounded-full bg-primary-600 text-white flex items-center justify-center text-xs font-bold shrink-0">
               {initials}
             </div>
             {!sidebarCollapsed && (
               <div className="min-w-0">
-                <p className="text-xs font-bold text-white truncate leading-none mb-0 group-hover:text-cyan-300 transition-colors">{displayName}</p>
-                <p className="text-[10px] text-slate-500 truncate mt-0.5 mb-0">{displayRole}</p>
+                <p className="text-xs font-semibold text-slate-900 dark:text-white truncate leading-none mb-0">{displayName}</p>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5 mb-0">{displayRole}</p>
               </div>
             )}
           </Link>
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              onClick={handleSignOut}
-              title="Se déconnecter"
-              aria-label="Se déconnecter"
-              className="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-slate-800 transition cursor-pointer"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
+          <button
+            onClick={handleSignOut}
+            title="Se déconnecter"
+            aria-label="Se déconnecter"
+            className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 transition cursor-pointer border-0 bg-transparent shrink-0"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </aside>
 
@@ -493,10 +500,10 @@ export default function ClubProAppShell({ children }) {
 
               <Link
                 to="/scanner"
-                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-500 transition shadow-sm cursor-pointer no-underline"
+                className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-primary-600 hover:bg-primary-700 text-white transition shadow-xs hover:shadow-glow-primary cursor-pointer no-underline"
               >
-                <QrCode className="w-3.5 h-3.5 text-cyan-400 dark:text-white" />
-                <span>Scanner Carte Accès</span>
+                <QrCode className="w-3.5 h-3.5" />
+                <span>Scanner QR</span>
               </Link>
 
               {/* Cloche de Notifications avec Popover Interactif */}
@@ -725,7 +732,7 @@ export default function ClubProAppShell({ children }) {
         ══════════════════════════════════════════════════════════ */}
         <nav
           aria-label="Navigation mobile rapide"
-          className="lg:hidden fixed bottom-0 inset-x-0 z-30 safe-bottom bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800 px-1.5 shadow-[0_-6px_24px_rgba(0,0,0,0.08)] dark:shadow-[0_-8px_28px_rgba(0,0,0,0.45)]"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 safe-bottom bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-slate-800/80 px-1.5 shadow-[0_-4px_20px_rgba(15,23,42,0.06)] dark:shadow-[0_-8px_28px_rgba(0,0,0,0.45)]"
         >
           <div className="h-16 grid grid-cols-5 items-center">
             {/* 1. Pilotage */}
@@ -734,14 +741,14 @@ export default function ClubProAppShell({ children }) {
               onClick={() => hapticTap()}
               className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl no-underline transition active:scale-95 ${
                 activeMenu === "dashboard" || (isEntraineur && activeMenu === "planning")
-                  ? "text-cyan-700 dark:text-cyan-400 font-extrabold"
+                  ? "text-primary-600 dark:text-primary-400 font-bold"
                   : "text-slate-500 dark:text-slate-400"
               }`}
             >
               <div
                 className={`px-3 py-1 rounded-full transition-colors ${
                   activeMenu === "dashboard" || (isEntraineur && activeMenu === "planning")
-                    ? "bg-cyan-500/15 dark:bg-cyan-500/20"
+                    ? "bg-primary-50 dark:bg-primary-500/15"
                     : ""
                 }`}
               >
@@ -756,14 +763,14 @@ export default function ClubProAppShell({ children }) {
               onClick={() => hapticTap()}
               className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl no-underline transition active:scale-95 ${
                 activeMenu === "membres" || activeMenu === "inscriptions"
-                  ? "text-cyan-700 dark:text-cyan-400 font-extrabold"
+                  ? "text-primary-600 dark:text-primary-400 font-bold"
                   : "text-slate-500 dark:text-slate-400"
               }`}
             >
               <div
                 className={`relative px-3 py-1 rounded-full transition-colors ${
                   activeMenu === "membres" || activeMenu === "inscriptions"
-                    ? "bg-cyan-500/15 dark:bg-cyan-500/20"
+                    ? "bg-primary-50 dark:bg-primary-500/15"
                     : ""
                 }`}
               >
@@ -777,17 +784,17 @@ export default function ClubProAppShell({ children }) {
               <span className="text-[10px] leading-none">Athlètes</span>
             </Link>
 
-            {/* FAB Central Bleu Turquoise : Scan (Smart Access) */}
+            {/* FAB Central : Scan (Smart Access) */}
             <Link
               to="/scanner"
               onClick={() => hapticTap()}
               className="flex flex-col items-center justify-center -mt-5 no-underline group"
               aria-label="Smart Access (Scan QR)"
             >
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#06b6d4] via-cyan-500 to-blue-600 text-white flex items-center justify-center shadow-lg shadow-cyan-500/45 border-2 border-white dark:border-slate-900 group-active:scale-90 transition-transform">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-aqua-600 to-primary-600 text-white flex items-center justify-center shadow-glow-primary border-2 border-white dark:border-[#0B1120] group-active:scale-90 transition-transform">
                 <QrCode className="w-6 h-6" />
               </div>
-              <span className="text-[10px] font-black text-cyan-700 dark:text-cyan-400 mt-0.5 leading-none">
+              <span className="text-[10px] font-bold text-primary-600 dark:text-primary-400 mt-0.5 leading-none">
                 Scan
               </span>
             </Link>
@@ -798,14 +805,14 @@ export default function ClubProAppShell({ children }) {
               onClick={() => hapticTap()}
               className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl no-underline transition active:scale-95 ${
                 activeMenu === "groupes" || activeMenu === "planning"
-                  ? "text-cyan-700 dark:text-cyan-400 font-extrabold"
+                  ? "text-primary-600 dark:text-primary-400 font-bold"
                   : "text-slate-500 dark:text-slate-400"
               }`}
             >
               <div
                 className={`px-3 py-1 rounded-full transition-colors ${
                   activeMenu === "groupes" || activeMenu === "planning"
-                    ? "bg-cyan-500/15 dark:bg-cyan-500/20"
+                    ? "bg-primary-50 dark:bg-primary-500/15"
                     : ""
                 }`}
               >
@@ -820,14 +827,14 @@ export default function ClubProAppShell({ children }) {
               onClick={() => hapticTap()}
               className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl no-underline transition active:scale-95 ${
                 activeMenu === "cotisations" || (isEntraineur && activeMenu === "chronos")
-                  ? "text-cyan-700 dark:text-cyan-400 font-extrabold"
+                  ? "text-primary-600 dark:text-primary-400 font-bold"
                   : "text-slate-500 dark:text-slate-400"
               }`}
             >
               <div
                 className={`relative px-3 py-1 rounded-full transition-colors ${
                   activeMenu === "cotisations" || (isEntraineur && activeMenu === "chronos")
-                    ? "bg-cyan-500/15 dark:bg-cyan-500/20"
+                    ? "bg-primary-50 dark:bg-primary-500/15"
                     : ""
                 }`}
               >

@@ -3,6 +3,8 @@ import { supabase } from '../supabaseClient';
 import toast from 'react-hot-toast';
 import { Lock, Loader } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { Field, Input, Button } from '../components/ui';
 
 export default function UpdatePassword() {
   const [password, setPassword] = useState('');
@@ -43,65 +45,50 @@ export default function UpdatePassword() {
   };
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '2rem',
-      backgroundColor: '#0f172a',
-      backgroundImage: 'radial-gradient(circle at 50% 0%, #1e293b 0%, #0f172a 70%)'
-    }}>
-      <div className="glass-panel" style={{
-        width: '100%',
-        maxWidth: '420px',
-        padding: '3rem 2rem',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center'
-      }}>
-        
-        <div style={{ marginBottom: '2rem', textAlign: 'center' }}>
-          <h2 style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: '0.5rem', color: 'white' }}>Nouveau mot de passe</h2>
-          <p style={{ color: '#94a3b8', fontSize: '0.875rem' }}>Veuillez entrer votre nouveau mot de passe.</p>
+    <div className="min-h-screen safe-top safe-bottom bg-slate-50 dark:bg-[#090D16] flex items-center justify-center p-4 sm:p-6 transition-colors">
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+        className="w-full max-w-[400px] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 shadow-soft p-6 sm:p-8"
+      >
+        <div className="mb-6">
+          <h1 className="font-display text-xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-1">
+            Nouveau mot de passe
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mb-0 leading-relaxed">
+            Choisissez un nouveau mot de passe fort pour votre compte Ovia Sport.
+          </p>
         </div>
 
-        <form onSubmit={handleUpdate} style={{ width: '100%' }}>
-          <div style={{ marginBottom: '2rem' }}>
-            <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.85rem', color: '#94a3b8', fontWeight: 500 }}>
-              Nouveau mot de passe
-            </label>
-            <div style={{ position: 'relative' }}>
-              <Lock size={20} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#64748b' }} />
-              <input
+        <form onSubmit={handleUpdate} className="space-y-5">
+          <Field label="Nouveau mot de passe" htmlFor="update-password">
+            <div className="relative">
+              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Input
+                id="update-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="form-input"
-                style={{ width: '100%', paddingLeft: '3rem', backgroundColor: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(255,255,255,0.1)' }}
+                className="pl-10"
                 disabled={loading}
               />
             </div>
-          </div>
+          </Field>
 
-          <button 
-            type="submit" 
-            className="btn btn-primary" 
-            style={{ width: '100%', justifyContent: 'center', padding: '0.875rem', fontSize: '1rem' }}
-            disabled={loading}
-          >
+          <Button type="submit" size="lg" className="w-full" disabled={loading}>
             {loading ? (
               <>
-                <Loader className="animate-spin" size={20} />
-                Mise à jour...
+                <Loader className="w-4 h-4 animate-spin" />
+                <span>Mise à jour…</span>
               </>
             ) : (
               'Mettre à jour'
             )}
-          </button>
+          </Button>
         </form>
-      </div>
+      </motion.div>
     </div>
   );
 }

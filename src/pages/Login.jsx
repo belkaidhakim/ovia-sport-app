@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { supabase } from '../supabaseClient';
 import toast from 'react-hot-toast';
-import { Lock, Mail, Loader, ShieldCheck } from 'lucide-react';
+import { Lock, Mail, Loader, ShieldCheck, ArrowLeft } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ROLES } from '../config/constants';
 import { fetchAndValidateStaffProfile } from '../services/auth.service';
+import { Field, Input, Button } from '../components/ui';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -51,7 +52,6 @@ export default function Login() {
         return;
       }
 
-      // Vérification stricte via service partagé (anti-duplication avec AuthContext)
       const check = await fetchAndValidateStaffProfile(loggedUser.id);
       if (!check.valid) {
         await supabase.auth.signOut().catch(() => {});
@@ -77,183 +77,103 @@ export default function Login() {
   };
 
   return (
-    <div className="safe-top safe-bottom" style={{
-      minHeight: '100vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '1.25rem',
-      position: 'relative',
-      overflow: 'hidden'
-    }}>
-      {/* Animated background orbs */}
-      <div style={{
-        position: 'absolute',
-        inset: 0,
-        zIndex: 0,
-        overflow: 'hidden'
-      }}>
-        <div style={{
-          position: 'absolute',
-          width: '400px',
-          height: '400px',
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(99, 102, 241, 0.15), transparent 70%)',
-          top: '-10%',
-          left: '-5%',
-          animation: 'aurora 15s ease-in-out infinite alternate',
-          filter: 'blur(40px)'
-        }} />
-        <div style={{
-          position: 'absolute',
-          width: '350px',
-          height: '350px',
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(34, 211, 238, 0.1), transparent 70%)',
-          bottom: '-10%',
-          right: '-5%',
-          animation: 'aurora 18s ease-in-out infinite alternate-reverse',
-          filter: 'blur(40px)'
-        }} />
-      </div>
-
-      <motion.div 
-        className="glass-panel" 
-        initial={{ opacity: 0, y: 30, scale: 0.95 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-        style={{
-          width: '100%',
-          maxWidth: '400px',
-          padding: '2.5rem 2rem',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          position: 'relative',
-          zIndex: 1
-        }}
-      >
-        
-        {/* Logo and Branding */}
-        <motion.div 
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.2, duration: 0.5 }}
-          style={{ marginBottom: '2rem', textAlign: 'center' }}
-        >
-          <div style={{
-            position: 'relative',
-            width: '88px',
-            height: '88px',
-            margin: '0 auto 1.25rem',
-          }}>
-            <div style={{
-              width: '100%',
-              height: '100%',
-              borderRadius: '50%',
-              padding: '3px',
-              background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))',
-              boxShadow: '0 0 30px rgba(99, 102, 241, 0.25)'
-            }}>
-              <img src="/logo.jpg" alt="Logo Ovia Sport" style={{ 
-                width: '100%', 
-                height: '100%', 
-                borderRadius: '50%', 
-                objectFit: 'cover',
-                border: '3px solid var(--bg-primary)'
-              }} />
-            </div>
-          </div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: '0.15rem', color: 'white', letterSpacing: '0.04em' }}>OVIA</h1>
-          <p style={{ color: 'var(--accent-secondary)', fontSize: '0.8rem', fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 0 }}>Sport</p>
-        </motion.div>
-
-        {/* Login Form */}
-        <motion.form 
-          onSubmit={handleLogin} 
-          style={{ width: '100%' }}
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.35, duration: 0.4 }}
-        >
-          <div style={{ marginBottom: '1.25rem' }}>
-            <label className="form-label">Adresse Email</label>
-            <div style={{ position: 'relative' }}>
-              <Mail size={16} style={{ position: 'absolute', left: '0.875rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@oviasport.com"
-                className="form-input"
-                style={{ paddingLeft: '2.5rem' }}
-                disabled={loading}
-              />
-            </div>
-          </div>
-
-          <div style={{ marginBottom: '2rem' }}>
-            <label className="form-label">Mot de passe</label>
-            <div style={{ position: 'relative' }}>
-              <Lock size={16} style={{ position: 'absolute', left: '0.875rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="form-input"
-                style={{ paddingLeft: '2.5rem' }}
-                disabled={loading}
-              />
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
-              <Link to="/reset-password" style={{ fontSize: '0.75rem', color: 'var(--accent-secondary)', textDecoration: 'none', transition: 'color 0.2s' }}>
-                Mot de passe oublié ?
-              </Link>
-            </div>
-          </div>
-
-          <motion.button 
-            type="submit" 
-            className="btn btn-primary" 
-            style={{ width: '100%', justifyContent: 'center', padding: '0.75rem', fontSize: '0.9rem' }}
-            whileHover={{ y: -1 }}
-            whileTap={{ scale: 0.98 }}
-            disabled={loading}
+    <div className="min-h-screen safe-top safe-bottom bg-slate-50 dark:bg-[#090D16] flex flex-col items-center justify-center p-4 sm:p-6 transition-colors">
+      <div className="w-full max-w-[400px]">
+        <div className="mb-5 flex items-center justify-between">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white no-underline transition"
           >
-            {loading ? (
-              <>
-                <Loader className="animate-spin" size={18} />
-                Patientez...
-              </>
-            ) : (
-              'Se connecter'
-            )}
-          </motion.button>
-        </motion.form>
-        
-        <div
-          style={{
-            marginTop: '1.35rem',
-            padding: '0.65rem 0.85rem',
-            borderRadius: '0.75rem',
-            background: 'rgba(14, 165, 233, 0.08)',
-            border: '1px solid rgba(56, 189, 248, 0.2)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            fontSize: '0.72rem',
-            color: 'var(--text-secondary)',
-            lineHeight: 1.45,
-          }}
-        >
-          <ShieldCheck size={16} style={{ color: '#38bdf8', flexShrink: 0 }} />
-          <span>
-            Accès strictement réservé au personnel autorisé. Les comptes staff sont créés uniquement par l&apos;administrateur.
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Retour au site</span>
+          </Link>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            Espace Staff
           </span>
         </div>
 
-      </motion.div>
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+          className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 shadow-soft p-6 sm:p-8"
+        >
+          {/* Branding */}
+          <div className="flex flex-col items-center text-center mb-7">
+            <img
+              src="/logo.jpg"
+              alt="Logo Ovia Sport"
+              className="w-16 h-16 rounded-2xl object-cover border border-slate-200 dark:border-slate-700 shadow-xs bg-white mb-4"
+            />
+            <h1 className="font-display text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-0.5">
+              OVIA <span className="text-primary-600 dark:text-primary-400">SPORT</span>
+            </h1>
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-0">
+              Connectez-vous à votre espace de gestion
+            </p>
+          </div>
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            <Field label="Adresse Email" htmlFor="login-email">
+              <div className="relative">
+                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Input
+                  id="login-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="admin@oviasport.com"
+                  autoComplete="email"
+                  className="pl-10"
+                  disabled={loading}
+                />
+              </div>
+            </Field>
+
+            <Field label="Mot de passe" htmlFor="login-password">
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Input
+                  id="login-password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  autoComplete="current-password"
+                  className="pl-10"
+                  disabled={loading}
+                />
+              </div>
+              <div className="flex justify-end pt-1">
+                <Link
+                  to="/reset-password"
+                  className="text-xs font-semibold text-primary-600 dark:text-primary-400 hover:underline no-underline"
+                >
+                  Mot de passe oublié ?
+                </Link>
+              </div>
+            </Field>
+
+            <Button type="submit" size="lg" className="w-full mt-2" disabled={loading}>
+              {loading ? (
+                <>
+                  <Loader className="w-4 h-4 animate-spin" />
+                  <span>Connexion en cours…</span>
+                </>
+              ) : (
+                'Se connecter'
+              )}
+            </Button>
+          </form>
+
+          <div className="mt-6 rounded-xl bg-primary-50/70 dark:bg-primary-500/10 border border-primary-200/60 dark:border-primary-500/20 px-3.5 py-2.5 flex items-start gap-2.5 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+            <ShieldCheck className="w-4 h-4 text-primary-600 dark:text-primary-400 shrink-0 mt-0.5" />
+            <span>
+              Accès strictement réservé au personnel autorisé. Les comptes staff sont créés uniquement par l&apos;administrateur.
+            </span>
+          </div>
+        </motion.div>
+      </div>
     </div>
   );
 }
