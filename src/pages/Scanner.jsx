@@ -756,167 +756,120 @@ export default function Scanner() {
   }
 
   return (
-    <div className="safe-bottom" style={{ minHeight: '100vh', backgroundColor: '#090d16', display: 'flex', flexDirection: 'column', color: 'white', fontFamily: 'Outfit, sans-serif' }}>
-      
+    <div className="safe-bottom min-h-screen bg-[#090D16] flex flex-col text-white font-display">
+
       {/* HEADER DU SCANNER AVEC STATUT RÉSEAU & COMMANDES */}
-      <div className="safe-top" style={{ backgroundColor: '#0f172a', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-        <div style={{ padding: '0.85rem 1.25rem', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <Link
-            to="/athletes"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '0.45rem 0.85rem',
-              borderRadius: '10px',
-              backgroundColor: 'rgba(255,255,255,0.08)',
-              color: '#f8fafc',
-              fontSize: '0.8rem',
-              fontWeight: 800,
-              textDecoration: 'none',
-              border: '1px solid rgba(255,255,255,0.15)',
-              transition: 'background 0.2s'
-            }}
-          >
-            <ArrowLeft size={15} />
-            <span>Menu Athlètes</span>
-          </Link>
-          <div>
-            <h1 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}>
-              Scanner de Contrôle Bassin
-            </h1>
-            <p style={{ margin: 0, fontSize: '0.8rem', color: '#94a3b8' }}>
-              Pointage instantané & Smart Access Bassin
-            </p>
-          </div>
-        </div>
-        
-        {/* BARRE D'OUTILS ET BADGES */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
-          {/* Badge Réseau / Mode Hors-Ligne */}
-          <div 
-            style={{ 
-              display: 'flex', 
-              alignItems: 'center', 
-              gap: '6px', 
-              padding: '0.35rem 0.75rem', 
-              borderRadius: '9999px', 
-              fontSize: '0.75rem', 
-              fontWeight: 700,
-              backgroundColor: isOnline ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-              color: isOnline ? '#10b981' : '#ef4444',
-              border: `1px solid ${isOnline ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`
-            }}
-          >
-            {isOnline ? <Wifi size={14} /> : <WifiOff size={14} />}
-            <span>{isOnline ? 'En ligne' : 'Hors-Ligne'}</span>
-          </div>
-
-          {/* Pointages hors-ligne en attente */}
-          {offlineQueue.length > 0 && (
-            <button
-              onClick={syncOfflinePresences}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px',
-                padding: '0.35rem 0.75rem',
-                borderRadius: '9999px',
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                backgroundColor: 'rgba(59, 130, 246, 0.2)',
-                color: '#60a5fa',
-                border: '1px solid rgba(59, 130, 246, 0.4)',
-                cursor: 'pointer'
-              }}
-              title="Cliquer pour forcer la synchronisation"
+      <div className="safe-top bg-slate-900/95 backdrop-blur-md border-b border-white/10">
+        <div className="px-4 sm:px-5 py-3 flex flex-wrap justify-between items-center gap-3">
+          <div className="flex items-center gap-3">
+            <Link
+              to="/athletes"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-100 text-xs font-bold no-underline transition min-h-[40px]"
             >
-              <RefreshCw size={13} />
-              <span>{offlineQueue.length} en attente</span>
-            </button>
-          )}
-
-          {/* Mode Toggle (Pointage / Vérification) */}
-          <button
-            onClick={() => setScanMode(prev => prev === 'pointage' ? 'verification' : 'pointage')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '0.35rem 0.85rem',
-              borderRadius: '9999px',
-              fontSize: '0.75rem',
-              fontWeight: 800,
-              backgroundColor: scanMode === 'pointage' ? 'rgba(139, 92, 246, 0.2)' : 'rgba(100, 116, 139, 0.2)',
-              color: scanMode === 'pointage' ? '#a78bfa' : '#94a3b8',
-              border: `1px solid ${scanMode === 'pointage' ? 'rgba(139, 92, 246, 0.4)' : 'rgba(100, 116, 139, 0.4)'}`,
-              cursor: 'pointer',
-              transition: 'all 0.2s'
-            }}
-            title="Changer le mode de scan"
-          >
-            <Sparkles size={14} />
-            <span>Mode {scanMode === 'pointage' ? 'Pointage' : 'Vérification'}</span>
-          </button>
-
-          {/* Bouton Mode Kiosque Plein Écran */}
-          <button
-            onClick={toggleKioskMode}
-            style={{
-              padding: '0.45rem',
-              borderRadius: '8px',
-              backgroundColor: isKioskMode ? 'rgba(99, 102, 241, 0.2)' : 'rgba(255,255,255,0.08)',
-              color: isKioskMode ? '#818cf8' : '#94a3b8',
-              border: '1px solid rgba(255,255,255,0.1)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center'
-            }}
-            title={isKioskMode ? 'Quitter le mode Kiosque' : 'Activer le mode Kiosque (Tablette / Réception)'}
-          >
-            {isKioskMode ? <Minimize size={16} /> : <Maximize size={16} />}
-          </button>
-
-          {/* Bouton Son On/Off */}
-          <button
-            onClick={() => setSoundEnabled(prev => !prev)}
-            style={{
-              padding: '0.45rem',
-              borderRadius: '8px',
-              backgroundColor: soundEnabled ? 'rgba(16, 185, 129, 0.15)' : 'rgba(255,255,255,0.08)',
-              color: soundEnabled ? '#10b981' : '#94a3b8',
-              border: '1px solid rgba(255,255,255,0.1)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center'
-            }}
-            title={soundEnabled ? 'Désactiver le son' : 'Activer le son'}
-          >
-            {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
-          </button>
-
-          {/* Compteur d'entrées aujourd'hui */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: 'rgba(99, 102, 241, 0.18)', padding: '0.35rem 0.85rem', borderRadius: '9999px', color: '#818cf8', border: '1px solid rgba(99, 102, 241, 0.35)' }}>
-            <Users size={16} />
-            <span style={{ fontSize: '0.95rem', fontWeight: 800 }}>{entryCount} scan(s)</span>
+              <ArrowLeft size={15} />
+              <span>Athlètes</span>
+            </Link>
+            <div>
+              <h1 className="m-0 text-base sm:text-xl font-extrabold tracking-tight text-white">
+                Scanner de Contrôle Bassin
+              </h1>
+              <p className="m-0 text-[11px] sm:text-xs text-slate-400">
+                Pointage instantané &amp; Smart Access Bassin
+              </p>
+            </div>
           </div>
-        </div>
+
+          {/* BARRE D'OUTILS ET BADGES */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Badge Réseau / Mode Hors-Ligne */}
+            <div
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border ${
+                isOnline
+                  ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                  : 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+              }`}
+            >
+              {isOnline ? <Wifi size={14} /> : <WifiOff size={14} />}
+              <span>{isOnline ? 'En ligne' : 'Hors-Ligne'}</span>
+            </div>
+
+            {/* Pointages hors-ligne en attente */}
+            {offlineQueue.length > 0 && (
+              <button
+                type="button"
+                onClick={syncOfflinePresences}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-primary-500/20 text-primary-300 border border-primary-400/40 cursor-pointer hover:bg-primary-500/30 transition"
+                title="Cliquer pour forcer la synchronisation"
+              >
+                <RefreshCw size={13} />
+                <span className="tabular-nums">{offlineQueue.length} en attente</span>
+              </button>
+            )}
+
+            {/* Mode Toggle (Pointage / Vérification) */}
+            <button
+              type="button"
+              onClick={() => setScanMode(prev => prev === 'pointage' ? 'verification' : 'pointage')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition ${
+                scanMode === 'pointage'
+                  ? 'bg-aqua-500/20 text-aqua-300 border-aqua-400/40'
+                  : 'bg-slate-700/40 text-slate-300 border-slate-600/50'
+              }`}
+              title="Changer le mode de scan"
+            >
+              <Sparkles size={14} />
+              <span>Mode {scanMode === 'pointage' ? 'Pointage' : 'Vérification'}</span>
+            </button>
+
+            {/* Bouton Mode Kiosque Plein Écran */}
+            <button
+              type="button"
+              onClick={toggleKioskMode}
+              className={`p-2 rounded-xl border cursor-pointer flex items-center transition ${
+                isKioskMode
+                  ? 'bg-primary-500/20 text-primary-300 border-primary-400/40'
+                  : 'bg-white/10 text-slate-300 border-white/15 hover:bg-white/15'
+              }`}
+              title={isKioskMode ? 'Quitter le mode Kiosque' : 'Activer le mode Kiosque (Tablette / Réception)'}
+            >
+              {isKioskMode ? <Minimize size={16} /> : <Maximize size={16} />}
+            </button>
+
+            {/* Bouton Son On/Off */}
+            <button
+              type="button"
+              onClick={() => setSoundEnabled(prev => !prev)}
+              className={`p-2 rounded-xl border cursor-pointer flex items-center transition ${
+                soundEnabled
+                  ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                  : 'bg-white/10 text-slate-400 border-white/15 hover:bg-white/15'
+              }`}
+              title={soundEnabled ? 'Désactiver le son' : 'Activer le son'}
+            >
+              {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+            </button>
+
+            {/* Compteur d'entrées aujourd'hui */}
+            <div className="inline-flex items-center gap-1.5 bg-primary-500/20 px-3 py-1.5 rounded-full text-primary-300 border border-primary-400/35">
+              <Users size={15} />
+              <span className="text-sm font-extrabold tabular-nums">{entryCount} scan(s)</span>
+            </div>
+          </div>
         </div>
       </div>
-      
+
       {/* ZONE DE SCANNER */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', padding: '1.5rem', maxWidth: '520px', margin: '0 auto', width: '100%' }}>
+      <div className="flex-1 flex flex-col justify-center items-center p-5 max-w-[520px] mx-auto w-full">
         {!scanResult && (
-          <div style={{ width: '100%', borderRadius: '18px', overflow: 'hidden', border: '2px solid rgba(99, 102, 241, 0.4)', boxShadow: '0 20px 40px rgba(0,0,0,0.6)', backgroundColor: '#000' }}>
+          <div className="w-full rounded-2xl overflow-hidden border-2 border-primary-500/40 shadow-2xl bg-black">
             <QRScanner onScan={handleScan} />
           </div>
         )}
-        <p style={{ marginTop: '1.25rem', fontSize: '0.85rem', color: '#94a3b8', textAlign: 'center' }}>
-          💡 Présentez le badge QR devant la caméra. La vérification Smart Access et les alertes de quota sont automatiques.
+        <p className="mt-5 text-xs sm:text-sm text-slate-400 text-center leading-relaxed">
+          Présentez le badge QR devant la caméra. La vérification Smart Access et les alertes de quota sont automatiques.
         </p>
       </div>
-      
+
       {getStatusDisplay()}
     </div>
   );
