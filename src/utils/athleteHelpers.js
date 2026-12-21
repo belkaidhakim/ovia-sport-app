@@ -135,14 +135,57 @@ export const getCotisationStatus = (cotisationsArr, cardOrStatut) => {
 };
 
 /**
+ * Évalue le statut de conformité du certificat médical d'aptitude à la natation.
+ * Prend en compte la validation manuelle par le club ET la date d'expiration (si renseignée).
+ */
+export const getMedicalStatus = (athlete) => {
+  const rawExpiry = athlete?.certificat_medical_date_expiration;
+  let expiryDate = null;
+  let expiryDateStr = null;
+
+  if (rawExpiry) {
+    const parsed = new Date(rawExpiry);
+    if (!isNaN(parsed.getTime())) {
+      expiryDate = parsed;
+      expiryDateStr = parsed.toLocaleDateString('fr-FR');
+      if (!isDateCoveredToday(rawExpiry)) {
+        return {
+          status: 'EXPIRE',
+          label: `Certif. expiré (${expiryDateStr})`,
+          expiryDate,
+          expiryDateStr,
+        };
+      }
+    }
+  }
+
+  if (athlete?.certificat_medical_valide) {
+    return {
+      status: 'VALIDE',
+      label: expiryDateStr ? `Certif. valide jusqu'au ${expiryDateStr}` : 'Certif. valide',
+      expiryDate,
+      expiryDateStr,
+    };
+  }
+
+  return {
+    status: 'MANQUANT',
+    label: athlete?.certificat_medical ? 'Certif. à valider' : 'Certif. manquant',
+    expiryDate,
+    expiryDateStr,
+  };
+};
+
+/**
  * Règle unique et centralisée de décision Smart Access (Admin, Scanner, Portail, Dashboard).
  * - Carte SUSPENDUE / BLOQUE => BLOQUE
+ * - Option strictMedical: true et certificat médical non VALIDE => BLOQUE
  * - Quota >= 8 séances sur le cycle courant => BLOQUE (QUOTA_EXCEDE)
  * - Cotisation à jour (y compris dernier jour inclus jusqu'à 23h59) => AUTORISE
  * - Sans cotisation à jour mais < 2 séances consommées (0 ou 1) => TOLERANCE (2 essais max)
  * - Sinon (>= 2 séances sans cotisation) => BLOQUE
  */
-export const evaluateAthleteAccess = (athlete) => {
+export const evaluateAthleteAccess = (athlete, options = {}) => {
   const card = getCardObj(athlete);
   const cardStatut = card?.statut || 'ACTIVE';
   const presencesCount = getCyclePresencesCount(athlete);
@@ -150,6 +193,7 @@ export const evaluateAthleteAccess = (athlete) => {
   const remainingSessions = Math.max(0, maxSessions - presencesCount);
   const cotisStatus = getCotisationStatus(athlete?.cotisations, card);
   const isCotisPaid = cotisStatus.type === 'paid';
+  const medicalStatus = getMedicalStatus(athlete);
 
   if (cardStatut === 'SUSPENDUE' || cardStatut === 'BLOQUE') {
     return {
@@ -164,6 +208,29 @@ export const evaluateAthleteAccess = (athlete) => {
       maxSessions,
       isCotisPaid,
       cotisStatus,
+      medicalStatus,
+    };
+  }
+
+  if (options?.strictMedical === true && medicalStatus.status !== 'VALIDE') {
+    return {
+      code: 'BLOQUE',
+      scannerState: 'BLOQUE',
+      label: medicalStatus.status === 'EXPIRE' ? 'Certif. Expiré' : 'Certif. Requis',
+      sublabel: medicalStatus.label,
+      blockReason:
+        medicalStatus.status === 'EXPIRE'
+          ? `Certificat médical expiré depuis le ${medicalStatus.expiryDateStr} — Renouvellement obligatoire`
+          : medicalStatus.label === 'Certif. à valider'
+            ? "Certificat médical en attente de validation par l'administration"
+            : 'Certificat médical obligatoire manquant',
+      variant: 'danger',
+      presencesCount,
+      remainingSessions,
+      maxSessions,
+      isCotisPaid,
+      cotisStatus,
+      medicalStatus,
     };
   }
 
@@ -180,6 +247,7 @@ export const evaluateAthleteAccess = (athlete) => {
       maxSessions,
       isCotisPaid,
       cotisStatus,
+      medicalStatus,
     };
   }
 
@@ -196,6 +264,7 @@ export const evaluateAthleteAccess = (athlete) => {
       maxSessions,
       isCotisPaid: true,
       cotisStatus,
+      medicalStatus,
     };
   }
 
@@ -214,6 +283,7 @@ export const evaluateAthleteAccess = (athlete) => {
       maxSessions,
       isCotisPaid: false,
       cotisStatus,
+      medicalStatus,
     };
   }
 
@@ -232,10 +302,11 @@ export const evaluateAthleteAccess = (athlete) => {
     maxSessions,
     isCotisPaid: false,
     cotisStatus,
+    medicalStatus,
   };
 };
 
 /**
  * Compatibilité descendante avec les composants existants
  */
-export const getSmartAccess = (athlete) => evaluateAthleteAccess(athlete);
+export const getSmartAccess = (athlete, options) => evaluateAthleteAccess(athlete, options);

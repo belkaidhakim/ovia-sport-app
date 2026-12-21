@@ -397,7 +397,7 @@ export default function UsersManagement() {
                         >
                           <option value="admin">Administrateur (Tout accès)</option>
                           <option value="secretaire">Secrétaire (Athlètes & Finances)</option>
-                          <option value="entraineur">Entraîneur (Scanner uniquement)</option>
+                          <option value="entraineur">Entraîneur (Bassin, Athlètes, Planning, Perf.)</option>
                         </Select>
                       </td>
                     </tr>
@@ -457,7 +457,7 @@ export default function UsersManagement() {
                   >
                     <option value="admin">Administrateur (Tout accès)</option>
                     <option value="secretaire">Secrétaire (Athlètes & Finances)</option>
-                    <option value="entraineur">Entraîneur (Scanner uniquement)</option>
+                    <option value="entraineur">Entraîneur (Bassin, Athlètes, Planning, Perf.)</option>
                   </Select>
                 </div>
               );
@@ -564,7 +564,7 @@ export default function UsersManagement() {
               onChange={(e) => setNewRole(e.target.value)}
               disabled={createLoading}
             >
-              <option value="entraineur">Entraîneur (Accès Scanner uniquement)</option>
+              <option value="entraineur">Entraîneur (Bassin, Athlètes, Planning, Perf.)</option>
               <option value="secretaire">Secrétaire (Gestion Athlètes & Finances)</option>
               <option value="admin">Administrateur (Tout accès)</option>
             </Select>
@@ -598,7 +598,7 @@ export default function UsersManagement() {
             <ul className="m-0 pl-4 text-xs sm:text-sm text-slate-600 dark:text-slate-400 space-y-1">
               <li><strong className="text-slate-800 dark:text-slate-200">Administrateur :</strong> Accès total au système, y compris la gestion des utilisateurs et la suppression des athlètes.</li>
               <li><strong className="text-slate-800 dark:text-slate-200">Secrétaire :</strong> Gestion des athlètes et paiements. Pas d'accès à cette page de gestion d'équipe.</li>
-              <li><strong className="text-slate-800 dark:text-slate-200">Entraîneur :</strong> Accès au Scanner QR uniquement pour vérifier les présences. Aucune visibilité financière.</li>
+              <li><strong className="text-slate-800 dark:text-slate-200">Entraîneur :</strong> Accès terrain (Scanner QR, Athlètes, Performances, Assurances, Planning, Alertes). Aucune visibilité financière ni gestion des paramètres/utilisateurs.</li>
             </ul>
           </div>
         </div>

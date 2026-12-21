@@ -22,7 +22,9 @@ import {
 } from "lucide-react";
 import { supabase } from "../supabaseClient";
 import { useRegistrationSettings } from "../hooks/useRegistrationSettings";
+import { useClubPricing } from "../hooks/useClubPricing";
 import { useTheme } from "../contexts/ThemeContext";
+import { CURRENT_SEASON } from "../config/constants";
 import { generateOfficialRegistrationFormPdf } from "../utils/registrationFormPdfGenerator";
 import { compressImageFile } from "../utils/imageCompressor";
 import { getSwimmingCategory } from "../utils/swimmingCategories";
@@ -58,6 +60,7 @@ export const PROGRAMMES_CONFIG = {
 export default function PublicRegistration() {
   const { theme, toggleTheme } = useTheme();
   const { isOpen: isRegistrationOpen, loading: settingsLoading } = useRegistrationSettings();
+  const { fraisInscription, cotisationAdhesion } = useClubPricing();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Détection du programme présélectionné depuis l'URL (?programme=apprentissage|perfectionnement|competition|elite)
@@ -116,6 +119,12 @@ export default function PublicRegistration() {
   const [certificatMedicalName, setCertificatMedicalName] = useState("");
   const [extraitNaissance, setExtraitNaissance] = useState(null);
   const [extraitNaissanceName, setExtraitNaissanceName] = useState("");
+  const [autorisationParentale, setAutorisationParentale] = useState(null);
+  const [autorisationParentaleName, setAutorisationParentaleName] = useState("");
+
+  // CONSENTEMENTS OFFICIELS (non pré-cochés — conformité Loi 18-07)
+  const [reglementAccepte, setReglementAccepte] = useState(false);
+  const [consentementLoi1807, setConsentementLoi1807] = useState(false);
 
   // STATUT DU FORMULAIRE
   const [submitting, setSubmitting] = useState(false);
@@ -210,8 +219,8 @@ export default function PublicRegistration() {
       const toastId = toast.loading("Génération de la fiche officielle d'inscription vierge...");
       await generateOfficialRegistrationFormPdf({
         isBlank: true,
-        fraisInscription: 1000,
-        cotisationAdhesion: 2000
+        fraisInscription,
+        cotisationAdhesion
       });
       toast.dismiss(toastId);
       toast.success("Fiche d'inscription vierge téléchargée avec succès !");
@@ -266,6 +275,16 @@ export default function PublicRegistration() {
       }
     }
 
+    if (!reglementAccepte) {
+      toast.error("Veuillez accepter le règlement intérieur du club avant d'envoyer votre demande.");
+      return;
+    }
+
+    if (!consentementLoi1807) {
+      toast.error("Veuillez confirmer votre consentement au traitement des données (Loi 18-07).");
+      return;
+    }
+
     setSubmitting(true);
     const numDossier = `OVS-${Date.now().toString().slice(-6)}`;
     setDossierNumber(numDossier);
@@ -318,6 +337,7 @@ export default function PublicRegistration() {
       photo: photo || null,
       certificat_medical: certificatMedical || null,
       extrait_naissance: extraitNaissance || null,
+      autorisation_parentale: minor ? (autorisationParentale || null) : null,
       sexe: sexe === "F" ? "Femme" : "Homme",
       telephone: minor ? (cleanChildPhone || cleanParentPhone) : cleanAdultPhone,
       telephone_parent: minor ? cleanParentPhone : null,
@@ -325,8 +345,8 @@ export default function PublicRegistration() {
       groupe_nom: assignedGroupe,
       statut: "EN_ATTENTE",
       date_demande: new Date().toISOString(),
-      reglement_accepte: true,
-      consentement_loi_18_07: true
+      reglement_accepte: Boolean(reglementAccepte),
+      consentement_loi_18_07: Boolean(consentementLoi1807)
     };
 
     // 1. Sauvegarde Supabase avec stratégie résiliente (auto-repli si colonnes étendues non présentes)
@@ -347,8 +367,9 @@ export default function PublicRegistration() {
         console.warn("Colonnes étendues non trouvées dans inscriptions, repli sur le schéma standard:", error.message);
         const retryPayload = { ...basePayload };
         let retry = await supabase.from("inscriptions").insert([retryPayload]);
-        if (retry.error && retry.error.message?.includes("extrait_naissance")) {
+        if (retry.error && (retry.error.message?.includes("extrait_naissance") || retry.error.message?.includes("autorisation_parentale"))) {
           delete retryPayload.extrait_naissance;
+          delete retryPayload.autorisation_parentale;
           retry = await supabase.from("inscriptions").insert([retryPayload]);
         }
         error = retry.error;
@@ -635,7 +656,7 @@ export default function PublicRegistration() {
           <span className="relative z-0">O</span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-          Ovia Sport · Inscription Saison 2026 / 2027
+          Ovia Sport · Inscription Saison {CURRENT_SEASON}
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 max-w-lg mx-auto">
           Pré-inscription simple et rapide en 3 étapes. Le formulaire s'adapte automatiquement selon l'âge de l'adhérent.
@@ -1393,6 +1414,65 @@ export default function PublicRegistration() {
             </div>
           </div>
 
+          {/* 3. Autorisation parentale signée (mineurs uniquement) */}
+          {isMinor && (
+            <div className="p-4 rounded-xl border-2 border-dashed border-amber-200 dark:border-amber-700/60 bg-amber-50/40 dark:bg-amber-950/20 flex flex-col justify-between mb-4">
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <FileText size={16} className="text-amber-500" />
+                    Autorisation Parentale Signée (Mineur)
+                  </span>
+                  {autorisationParentale ? (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
+                      <Check size={11} /> Jointe
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300">
+                      Recommandée mineurs
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-3">
+                  Autorisation signée par le père, la mère ou le tuteur légal (disponible sur la fiche PDF vierge ci-dessus).
+                </p>
+              </div>
+
+              {autorisationParentale ? (
+                <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                  <div className="flex items-center gap-2 overflow-hidden">
+                    <FileText size={18} className="text-amber-500 flex-shrink-0" />
+                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 truncate" title={autorisationParentaleName}>
+                      {autorisationParentaleName || "Autorisation_Parentale.pdf"}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAutorisationParentale(null);
+                      setAutorisationParentaleName("");
+                    }}
+                    className="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition cursor-pointer"
+                    title="Supprimer ce document"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ) : (
+                <label className="cursor-pointer flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-amber-600 dark:text-amber-400 text-xs font-bold shadow-xs transition">
+                  <Upload size={14} />
+                  <span>Téléverser l'Autorisation Parentale</span>
+                  <input
+                    type="file"
+                    accept=".pdf,image/*"
+                    onChange={(e) => handleDocumentUpload(e, setAutorisationParentale, setAutorisationParentaleName, "Autorisation parentale")}
+                    className="hidden"
+                  />
+                </label>
+              )}
+            </div>
+          )}
+
           {/* ENCART RASSURANT : AUCUN DOCUMENT BLOQUANT POUR LA PRÉ-INSCRIPTION */}
           <div className="p-3.5 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-100 dark:border-sky-900/40 text-xs text-sky-800 dark:text-sky-300 flex items-start gap-2.5">
             <Info size={16} className="text-sky-500 flex-shrink-0 mt-0.5" />
@@ -1403,12 +1483,43 @@ export default function PublicRegistration() {
         </div>
 
         {/* ========================================================================= */}
+        {/* CONSENTEMENTS EXPLICITES (Règlement intérieur & Loi 18-07) */}
+        {/* ========================================================================= */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3.5 shadow-sm">
+          <label className="flex items-start gap-3 cursor-pointer min-h-[44px] py-1">
+            <input
+              type="checkbox"
+              checked={reglementAccepte}
+              onChange={(e) => setReglementAccepte(e.target.checked)}
+              required
+              className="mt-0.5 w-5 h-5 accent-sky-600 rounded cursor-pointer flex-shrink-0"
+            />
+            <span className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+              J'atteste l'exactitude des informations renseignées et j'accepte le <strong>règlement intérieur du club Ovia Sport</strong> (hygiène bassin, ponctualité, respect des consignes de sécurité). *
+            </span>
+          </label>
+
+          <label className="flex items-start gap-3 cursor-pointer min-h-[44px] py-1">
+            <input
+              type="checkbox"
+              checked={consentementLoi1807}
+              onChange={(e) => setConsentementLoi1807(e.target.checked)}
+              required
+              className="mt-0.5 w-5 h-5 accent-sky-600 rounded cursor-pointer flex-shrink-0"
+            />
+            <span className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+              Conformément à la <strong>Loi algérienne n° 18-07</strong> relative à la protection des données personnelles, j'autorise le club Ovia Sport à traiter ces données (et celles de mon enfant le cas échéant) exclusivement pour la gestion sportive, médicale et fédérale (FANA / assurance). *
+            </span>
+          </label>
+        </div>
+
+        {/* ========================================================================= */}
         {/* BOUTON DE SOUMISSION */}
         {/* ========================================================================= */}
         <button
           type="submit"
-          disabled={submitting}
-          className="w-full py-4 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-base shadow-xl shadow-sky-600/25 transition transform active:scale-[0.99] disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
+          disabled={submitting || !reglementAccepte || !consentementLoi1807}
+          className="w-full py-4 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-base shadow-xl shadow-sky-600/25 transition transform active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
         >
           {submitting ? "Transmission en cours..." : "Valider ma pré-inscription"}
         </button>

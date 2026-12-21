@@ -7,6 +7,7 @@ import { loadClubLogoBase64 } from './pdfHelpers';
 import { getSwimmingCategory } from './swimmingCategories';
 import { formatName } from './formatters';
 import { saveOrSharePdf } from './pdfExportHelper';
+import { CURRENT_SEASON } from '../config/constants';
 
 export const generateSwimmingReportPDF = async (athlete, performances = []) => {
   if (!athlete) return;
@@ -72,7 +73,7 @@ export const generateSwimmingReportPDF = async (athlete, performances = []) => {
   doc.setFontSize(7.5);
   doc.setTextColor(100, 116, 139);
   doc.text(`Édité le : ${new Date().toLocaleDateString('fr-FR')}`, 167, 23, { align: 'center' });
-  doc.text(`Saison 2025/2026`, 167, 28, { align: 'center' });
+  doc.text(`Saison ${CURRENT_SEASON}`, 167, 28, { align: 'center' });
 
   // Ligne de séparation
   doc.setDrawColor(226, 232, 240);

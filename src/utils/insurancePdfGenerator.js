@@ -1,5 +1,6 @@
 import { loadClubLogoBase64 } from './pdfHelpers';
 import { saveOrSharePdf } from './pdfExportHelper';
+import { CURRENT_SEASON } from '../config/constants';
 
 /**
  * Génère le Bordereau Collectif d'Assurance d'Ovia Sport
@@ -359,7 +360,7 @@ export async function generateAttestationAssurancePdf({
 export async function generateBordereauFederalFanPdf({
   compagnie = 'SAA Assurances',
   numeroPolice = 'CONV-FAN-OVIA-2026',
-  saison = '2026 / 2027',
+  saison = CURRENT_SEASON,
   athletes = []
 } = {}) {
   try {

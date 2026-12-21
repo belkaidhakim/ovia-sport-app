@@ -368,8 +368,13 @@ export default function FinancialDashboard() {
     const totalRev = filteredCotisations.reduce((sum, c) => sum + Number(c.montant_paye), 0);
     const totalDep = filteredDepenses.reduce((sum, d) => sum + Number(d.montant), 0);
     
-    const inscriptionsList = filteredCotisations.filter(c => Number(c.montant_paye) > 3000 || Number(c.montant_paye) === totalAdhesion);
-    const renouvellementsList = filteredCotisations.filter(c => Number(c.montant_paye) <= 3000);
+    const baseCotis = Number(cotisationAdhesion) || 3000;
+    const isInscriptionPayment = (c) => {
+      const amt = Number(c.montant_paye);
+      return amt > baseCotis || (totalAdhesion > baseCotis && amt === totalAdhesion);
+    };
+    const inscriptionsList = filteredCotisations.filter(isInscriptionPayment);
+    const renouvellementsList = filteredCotisations.filter(c => !isInscriptionPayment(c));
 
     const totalFraisInscription = inscriptionsList.reduce((sum, c) => sum + Number(c.montant_paye), 0);
     const totalCotisationsSportives = renouvellementsList.reduce((sum, c) => sum + Number(c.montant_paye), 0);
@@ -392,7 +397,7 @@ export default function FinancialDashboard() {
       beneficeNet: totalRev - totalDep,
       depensesByCategory
     };
-  }, [filteredCotisations, filteredDepenses, totalAdhesion]);
+  }, [filteredCotisations, filteredDepenses, totalAdhesion, cotisationAdhesion]);
 
   const expiredList = useMemo(() => {
     const lastCotisMap = new Map();

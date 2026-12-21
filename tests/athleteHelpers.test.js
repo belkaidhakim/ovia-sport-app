@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { isDateCoveredToday, getCotisationStatus, evaluateAthleteAccess } from '../src/utils/athleteHelpers.js';
+import { isDateCoveredToday, getCotisationStatus, getMedicalStatus, evaluateAthleteAccess } from '../src/utils/athleteHelpers.js';
 import { formatDA, formatWhatsAppPhone } from '../src/utils/formatters.js';
 
 describe('athleteHelpers', () => {
@@ -57,6 +57,32 @@ describe('athleteHelpers', () => {
     });
     expect(res.code).toBe('BLOQUE');
     expect(res.scannerState).toBe('QUOTA_EXCEDE');
+  });
+
+  it('getMedicalStatus distingue VALIDE, EXPIRE et MANQUANT', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 5, 15, 12, 0, 0));
+    expect(getMedicalStatus({ certificat_medical_valide: true, certificat_medical_date_expiration: '2026-12-31' }).status).toBe('VALIDE');
+    expect(getMedicalStatus({ certificat_medical_valide: true, certificat_medical_date_expiration: '2026-06-14' }).status).toBe('EXPIRE');
+    expect(getMedicalStatus({ certificat_medical_valide: false, certificat_medical: 'data:image/jpeg;base64,...' }).status).toBe('MANQUANT');
+    expect(getMedicalStatus({ certificat_medical_valide: false }).label).toBe('Certif. manquant');
+  });
+
+  it('evaluateAthleteAccess bloque si strictMedical=true et certificat non valide ou expiré', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 5, 15, 12, 0, 0));
+    const athlete = {
+      est_actif: true,
+      cartes_acces: [{ statut: 'ACTIVE' }],
+      cotisations: [{ periode_couverte_fin: '2026-07-15' }],
+      presences: [],
+      certificat_medical_valide: true,
+      certificat_medical_date_expiration: '2026-06-10',
+    };
+    expect(evaluateAthleteAccess(athlete).code).toBe('AUTORISE');
+    const strictRes = evaluateAthleteAccess(athlete, { strictMedical: true });
+    expect(strictRes.code).toBe('BLOQUE');
+    expect(strictRes.medicalStatus.status).toBe('EXPIRE');
   });
 });
 

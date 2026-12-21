@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '../../supabaseClient';
+import { evaluateAthleteAccess } from '../../utils/athleteHelpers';
 import {
   SWIMMING_EVENTS,
   formatSecondsToChrono,
@@ -70,6 +71,19 @@ export default function PoolsideCoachMode({
     if (presentTodayIds.has(athlete.id)) {
       toast('Déjà pointé présent aujourd\'hui', { icon: '✅' });
       return;
+    }
+
+    const access = evaluateAthleteAccess(athlete);
+    if (access.code === 'BLOQUE') {
+      const proceed = window.confirm(
+        `ATTENTION — ${athlete.prenom || ''} ${athlete.nom?.toUpperCase() || ''}\n` +
+        `Accès bloqué : ${access.blockReason || access.label}.\n\n` +
+        `Confirmer malgré tout la présence à la séance ?`
+      );
+      if (!proceed) {
+        toast.error(`Pointage annulé (${access.sublabel || 'Accès bloqué'})`);
+        return;
+      }
     }
 
     try {

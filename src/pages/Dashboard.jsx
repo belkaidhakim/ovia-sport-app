@@ -17,6 +17,7 @@ import { dashboardService } from '../services';
 import { computeDashboardView } from '../services/dashboard.service';
 import { hapticTap } from '../utils/nativeBridge';
 import toast from 'react-hot-toast';
+import { CURRENT_SEASON } from '../config/constants';
 
 // Sous-composants modulaires du Dashboard
 import DashboardKPIs from '../components/dashboard/DashboardKPIs';
@@ -147,7 +148,7 @@ export default function Dashboard() {
           <div>
             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-cyan-400/15 border border-cyan-300/30 text-cyan-200 text-[10px] font-extrabold tracking-wider uppercase mb-2">
               <Waves size={12} className="text-cyan-300" />
-              <span>Direction &amp; Bassin · Saison 2026 / 2027</span>
+              <span>Direction &amp; Bassin · Saison {CURRENT_SEASON}</span>
             </div>
             <div className="flex items-center gap-2.5 flex-wrap">
               <h1 className="text-xl sm:text-3xl font-black tracking-tight text-white mb-0">

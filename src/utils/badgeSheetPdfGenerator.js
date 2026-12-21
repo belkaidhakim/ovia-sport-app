@@ -8,6 +8,7 @@ import { loadClubLogoBase64 } from './pdfHelpers';
 import { getSwimmingCategory } from './swimmingCategories';
 import { formatName } from './formatters';
 import { saveOrSharePdf } from './pdfExportHelper';
+import { CURRENT_SEASON } from '../config/constants';
 
 /**
  * Génère et télécharge une planche PDF A4 de badges d'accès format carte de crédit (CR80)
@@ -161,7 +162,7 @@ export const generateBadgeSheetPDF = async (athletesList = [], filename = 'Planc
     doc.text(`Groupe : ${groupeNom}`, infoX, y + 32.5);
 
     // Validité / Expiration
-    let validiteStr = 'Valide : Saison 2026/2027';
+    let validiteStr = `Valide : Saison ${CURRENT_SEASON}`;
     if (Array.isArray(athlete.cotisations) && athlete.cotisations.length > 0) {
       const valid = athlete.cotisations.filter(c => c?.periode_couverte_fin && !isNaN(new Date(c.periode_couverte_fin).getTime()));
       if (valid.length > 0) {
@@ -201,7 +202,7 @@ export const generateBadgeSheetPDF = async (athletesList = [], filename = 'Planc
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(5.5);
     doc.setTextColor(15, 23, 42);
-    doc.text('CARTE OFFICIELLE DU CLUB OVIA SPORT · SAISON 2026/2027', x + cardW / 2, y + cardH - 3, { align: 'center' });
+    doc.text(`CARTE OFFICIELLE DU CLUB OVIA SPORT · SAISON ${CURRENT_SEASON}`, x + cardW / 2, y + cardH - 3, { align: 'center' });
 
     currentCardIndex++;
   }

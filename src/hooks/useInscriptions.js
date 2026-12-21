@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
-import { STORAGE_KEYS } from '../config/constants';
+import { STORAGE_KEYS, DEFAULT_COTISATION_MONTANT } from '../config/constants';
+import { logFinancialAudit } from '../services/audit.service';
 import toast from 'react-hot-toast';
 
 export function useInscriptions() {
@@ -167,7 +168,7 @@ export function useInscriptions() {
         observations_medicales: inscription.observations_medicales || null,
         groupe_id: inscription.groupe_id || null,
         groupe: inscription.groupes?.nom || inscription.groupe_nom || null,
-        certificat_medical_valide: Boolean(inscription.certificat_medical),
+        certificat_medical_valide: false,
         photo: inscription.photo || null,
         certificat_medical: inscription.certificat_medical || null,
         autorisation_parentale: inscription.autorisation_parentale || null,
@@ -187,19 +188,36 @@ export function useInscriptions() {
       if (paymentOptions && paymentOptions.isPaid) {
         try {
           const endDate = paymentOptions.periodeFin || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+          const amountPaid = Number(paymentOptions.montant) || DEFAULT_COTISATION_MONTANT;
+          const paymentMode = paymentOptions.modePaiement || 'Espèces';
+          const nowIso = new Date().toISOString();
           if (createdAthlete.id && !createdAthlete.id.toString().startsWith('ath-')) {
             await supabase.from('cotisations').insert([{
               athlete_id: createdAthlete.id,
-              montant_paye: Number(paymentOptions.montant) || 3000,
-              mode_paiement: paymentOptions.modePaiement || 'Espèces',
+              montant_paye: amountPaid,
+              mode_paiement: paymentMode,
               periode_couverte_fin: endDate
             }]);
 
             await supabase.from('cartes_acces').upsert([{
               athlete_id: createdAthlete.id,
               statut: 'ACTIVE',
-              date_dernier_paiement: new Date().toISOString()
+              date_dernier_paiement: nowIso,
+              quota_reset_at: nowIso
             }], { onConflict: 'athlete_id' });
+
+            await logFinancialAudit({
+              action: 'CREATE_COTISATION',
+              entityId: createdAthlete.id,
+              entityLabel: `${athletePayload.nom} ${athletePayload.prenom}`,
+              amount: amountPaid,
+              paymentMode,
+              details: {
+                source: 'VALIDATION_INSCRIPTION',
+                inscription_id: inscription.id,
+                periode_couverte_fin: endDate
+              }
+            });
           }
         } catch (payErr) {
           console.warn('Erreur enregistrement paiement automatique:', payErr);
@@ -275,7 +293,7 @@ export function useInscriptions() {
           observations_medicales: item.observations_medicales || null,
           groupe_id: item.groupe_id || null,
           groupe: item.groupes?.nom || item.groupe_nom || null,
-          certificat_medical_valide: Boolean(item.certificat_medical),
+          certificat_medical_valide: false,
           photo: item.photo || null,
           certificat_medical: item.certificat_medical || null,
           autorisation_parentale: item.autorisation_parentale || null,

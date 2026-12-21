@@ -37,6 +37,8 @@ export default function AthleteForm() {
     groupe_id: "",
     sexe: "",
     certificat_medical_valide: false,
+    certificat_medical_date_expiration: "",
+    numero_licence: "",
     photo: null,
     certificat_medical: null,
     autorisation_parentale: null,
@@ -74,6 +76,8 @@ export default function AthleteForm() {
               groupe_id: data.groupe_id || "",
               sexe: data.sexe || "",
               certificat_medical_valide: Boolean(data.certificat_medical_valide),
+              certificat_medical_date_expiration: data.certificat_medical_date_expiration ? data.certificat_medical_date_expiration.split("T")[0] : "",
+              numero_licence: data.numero_licence || "",
               photo: data.photo || null,
               certificat_medical: data.certificat_medical || null,
               autorisation_parentale: data.autorisation_parentale || null,
@@ -227,6 +231,8 @@ export default function AthleteForm() {
         groupe: selectedGroupObj?.nom || null,
         sexe: formData.sexe || null,
         certificat_medical_valide: Boolean(formData.certificat_medical_valide),
+        certificat_medical_date_expiration: formData.certificat_medical_date_expiration || null,
+        numero_licence: formData.numero_licence ? formData.numero_licence.trim() : null,
         photo: photoUrl || null,
         certificat_medical: certifUrl || null,
         autorisation_parentale: authUrl || null,
@@ -245,6 +251,8 @@ export default function AthleteForm() {
           delete payload.groupe_sanguin;
           delete payload.observations_medicales;
           delete payload.certificat_medical;
+          delete payload.certificat_medical_date_expiration;
+          delete payload.numero_licence;
           delete payload.autorisation_parentale;
           delete payload.extrait_naissance;
           if (error.message.includes("lieu_naissance")) {
@@ -273,6 +281,8 @@ export default function AthleteForm() {
           delete payload.groupe_sanguin;
           delete payload.observations_medicales;
           delete payload.certificat_medical;
+          delete payload.certificat_medical_date_expiration;
+          delete payload.numero_licence;
           delete payload.autorisation_parentale;
           delete payload.extrait_naissance;
           if (error.message.includes("lieu_naissance")) {
@@ -628,6 +638,42 @@ export default function AthleteForm() {
               </span>
             </div>
           </label>
+
+          {/* Date d'expiration du certificat médical & N° Licence FANA */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                Date d'expiration du certificat médical
+              </label>
+              <input
+                type="date"
+                name="certificat_medical_date_expiration"
+                value={formData.certificat_medical_date_expiration}
+                onChange={handleChange}
+                className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm"
+              />
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
+                Utilisée pour les alertes de conformité bassin (validité annuelle).
+              </span>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                N° Licence Fédérale (FANA)
+              </label>
+              <input
+                type="text"
+                name="numero_licence"
+                value={formData.numero_licence}
+                onChange={handleChange}
+                placeholder="ex: FAN-2026-00123"
+                className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm font-mono"
+              />
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
+                Numéro officiel attribué par la ligue / fédération de natation.
+              </span>
+            </div>
+          </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">

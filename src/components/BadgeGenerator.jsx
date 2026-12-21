@@ -2,6 +2,7 @@ import React from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { User, Waves } from 'lucide-react';
 import { getSwimmingCategory } from '../utils/swimmingCategories';
+import { CURRENT_SEASON } from '../config/constants';
 
 export default function BadgeGenerator({ athlete, showEndDate = false }) {
   if (!athlete) return null;
@@ -199,7 +200,7 @@ export default function BadgeGenerator({ athlete, showEndDate = false }) {
           {showEndDate && endDateStr ? (
             <span className="text-rose-600 font-extrabold">Valide jusqu&apos;au : {endDateStr}</span>
           ) : (
-            <span className="text-sky-600 font-extrabold">Saison 2026 / 2027</span>
+            <span className="text-sky-600 font-extrabold">Saison {CURRENT_SEASON}</span>
           )}
         </div>
       </div>

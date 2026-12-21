@@ -503,12 +503,18 @@ export default function Scanner() {
                 className="btn w-full sm:w-auto"
                 style={{ backgroundColor: 'rgba(255, 255, 255, 0.2)', color: 'white', border: '1px solid rgba(255,255,255,0.4)', fontWeight: 800, padding: '0.85rem 1.4rem', fontSize: '0.92rem', borderRadius: '12px' }}
                 onClick={async () => {
+                  const motif = window.prompt('Motif obligatoire du passage exceptionnel (journalisé dans l\'audit) :', '');
+                  if (!motif || !motif.trim()) {
+                    toast.error('Motif requis pour accorder une séance exceptionnelle.');
+                    return;
+                  }
                   try {
                     toast.loading("Validation d'accès exceptionnelle...", { id: 'renew-scan' });
                     const { data: rpcRes, error: rpcErr } = await supabase.rpc('rpc_scanner_record_presence', {
                       p_token_qr: athleteData.token_qr,
                       p_pin: kioskPin || null,
                       p_action: 'FORCE_ALLOW',
+                      p_motif: motif.trim(),
                     });
                     if (rpcErr || (!rpcRes?.success && rpcRes?.code !== '23505')) {
                       throw new Error(rpcErr?.message || rpcRes?.error || 'Action refusée');
@@ -516,7 +522,7 @@ export default function Scanner() {
                     invalidateAthletesCache();
                     invalidateDashboardCache();
                     if (soundEnabled) soundController.playSuccess();
-                    toast.success("Séance exceptionnelle accordée !", { id: 'renew-scan' });
+                    toast.success("Séance exceptionnelle accordée et journalisée !", { id: 'renew-scan' });
                     handleReset();
                   } catch (e) {
                     toast.error("Erreur: " + e.message, { id: 'renew-scan' });
@@ -678,12 +684,18 @@ export default function Scanner() {
               className="btn w-full sm:w-auto"
               style={{ backgroundColor: 'rgba(255, 255, 255, 0.2)', color: 'white', border: '1px solid rgba(255,255,255,0.4)', fontWeight: 800, padding: '0.85rem 1.4rem', fontSize: '0.92rem', borderRadius: '12px' }}
               onClick={async () => {
+                const motif = window.prompt('Motif obligatoire du passage exceptionnel (journalisé dans l\'audit) :', '');
+                if (!motif || !motif.trim()) {
+                  toast.error('Motif requis pour forcer un passage exceptionnel.');
+                  return;
+                }
                 try {
                   toast.loading("Déblocage d'accès en cours...", { id: 'unblock-scan' });
                   const { data: rpcRes, error: rpcErr } = await supabase.rpc('rpc_scanner_record_presence', {
                     p_token_qr: athleteData.token_qr,
                     p_pin: kioskPin || null,
                     p_action: 'FORCE_ALLOW',
+                    p_motif: motif.trim(),
                   });
                   if (rpcErr || (!rpcRes?.success && rpcRes?.code !== '23505')) {
                     throw new Error(rpcErr?.message || rpcRes?.error || 'Action refusée');
@@ -691,7 +703,7 @@ export default function Scanner() {
                   invalidateAthletesCache();
                   invalidateDashboardCache();
                   if (soundEnabled) soundController.playSuccess();
-                  toast.success("Passage exceptionnel accordé !", { id: 'unblock-scan' });
+                  toast.success("Passage exceptionnel accordé et journalisé !", { id: 'unblock-scan' });
                   handleReset();
                 } catch (e) {
                   toast.error("Erreur déblocage: " + e.message, { id: 'unblock-scan' });
