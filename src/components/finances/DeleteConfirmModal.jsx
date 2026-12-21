@@ -6,201 +6,145 @@ import { formatDA } from '../../utils/formatters';
 export default function DeleteConfirmModal({
   deleteModal,
   onClose,
-  onConfirm
+  onConfirm,
 }) {
   if (!deleteModal?.isOpen || !deleteModal?.item) return null;
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.8)',
-        zIndex: 120,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '1rem',
-        backdropFilter: 'blur(6px)'
-      }}
+      className="fixed inset-0 z-[120] bg-slate-950/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 safe-top"
+      onClick={onClose}
     >
       <div
-        className="glass-panel"
-        style={{
-          width: '480px',
-          maxWidth: '96vw',
-          borderRadius: '16px',
-          overflow: 'hidden',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.8)',
-          border: '1px solid rgba(239, 68, 68, 0.35)',
-          backgroundColor: 'var(--bg-secondary)'
-        }}
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full sm:max-w-[480px] max-h-[92dvh] flex flex-col bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-500/30 rounded-t-2xl sm:rounded-2xl shadow-elevated overflow-hidden"
       >
-        <div
-          className="flex justify-between items-center p-4 border-b border-[var(--border-color)]"
-          style={{ backgroundColor: 'rgba(239, 68, 68, 0.08)' }}
-        >
-          <div className="flex items-center gap-3">
-            <div
-              style={{
-                padding: '8px',
-                borderRadius: '10px',
-                backgroundColor: 'rgba(239, 68, 68, 0.15)',
-                color: '#ef4444'
-              }}
-            >
-              <Trash2 size={22} />
+        <div className="shrink-0 flex justify-between items-center gap-3 px-4 sm:px-5 py-3.5 bg-rose-50/70 dark:bg-rose-500/10 border-b border-rose-200/70 dark:border-rose-500/20">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+              <Trash2 className="w-5 h-5" />
             </div>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+            <div className="min-w-0">
+              <h3 className="font-display text-base font-extrabold text-slate-900 dark:text-white leading-tight m-0 truncate">
                 {deleteModal.type === 'cotisation'
                   ? "Supprimer l'encaissement"
                   : 'Supprimer la dépense'}
               </h3>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+              <p className="text-xs text-slate-500 dark:text-slate-400 m-0">
                 Confirmation définitive de suppression
-              </span>
+              </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--text-muted)',
-              cursor: 'pointer',
-              padding: '6px',
-              borderRadius: '8px',
-              display: 'flex',
-              alignItems: 'center'
-            }}
+            aria-label="Fermer"
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white border-0 bg-transparent cursor-pointer transition shrink-0"
           >
-            <X size={20} />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-6">
-          <div
-            className="flex items-start gap-3 p-3.5 rounded-xl mb-4"
-            style={{
-              backgroundColor: 'rgba(239, 68, 68, 0.1)',
-              border: '1px solid rgba(239, 68, 68, 0.25)'
-            }}
-          >
-            <AlertTriangle size={20} className="text-red-500 flex-shrink-0 mt-0.5" />
-            <p className="text-xs text-red-400 m-0 leading-relaxed">
-              Attention : cette suppression est <strong>immédiate et irréversible</strong>. Les
-              totaux de revenus, dépenses et le solde net seront automatiquement recalculés.
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-4">
+          <div className="flex items-start gap-3 p-3.5 rounded-xl bg-rose-50/80 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/25">
+            <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+            <p className="text-xs text-rose-700 dark:text-rose-300 m-0 leading-relaxed">
+              Attention : cette suppression est <strong>immédiate et irréversible</strong>. Les totaux de revenus, dépenses et le solde net seront automatiquement recalculés.
             </p>
           </div>
 
           {deleteModal.type === 'cotisation' ? (
-            <div
-              className="p-4 rounded-xl mb-6 text-sm flex flex-col gap-2.5"
-              style={{ backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--border-color)' }}
-            >
-              <div className="flex justify-between items-center">
-                <span className="text-muted text-xs font-semibold">Adhérent :</span>
-                <strong className="text-sm text-[var(--text-primary)]">
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2.5 text-sm">
+              <div className="flex justify-between items-center gap-2">
+                <span className="text-slate-500 dark:text-slate-400 text-xs font-medium">Adhérent</span>
+                <strong className="text-slate-900 dark:text-white text-right">
                   {deleteModal.item.athletes
                     ? `${deleteModal.item.athletes.nom} ${deleteModal.item.athletes.prenom}`
                     : 'Inconnu'}
                 </strong>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-muted text-xs font-semibold">Montant encaissé :</span>
-                <strong className="text-sm font-bold text-emerald-500">
+              <div className="flex justify-between items-center gap-2">
+                <span className="text-slate-500 dark:text-slate-400 text-xs font-medium">Montant encaissé</span>
+                <strong className="font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
                   + {formatDA(deleteModal.item.montant_paye)}
                 </strong>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-muted text-xs font-semibold">Date de règlement :</span>
-                <span className="text-xs">
+              <div className="flex justify-between items-center gap-2">
+                <span className="text-slate-500 dark:text-slate-400 text-xs font-medium">Date de règlement</span>
+                <span className="text-xs text-slate-700 dark:text-slate-300 tabular-nums">
                   {new Date(deleteModal.item.date_paiement).toLocaleDateString('fr-FR')}
                 </span>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-muted text-xs font-semibold">Période couverte :</span>
-                <span className="text-xs">
-                  Jusqu'au{' '}
-                  {new Date(deleteModal.item.periode_couverte_fin).toLocaleDateString('fr-FR')}
+              <div className="flex justify-between items-center gap-2">
+                <span className="text-slate-500 dark:text-slate-400 text-xs font-medium">Période couverte</span>
+                <span className="text-xs text-slate-700 dark:text-slate-300 tabular-nums">
+                  Jusqu&apos;au {new Date(deleteModal.item.periode_couverte_fin).toLocaleDateString('fr-FR')}
                 </span>
               </div>
               {deleteModal.item.mode_paiement && (
-                <div className="flex justify-between items-center">
-                  <span className="text-muted text-xs font-semibold">Mode de paiement :</span>
-                  <span className="text-xs">{deleteModal.item.mode_paiement}</span>
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-slate-500 dark:text-slate-400 text-xs font-medium">Mode</span>
+                  <span className="text-xs text-slate-700 dark:text-slate-300">{deleteModal.item.mode_paiement}</span>
                 </div>
               )}
             </div>
           ) : (
-            <div
-              className="p-4 rounded-xl mb-6 text-sm flex flex-col gap-2.5"
-              style={{ backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--border-color)' }}
-            >
-              <div className="flex justify-between items-center">
-                <span className="text-muted text-xs font-semibold">Description :</span>
-                <strong className="text-sm text-[var(--text-primary)]">
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2.5 text-sm">
+              <div className="flex justify-between items-center gap-2">
+                <span className="text-slate-500 dark:text-slate-400 text-xs font-medium">Description</span>
+                <strong className="text-slate-900 dark:text-white text-right">
                   {deleteModal.item.description}
                 </strong>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-muted text-xs font-semibold">Catégorie :</span>
-                <Badge
-                  style={{
-                    backgroundColor: 'var(--bg-secondary)',
-                    color: 'var(--text-secondary)'
-                  }}
-                >
-                  {deleteModal.item.categorie}
-                </Badge>
+              <div className="flex justify-between items-center gap-2">
+                <span className="text-slate-500 dark:text-slate-400 text-xs font-medium">Catégorie</span>
+                <Badge status="NEUTRAL">{deleteModal.item.categorie}</Badge>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-muted text-xs font-semibold">Montant décaissé :</span>
-                <strong className="text-sm font-bold text-red-500">
+              <div className="flex justify-between items-center gap-2">
+                <span className="text-slate-500 dark:text-slate-400 text-xs font-medium">Montant décaissé</span>
+                <strong className="font-bold text-rose-600 dark:text-rose-400 tabular-nums">
                   - {formatDA(deleteModal.item.montant)}
                 </strong>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-muted text-xs font-semibold">Date de dépense :</span>
-                <span className="text-xs">
+              <div className="flex justify-between items-center gap-2">
+                <span className="text-slate-500 dark:text-slate-400 text-xs font-medium">Date</span>
+                <span className="text-xs text-slate-700 dark:text-slate-300 tabular-nums">
                   {new Date(deleteModal.item.date_depense).toLocaleDateString('fr-FR')}
                 </span>
               </div>
             </div>
           )}
+        </div>
 
-          <div className="flex justify-end gap-3">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={onClose}
-              disabled={deleteModal.isSubmitting}
-            >
-              Annuler
-            </Button>
-            <Button
-              type="button"
-              style={{
-                backgroundColor: '#ef4444',
-                color: 'white',
-                borderColor: 'transparent',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px'
-              }}
-              onClick={onConfirm}
-              disabled={deleteModal.isSubmitting}
-            >
-              {deleteModal.isSubmitting ? (
-                'Suppression en cours...'
-              ) : (
-                <>
-                  <Trash2 size={16} /> Confirmer la suppression
-                </>
-              )}
-            </Button>
-          </div>
+        <div className="shrink-0 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 px-4 sm:px-6 pt-3 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] bg-slate-50 dark:bg-slate-950/70 border-t border-slate-200 dark:border-slate-800">
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            onClick={onClose}
+            disabled={deleteModal.isSubmitting}
+            className="w-full sm:w-auto"
+          >
+            Annuler
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            size="lg"
+            onClick={onConfirm}
+            disabled={deleteModal.isSubmitting}
+            className="w-full sm:w-auto"
+          >
+            {deleteModal.isSubmitting ? (
+              'Suppression en cours…'
+            ) : (
+              <>
+                <Trash2 className="w-4 h-4" /> Confirmer la suppression
+              </>
+            )}
+          </Button>
         </div>
       </div>
     </div>

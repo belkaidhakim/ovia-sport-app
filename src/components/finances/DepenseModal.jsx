@@ -1,6 +1,6 @@
 import React from 'react';
 import { TrendingDown, X } from 'lucide-react';
-import { Button } from '../ui';
+import { Button, Field, Input, Select } from '../ui';
 
 export default function DepenseModal({
   isOpen,
@@ -8,141 +8,106 @@ export default function DepenseModal({
   editingId,
   depenseData,
   setDepenseData,
-  onSubmit
+  onSubmit,
 }) {
   if (!isOpen) return null;
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.85)',
-        zIndex: 110,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '1rem',
-        backdropFilter: 'blur(6px)'
-      }}
+      className="fixed inset-0 z-[110] bg-slate-950/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 safe-top"
+      onClick={onClose}
     >
       <div
-        className="glass-panel"
-        style={{
-          width: '540px',
-          maxWidth: '96vw',
-          borderRadius: '16px',
-          overflow: 'hidden',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.8)',
-          border: '1px solid rgba(239, 68, 68, 0.3)',
-          backgroundColor: 'var(--bg-secondary)'
-        }}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="depense-modal-title"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full sm:max-w-[540px] max-h-[92dvh] flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-2xl sm:rounded-2xl shadow-elevated overflow-hidden"
       >
-        <div
-          className="flex justify-between items-center p-4 border-b border-[var(--border-color)]"
-          style={{ backgroundColor: 'var(--bg-tertiary)' }}
-        >
-          <div className="flex items-center gap-3">
-            <div
-              style={{
-                padding: '8px',
-                borderRadius: '8px',
-                backgroundColor: 'rgba(239, 68, 68, 0.15)',
-                color: '#ef4444'
-              }}
-            >
-              <TrendingDown size={22} />
+        <div className="shrink-0 flex justify-between items-center gap-3 px-4 sm:px-5 py-3.5 bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+              <TrendingDown className="w-5 h-5" />
             </div>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+            <div className="min-w-0">
+              <h3
+                id="depense-modal-title"
+                className="font-display text-base sm:text-lg font-extrabold text-slate-900 dark:text-white leading-tight m-0 truncate"
+              >
                 {editingId ? 'Modifier une Dépense' : 'Enregistrer une Dépense'}
               </h3>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+              <p className="text-xs text-slate-500 dark:text-slate-400 m-0 truncate">
                 Décaissement opérationnel du club
-              </span>
+              </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--text-muted)',
-              cursor: 'pointer',
-              padding: '6px',
-              borderRadius: '8px',
-              display: 'flex',
-              alignItems: 'center'
-            }}
+            aria-label="Fermer"
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 border-0 bg-transparent cursor-pointer transition shrink-0"
           >
-            <X size={20} />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={onSubmit} className="p-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-            <div className="form-group">
-              <label className="form-label font-bold text-xs mb-1">Description *</label>
-              <input
-                type="text"
-                placeholder="Ex: Achat matériel, Location couloir..."
-                className="form-input w-full"
-                value={depenseData.description}
-                onChange={(e) => setDepenseData((prev) => ({ ...prev, description: e.target.value }))}
-                required
-              />
+        <form onSubmit={onSubmit} className="flex flex-col flex-1 min-h-0">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Field label="Description *">
+                <Input
+                  type="text"
+                  placeholder="Ex: Achat matériel, Location couloir..."
+                  value={depenseData.description}
+                  onChange={(e) => setDepenseData((prev) => ({ ...prev, description: e.target.value }))}
+                  required
+                />
+              </Field>
+              <Field label="Montant (DA) *">
+                <Input
+                  type="number"
+                  min="0"
+                  step="any"
+                  inputMode="numeric"
+                  className="tabular-nums"
+                  value={depenseData.montant}
+                  onChange={(e) => setDepenseData((prev) => ({ ...prev, montant: e.target.value }))}
+                  placeholder="Ex: 5000"
+                  required
+                />
+              </Field>
             </div>
-            <div className="form-group">
-              <label className="form-label font-bold text-xs mb-1">Montant (DA) *</label>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                className="form-input w-full"
-                value={depenseData.montant}
-                onChange={(e) => setDepenseData((prev) => ({ ...prev, montant: e.target.value }))}
-                placeholder="Ex: 5000"
-                required
-              />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Field label="Catégorie *">
+                <Select
+                  value={depenseData.categorie}
+                  onChange={(e) => setDepenseData((prev) => ({ ...prev, categorie: e.target.value }))}
+                  required
+                >
+                  <option value="Location Couloirs">Location Couloirs</option>
+                  <option value="Salaires Entraîneurs">Salaires Entraîneurs</option>
+                  <option value="Achat de Matériel">Achat de Matériel</option>
+                  <option value="Frais Compétition">Frais Compétition</option>
+                  <option value="Autre">Autre</option>
+                </Select>
+              </Field>
+              <Field label="Date de la dépense *">
+                <Input
+                  type="date"
+                  value={depenseData.date_depense}
+                  onChange={(e) => setDepenseData((prev) => ({ ...prev, date_depense: e.target.value }))}
+                  required
+                />
+              </Field>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-            <div className="form-group">
-              <label className="form-label font-bold text-xs mb-1">Catégorie *</label>
-              <select
-                className="form-select w-full"
-                value={depenseData.categorie}
-                onChange={(e) => setDepenseData((prev) => ({ ...prev, categorie: e.target.value }))}
-                required
-              >
-                <option value="Location Couloirs">Location Couloirs</option>
-                <option value="Salaires Entraîneurs">Salaires Entraîneurs</option>
-                <option value="Achat de Matériel">Achat de Matériel</option>
-                <option value="Frais Compétition">Frais Compétition</option>
-                <option value="Autre">Autre</option>
-              </select>
-            </div>
-            <div className="form-group">
-              <label className="form-label font-bold text-xs mb-1">Date de la dépense *</label>
-              <input
-                type="date"
-                className="form-input w-full"
-                value={depenseData.date_depense}
-                onChange={(e) => setDepenseData((prev) => ({ ...prev, date_depense: e.target.value }))}
-                required
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-3">
-            <Button type="button" variant="secondary" onClick={onClose}>
+          <div className="shrink-0 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 px-4 sm:px-6 pt-3 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] bg-slate-50 dark:bg-slate-950/70 border-t border-slate-200 dark:border-slate-800">
+            <Button type="button" variant="secondary" size="lg" onClick={onClose} className="w-full sm:w-auto">
               Annuler
             </Button>
-            <Button
-              type="submit"
-              style={{ backgroundColor: '#ef4444', color: 'white', borderColor: 'transparent' }}
-            >
+            <Button type="submit" variant="danger" size="lg" className="w-full sm:w-auto">
               {editingId ? 'Mettre à jour' : 'Enregistrer la dépense'}
             </Button>
           </div>
