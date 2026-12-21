@@ -36,7 +36,22 @@ export default function Scanner() {
   });
   const [pinInput, setPinInput] = useState('');
   const [verifyingPin, setVerifyingPin] = useState(false);
+  const [strictMedicalGate, setStrictMedicalGate] = useState(false);
   const isScannerAuthorized = isStaffLoggedIn || Boolean(kioskPin);
+
+  useEffect(() => {
+    supabase
+      .from('club_settings')
+      .select('value')
+      .eq('key', 'strict_medical_gate')
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!error && data) {
+          setStrictMedicalGate(data.value === true || data.value === 'true');
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleUnlockKiosk = async (e) => {
     e.preventDefault();
@@ -123,14 +138,14 @@ export default function Scanner() {
         .from('athletes')
         .select(`
           id, nom, prenom, photo, token_qr, est_actif, groupe,
-          certificat_medical_valide,
+          certificat_medical_valide, certificat_medical_date_expiration,
           cartes_acces (statut, date_dernier_paiement, quota_reset_at),
           cotisations (periode_couverte_fin),
           presences (id, date_scan)
         `)
         .eq('est_actif', true);
 
-      if (res.error && (res.error.code === '42703' || res.error.message?.includes('quota_reset_at'))) {
+      if (res.error && (res.error.code === '42703' || res.error.message?.includes('quota_reset_at') || res.error.message?.includes('certificat_medical_date_expiration'))) {
         res = await supabase
           .from('athletes')
           .select(`
@@ -287,7 +302,7 @@ export default function Scanner() {
         hapticError();
         setAthleteData({ error: 'Membre introuvable ou QR code invalide.' });
       } else {
-        const evalResult = evaluateAthleteAccess(athlete);
+        const evalResult = evaluateAthleteAccess(athlete, { strictMedical: strictMedicalGate });
         const presencesCount = evalResult.presencesCount;
         const maxSessions = evalResult.maxSessions || DEFAULT_SESSION_QUOTA || 8;
         const remainingSessions = evalResult.remainingSessions;

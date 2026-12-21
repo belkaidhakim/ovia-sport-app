@@ -178,6 +178,44 @@ export default function FinancialDashboard() {
   const [especesComptes, setEspecesComptes] = useState('');
   const [clotureNotes, setClotureNotes] = useState('');
   const [savingCloture, setSavingCloture] = useState(false);
+  const [freezeAthleteId, setFreezeAthleteId] = useState('');
+  const [freezeDays, setFreezeDays] = useState('14');
+  const [freezeMotif, setFreezeMotif] = useState('');
+  const [freezing, setFreezing] = useState(false);
+
+  const handleFreezeSubscription = async () => {
+    if (!freezeAthleteId) {
+      toast.error('Sélectionnez un adhérent à prolonger / geler.');
+      return;
+    }
+    const days = parseInt(freezeDays, 10);
+    if (!days || days <= 0 || days > 180) {
+      toast.error('Nombre de jours invalide (1 à 180).');
+      return;
+    }
+    setFreezing(true);
+    try {
+      const { data, error } = await supabase.rpc('rpc_freeze_subscription', {
+        p_athlete_id: freezeAthleteId,
+        p_days: days,
+        p_motif: freezeMotif.trim() || null,
+      });
+      if (error || !data?.success) {
+        toast.error(error?.message || data?.error || 'Exécutez le script SQL v10 dans Supabase.');
+        return;
+      }
+      toast.success(`Abonnement prolongé de +${days}j (jusqu'au ${new Date(data.new_end).toLocaleDateString('fr-FR')}) !`);
+      setFreezeAthleteId('');
+      setFreezeMotif('');
+      await fetchCotisations();
+      loadAuditLogs();
+      emitAthletesUpdated();
+    } catch (err) {
+      toast.error('Erreur gel abonnement : ' + (err?.message || 'inconnue'));
+    } finally {
+      setFreezing(false);
+    }
+  };
 
   const loadForfaits = useCallback(async () => {
     try {
@@ -815,6 +853,55 @@ export default function FinancialDashboard() {
                     className="w-full min-h-[42px]"
                   >
                     {savingCloture ? 'Validation...' : 'Figer la clôture'}
+                  </Button>
+                </div>
+              </div>
+
+              {/* Gel / Report d'abonnement (maladie, blessure, fermeture bassin — SQL v10) */}
+              <div className="rounded-2xl border border-indigo-500/25 bg-indigo-500/5 p-5 space-y-3">
+                <div>
+                  <h4 className="text-sm font-extrabold text-slate-900 dark:text-white m-0">
+                    Gel / Report d&apos;Abonnement (Maladie / Fermeture)
+                  </h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 m-0 mt-0.5">
+                    Prolonge automatiquement la dernière échéance couverte et trace l&apos;opération dans le journal d&apos;audit.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                  <select
+                    value={freezeAthleteId}
+                    onChange={(e) => setFreezeAthleteId(e.target.value)}
+                    className="form-select w-full text-xs"
+                  >
+                    <option value="">Sélectionner un adhérent...</option>
+                    {athletes.map((a) => (
+                      <option key={a.id} value={a.id}>{a.nom} {a.prenom}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    min="1"
+                    max="180"
+                    value={freezeDays}
+                    onChange={(e) => setFreezeDays(e.target.value)}
+                    className="form-input w-full text-xs tabular-nums"
+                    placeholder="Jours (ex: 14)"
+                  />
+                  <input
+                    type="text"
+                    value={freezeMotif}
+                    onChange={(e) => setFreezeMotif(e.target.value)}
+                    className="form-input w-full text-xs"
+                    placeholder="Motif (Certificat médical, vidange...)"
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={handleFreezeSubscription}
+                    disabled={freezing}
+                    className="w-full min-h-[42px]"
+                  >
+                    {freezing ? 'Application...' : 'Prolonger (+jours)'}
                   </Button>
                 </div>
               </div>

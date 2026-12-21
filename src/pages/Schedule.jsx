@@ -10,6 +10,7 @@ import { Button, PageHeader } from '../components/ui';
 import { supabase } from '../supabaseClient';
 import toast from 'react-hot-toast';
 import ConfirmModal from '../components/ConfirmModal';
+import AnnouncementsClosuresPanel from '../components/schedule/AnnouncementsClosuresPanel';
 
 const DAYS = [
   { id: 0, label: 'Dimanche', short: 'Dim' },
@@ -701,6 +702,9 @@ export default function Schedule() {
           </motion.div>
         </div>
       )}
+
+      {/* Annonces Portail Adhérent & Périodes de Fermeture (SQL v10) */}
+      <AnnouncementsClosuresPanel groupes={groupes} />
 
       {/* Modale de confirmation de suppression */}
       <ConfirmModal
