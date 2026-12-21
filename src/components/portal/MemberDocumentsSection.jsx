@@ -153,50 +153,25 @@ export default function MemberDocumentsSection({
         ? String(session.date_naissance).slice(0, 10)
         : null;
 
-      let saved = false;
-      let lastDbError = null;
+      // 3. Sauvegarde sécurisée exclusivement via RPC v7 (vérifie id + token_qr + date_naissance + format/taille)
+      const { data: rpcRes, error: rpcErr } = await supabase.rpc('rpc_member_upload_document', {
+        p_athlete_id: session.id,
+        p_token_qr: session.token_qr || null,
+        p_date_naissance: normalizedDob,
+        p_doc_type: docItem.key,
+        p_doc_value: finalUrl,
+      });
 
-      try {
-        const { data: rpcRes, error: rpcErr } = await supabase.rpc('rpc_member_upload_document', {
-          p_athlete_id: session.id,
-          p_token_qr: session.token_qr || null,
-          p_date_naissance: normalizedDob,
-          p_doc_type: docItem.key,
-          p_doc_value: finalUrl,
-        });
-        if (!rpcErr && rpcRes?.success) {
-          saved = true;
-        } else if (rpcErr) {
-          lastDbError = rpcErr;
-          console.warn('[MemberDocumentsSection] RPC v4 erreur:', rpcErr.message);
-        }
-      } catch (e) {
-        lastDbError = e;
-      }
-
-      // 4. Fallback direct UPDATE en vérifiant réellement qu'une ligne a été modifiée (`.select('id')`)
-      if (!saved) {
-        const { data: updatedRow, error: updateErr } = await supabase
-          .from('athletes')
-          .update({ [docItem.key]: finalUrl })
-          .eq('id', session.id)
-          .select('id')
-          .maybeSingle();
-
-        if (!updateErr && updatedRow?.id) {
-          saved = true;
-        } else {
-          lastDbError = updateErr || lastDbError;
-        }
-      }
+      const saved = !rpcErr && Boolean(rpcRes?.success);
+      const lastDbError = rpcErr || (rpcRes?.error ? new Error(rpcRes.error) : null);
 
       if (!saved) {
-        const detail = lastDbError?.message || 'Permission serveur requise (migration SQL v4)';
+        const detail = lastDbError?.message || 'Permission serveur requise (migration SQL v7)';
         console.error('[MemberDocumentsSection] Échec persistance Supabase:', detail);
         throw new Error(
           isAr
-            ? 'تعذر حفظ الوثيقة على الخادم (يرجى تنفيذ التحديث SQL v4 في Supabase أو إرسالها عبر واتساب).'
-            : "Enregistrement serveur refusé : l'administration doit exécuter le script SQL v4 dans Supabase (ou envoyez le document sur WhatsApp)."
+            ? 'تعذر حفظ الوثيقة على الخادم (يرجى تنفيذ التحديث SQL v7 في Supabase أو إرسالها عبر واتساب).'
+            : "Enregistrement serveur refusé : l'administration doit exécuter le script SQL v7 dans Supabase (ou envoyez le document sur WhatsApp)."
         );
       }
 

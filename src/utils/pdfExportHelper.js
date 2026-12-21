@@ -153,7 +153,14 @@ export async function openOrDownloadDocument(src, filename = 'Document_Ovia_Spor
     }
   }
 
-  // 2. Navigateur Web (PC & Mobile)
+  // 2. Navigateur Web (PC & Mobile) — validation stricte du schéma / MIME
+  const isSafeDataUrl = /^data:(image\/(jpeg|jpg|png|webp|gif)|application\/pdf);base64,/i.test(src);
+  const isSafeHttpUrl = /^https?:\/\//i.test(src);
+  if (!isSafeDataUrl && !isSafeHttpUrl) {
+    console.warn('[pdfExportHelper] URL/MIME refusé pour sécurité');
+    return false;
+  }
+
   const converted = src.startsWith('data:') ? dataUrlToObjectUrl(src) : null;
   const targetUrl = converted ? converted.url : src;
 

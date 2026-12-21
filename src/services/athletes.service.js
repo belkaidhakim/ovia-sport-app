@@ -336,7 +336,6 @@ export async function deleteAthletePermanently(id) {
     supabase.from('cotisations').delete().eq('athlete_id', id),
     supabase.from('assurances').delete().eq('athlete_id', id),
     supabase.from('presences').delete().eq('athlete_id', id),
-    supabase.from('scans').delete().eq('athlete_id', id),
   ]);
   return supabase.from('athletes').delete().eq('id', id);
 }
@@ -351,7 +350,6 @@ export async function bulkDeleteAthletes(ids) {
     supabase.from('cotisations').delete().in('athlete_id', ids),
     supabase.from('assurances').delete().in('athlete_id', ids),
     supabase.from('presences').delete().in('athlete_id', ids),
-    supabase.from('scans').delete().in('athlete_id', ids),
   ]);
   return supabase.from('athletes').delete().in('id', ids);
 }

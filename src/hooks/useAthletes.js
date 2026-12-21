@@ -32,6 +32,12 @@ let memoryAthletesCache = null;
 let memoryAthletesTs = 0;
 let inFlightActiveFetch = null;
 
+export function clearAthletesMemoryCache() {
+  memoryAthletesCache = null;
+  memoryAthletesTs = 0;
+  inFlightActiveFetch = null;
+}
+
 function readInitialAthletes() {
   if (Array.isArray(memoryAthletesCache)) return memoryAthletesCache;
   try {
@@ -127,8 +133,12 @@ export function useAthletes() {
         res = await fetchAllService();
       } else {
         if (!inFlightActiveFetch || force) {
-          inFlightActiveFetch = fetchActiveAthletes().finally(() => {
-            inFlightActiveFetch = null;
+          const req = fetchActiveAthletes();
+          inFlightActiveFetch = req;
+          req.finally(() => {
+            if (inFlightActiveFetch === req) {
+              inFlightActiveFetch = null;
+            }
           });
         }
         res = await inFlightActiveFetch;
@@ -193,6 +203,8 @@ export function useAthletes() {
         cacheAthletes(next);
         return next;
       });
+      invalidateDashboardCache();
+      emitAthletesUpdated();
       toast.success('Membre archivé avec succès');
       return true;
     } catch (err) {
@@ -207,6 +219,8 @@ export function useAthletes() {
       const { error: err } = await restoreService(id);
       if (err) throw err;
       setArchivedAthletes(prev => prev.filter(a => a.id !== id));
+      invalidateDashboardCache();
+      emitAthletesUpdated();
       fetchAthletes(false, { force: true });
       toast.success('Membre réactivé avec succès');
       return true;
@@ -223,6 +237,8 @@ export function useAthletes() {
       const { error: err } = await bulkRestoreService(athleteIds);
       if (err) throw err;
       setArchivedAthletes(prev => prev.filter(a => !athleteIds.includes(a.id)));
+      invalidateDashboardCache();
+      emitAthletesUpdated();
       fetchAthletes(false, { force: true });
       toast.success(`${athleteIds.length} membre(s) réactivé(s) avec succès`);
       return true;
@@ -347,8 +363,11 @@ export function useAthletes() {
       if (err) throw err;
 
       // Réactivation des cartes
-      await bulkUpdateAccessStatus(athleteIds, 'ACTIVE');
+      const { error: accessErr } = await bulkUpdateAccessStatus(athleteIds, 'ACTIVE');
+      if (accessErr) throw accessErr;
 
+      invalidateDashboardCache();
+      emitAthletesUpdated();
       toast.success(`Cotisation validée pour ${athleteIds.length} membre(s) (valable ${COTISATION_VALIDITY_DAYS}j)`);
       fetchAthletes(false, { force: true });
       return true;
@@ -364,7 +383,8 @@ export function useAthletes() {
     const toastId = toast.loading("Réinitialisation de l'assiduité…");
     try {
       await resetPresences(athleteId);
-      await updateAccessStatus(athleteId, 'ACTIVE');
+      const { error: accessErr } = await updateAccessStatus(athleteId, 'ACTIVE');
+      if (accessErr) throw accessErr;
       const nowIso = new Date().toISOString();
 
       setAthletes(prev => {
@@ -397,7 +417,8 @@ export function useAthletes() {
     const toastId = toast.loading(`Réinitialisation de ${athleteIds.length} membre(s)…`);
     try {
       await bulkResetPresences(athleteIds);
-      await bulkUpdateAccessStatus(athleteIds, 'ACTIVE');
+      const { error: accessErr } = await bulkUpdateAccessStatus(athleteIds, 'ACTIVE');
+      if (accessErr) throw accessErr;
       const nowIso = new Date().toISOString();
 
       setAthletes(prev => {
@@ -430,25 +451,29 @@ export function useAthletes() {
     const toastId = toast.loading('Mise à jour du Smart Access…');
     try {
       if (action === 'BLOQUE') {
-        await updateAccessStatus(athleteId, 'SUSPENDUE');
+        const { error: accessErr } = await updateAccessStatus(athleteId, 'SUSPENDUE');
+        if (accessErr) throw accessErr;
         patchAthleteAccess(athleteId, 'SUSPENDUE');
         toast.dismiss(toastId);
         invalidateDashboardCache();
+        emitAthletesUpdated();
         toast.success('Smart Access : Accès bloqué');
         return true;
       }
 
       if (action === 'AUTORISE') {
-        await grantAccess(athleteId);
+        const { error: grantErr } = await grantAccess(athleteId);
+        if (grantErr) throw grantErr;
 
         let newCotis = null;
         if (options.addCotisation) {
-          const { data } = await createCotisation({
+          const { data, error: cotisErr } = await createCotisation({
             athleteId,
             montant: options.montant,
             modePaiement: options.modePaiement || 'Espèces',
             periodeFin: options.periodeFin,
           });
+          if (cotisErr) throw cotisErr;
           newCotis = data;
         }
 
@@ -484,7 +509,8 @@ export function useAthletes() {
 
       if (action === 'RESET_QUOTA') {
         await resetPresences(athleteId);
-        await updateAccessStatus(athleteId, 'ACTIVE');
+        const { error: accessErr } = await updateAccessStatus(athleteId, 'ACTIVE');
+        if (accessErr) throw accessErr;
         const nowIso = new Date().toISOString();
 
         setAthletes(prev => {
@@ -508,7 +534,8 @@ export function useAthletes() {
       }
 
       if (action === 'TOLERANCE') {
-        await updateAccessStatus(athleteId, 'ACTIVE');
+        const { error: accessErr } = await updateAccessStatus(athleteId, 'ACTIVE');
+        if (accessErr) throw accessErr;
         if (options.adjustPresences) {
           await resetPresences(athleteId);
         }

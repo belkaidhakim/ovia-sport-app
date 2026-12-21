@@ -38,4 +38,11 @@ describe('insuranceHelpers — calculateInsuranceStatus', () => {
     expect(res.daysLeft).toBeGreaterThan(30);
     expect(res.isCovered).toBe(true);
   });
+
+  it('retourne NON_ASSURE (non couvert) si date_fin est invalide', () => {
+    const res = calculateInsuranceStatus({ date_fin: 'date-invalide' });
+    expect(res.code).toBe('NON_ASSURE');
+    expect(res.isCovered).toBe(false);
+    expect(res.daysLeft).toBeNull();
+  });
 });

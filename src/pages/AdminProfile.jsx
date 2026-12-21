@@ -36,6 +36,7 @@ export default function AdminProfile() {
 
   // Paramètres Club : Canal WhatsApp & PIN Borne Scanner
   const canManageClubSettings = role === 'admin' || role === 'secretaire';
+  const canManageScannerPin = role === 'admin';
   const [clubWhatsapp, setClubWhatsapp] = useState('');
   const [scannerPin, setScannerPin] = useState('');
   const [clubFacebook, setClubFacebook] = useState(DEFAULT_SOCIAL_LINKS.facebook);
@@ -51,6 +52,7 @@ export default function AdminProfile() {
         if (links?.instagram) setClubInstagram(links.instagram);
       })
       .catch(() => {});
+    if (!canManageScannerPin) return;
     supabase
       .from('club_settings')
       .select('value')
@@ -60,7 +62,7 @@ export default function AdminProfile() {
         if (data?.value) setScannerPin(String(data.value).replace(/"/g, '').trim());
       })
       .catch(() => {});
-  }, [canManageClubSettings]);
+  }, [canManageClubSettings, canManageScannerPin]);
 
   const handleSaveClubSettings = async (e) => {
     e.preventDefault();
@@ -70,15 +72,16 @@ export default function AdminProfile() {
         const savedPhone = await saveClubWhatsAppNumber(clubWhatsapp.trim());
         setClubWhatsapp(savedPhone);
       }
-      if (scannerPin.trim()) {
-        if (scannerPin.trim().length < 4) {
-          toast.error('Le code PIN de la borne doit contenir au moins 4 chiffres.');
+      if (canManageScannerPin && scannerPin.trim()) {
+        const cleanPin = scannerPin.trim();
+        if (!/^\d{6,10}$/.test(cleanPin)) {
+          toast.error('Le code PIN de la borne doit contenir entre 6 et 10 chiffres.');
           setSavingClubSettings(false);
           return;
         }
         const { error: pinErr } = await supabase
           .from('club_settings')
-          .upsert({ key: 'scanner_pin', value: scannerPin.trim() }, { onConflict: 'key' });
+          .upsert({ key: 'scanner_pin', value: cleanPin }, { onConflict: 'key' });
         if (pinErr) throw pinErr;
       }
       const savedSocial = await saveClubSocialLinks({
@@ -325,22 +328,25 @@ export default function AdminProfile() {
                     </p>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                      <QrCode className="w-3.5 h-3.5 text-sky-500" /> Code PIN Borne Scanner
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={scannerPin}
-                      onChange={(e) => setScannerPin(e.target.value)}
-                      placeholder="Défaut : 2026"
-                      className="w-full px-3.5 py-2 rounded-xl text-sm font-mono bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:border-sky-500 outline-none text-slate-900 dark:text-white transition"
-                    />
-                    <p className="text-[11px] text-slate-500 mt-1">
-                      Utilisé sur la tablette d&apos;entrée lorsqu&apos;aucun compte staff n&apos;est connecté.
-                    </p>
-                  </div>
+                  {canManageScannerPin && (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                        <QrCode className="w-3.5 h-3.5 text-sky-500" /> Code PIN Borne Scanner
+                      </label>
+                      <input
+                        type="password"
+                        inputMode="numeric"
+                        autoComplete="new-password"
+                        value={scannerPin}
+                        onChange={(e) => setScannerPin(e.target.value)}
+                        placeholder="6 à 10 chiffres (Admin uniquement)"
+                        className="w-full px-3.5 py-2 rounded-xl text-sm font-mono bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:border-sky-500 outline-none text-slate-900 dark:text-white transition"
+                      />
+                      <p className="text-[11px] text-slate-500 mt-1">
+                        Utilisé sur la tablette d&apos;entrée lorsqu&apos;aucun compte staff n&apos;est connecté.
+                      </p>
+                    </div>
+                  )}
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">

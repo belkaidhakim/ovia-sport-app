@@ -125,7 +125,7 @@ export default function Schedule() {
 
           const { error } = await supabase
             .from('groupes')
-            .update({ horaires: formattedHoraires })
+            .update({ horaires: JSON.stringify(formattedHoraires) })
             .eq('id', grp.id);
 
           if (!error) updatedCount++;
@@ -135,7 +135,7 @@ export default function Schedule() {
       if (updatedCount > 0) {
         toast.success(`${updatedCount} groupe(s) synchronisé(s) ! Les présences attendues sur le Dashboard sont à jour.`);
       } else {
-        toast.info("Aucun créneau ne correspond aux groupes actuels. Vérifiez les noms de groupes.");
+        toast("Aucun créneau ne correspond aux groupes actuels. Vérifiez les noms de groupes.", { icon: 'ℹ️' });
       }
     } catch (err) {
       console.error("Erreur synchronisation planning:", err);

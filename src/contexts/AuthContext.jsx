@@ -1,9 +1,10 @@
 /* eslint-disable react-refresh/only-export-components */
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { supabase } from '../supabaseClient';
 import { STORAGE_KEYS } from '../config/constants';
 import { fetchAndValidateStaffProfile } from '../services/auth.service';
+import { clearAthletesMemoryCache } from '../hooks/useAthletes';
 
 const AuthContext = createContext({});
 
@@ -112,7 +113,10 @@ export const AuthProvider = ({ children }) => {
 
     async function getSession() {
       try {
-        const { data: { session: currentSession } } = await supabase.auth.getSession();
+        const { data: { session: currentSession }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) {
+          console.warn('[AuthContext] getSession error:', sessionError.message);
+        }
 
         if (mounted) {
           setSession(currentSession);
@@ -156,9 +160,18 @@ export const AuthProvider = ({ children }) => {
     };
   }, []);
 
+  const activeUserIdRef = useRef(null);
+
+  useEffect(() => {
+    activeUserIdRef.current = user?.id ?? null;
+  }, [user?.id]);
+
   async function fetchUserRole(userId) {
     try {
       const check = await fetchAndValidateStaffProfile(userId);
+      if (activeUserIdRef.current && activeUserIdRef.current !== userId) {
+        return;
+      }
       if (!check.valid) {
         setRole(null);
         setUser(null);
@@ -172,7 +185,8 @@ export const AuthProvider = ({ children }) => {
             id: 'auth-blocked-toast',
           });
         }
-        await supabase.auth.signOut().catch(() => {});
+        const { error: outErr } = await supabase.auth.signOut().catch((e) => ({ error: e }));
+        if (outErr) console.warn('[AuthContext] signOut warning:', outErr);
         return;
       }
       setRole(check.role);
@@ -186,22 +200,36 @@ export const AuthProvider = ({ children }) => {
     }
   }
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
     setRole(null);
     setUser(null);
     setSession(null);
+    clearAthletesMemoryCache();
     try {
-      localStorage.removeItem(STORAGE_KEYS.CACHED_ATHLETES);
+      const keysToClear = [
+        STORAGE_KEYS.CACHED_ATHLETES,
+        'ovia_assurances_data',
+        'local_inscriptions_backup',
+        'ovia_financial_audit_logs_v1',
+        'scb_weekly_schedule',
+        'scb_club_pricing',
+      ];
+      keysToClear.forEach((k) => localStorage.removeItem(k));
       if (typeof window !== 'undefined' && 'caches' in window) {
         caches.delete('supabase-cache').catch(() => {});
       }
     } catch {
       // ignore
     }
-    await supabase.auth.signOut();
-  };
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) console.warn('[AuthContext] signOut error:', error.message);
+    } catch (err) {
+      console.warn('[AuthContext] signOut exception:', err?.message || err);
+    }
+  }, []);
 
-  const value = {
+  const value = useMemo(() => ({
     session,
     user,
     role,
@@ -209,7 +237,7 @@ export const AuthProvider = ({ children }) => {
     signOut,
     /** Vérifie si l'utilisateur possède un des rôles donnés */
     hasRole: (roles) => Array.isArray(roles) ? roles.includes(role) : role === roles,
-  };
+  }), [session, user, role, loading, signOut]);
 
   return (
     <AuthContext.Provider value={value}>

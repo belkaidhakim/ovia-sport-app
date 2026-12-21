@@ -52,6 +52,19 @@ export function calculateInsuranceStatus(assurance) {
   const end = ymd
     ? new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]))
     : new Date(raw);
+
+  if (isNaN(end.getTime())) {
+    return {
+      code: 'NON_ASSURE',
+      label: 'Date invalide',
+      color: '#ef4444',
+      bg: 'rgba(239, 68, 68, 0.12)',
+      borderColor: 'rgba(239, 68, 68, 0.35)',
+      daysLeft: null,
+      isCovered: false,
+    };
+  }
+
   end.setHours(0, 0, 0, 0);
 
   const diffTime = end.getTime() - now.getTime();

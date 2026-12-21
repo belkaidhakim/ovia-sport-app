@@ -29,7 +29,7 @@ export async function fetchAndValidateStaffProfile(userId) {
     .eq('id', userId)
     .maybeSingle();
 
-  if (fullRes.error && (fullRes.error.code === '42703' || fullRes.error.message?.includes('column'))) {
+  if (fullRes.error && fullRes.error.code === '42703') {
     const fallbackRes = await supabase
       .from('profiles')
       .select('role')

@@ -67,6 +67,12 @@ export const STORAGE_KEYS = {
   INSCRIPTIONS_BACKUP: 'local_inscriptions_backup',
   PERF_PREFIX: 'scb_athlete_perfs_',
   PERF_LEGACY_PREFIX: 'ovs_athlete_perfs_',
+  ASSURANCES_CACHE: 'ovia_assurances_data',
+  AUDIT_LOGS: 'ovia_financial_audit_logs_v1',
+  CLUB_PRICING: 'scb_club_pricing',
+  INSCRIPTIONS_OPEN: 'scb_inscriptions_ouvertes',
+  WEEKLY_SCHEDULE: 'scb_weekly_schedule',
+  THEME: 'ovia_theme',
 };
 
 // ─── Événements CustomEvent de l'application ─────────────

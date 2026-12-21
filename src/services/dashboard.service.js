@@ -755,7 +755,7 @@ export async function getDashboardOverview({ forceRefresh = false } = {}) {
         .gte('date_scan', seasonStartIso),
       supabase
         .from('groupes')
-        .select('id, nom, capacite_max, horaires, bassin'),
+        .select('id, nom, capacite_max, horaires'),
       supabase
         .from('athletes')
         .select('id')
@@ -771,7 +771,7 @@ export async function getDashboardOverview({ forceRefresh = false } = {}) {
       supabase
         .from('club_settings')
         .select('value')
-        .eq('key', 'cotisation_adhesion')
+        .eq('key', 'tarification_club')
         .maybeSingle(),
       supabase
         .from('cotisations')
@@ -788,7 +788,7 @@ export async function getDashboardOverview({ forceRefresh = false } = {}) {
         .maybeSingle(),
       supabase
         .from('inscriptions')
-        .select('id, nom, prenom, telephone, groupe_souhaite, date_demande, statut')
+        .select('id, nom, prenom, telephone, groupe_nom, date_demande, statut')
         .eq('statut', 'EN_ATTENTE')
         .order('date_demande', { ascending: false }),
     ]);
@@ -798,6 +798,23 @@ export async function getDashboardOverview({ forceRefresh = false } = {}) {
       console.warn('Erreur chargement athlètes dashboard:', athletesError);
       throw athletesError;
     }
+
+    // Journalisation explicite des erreurs des requêtes parallèles (sans bloquer l'écran)
+    const subQueryChecks = [
+      ['presences (jour)', todayScansRes.error],
+      ['presences (saison)', seasonScansRes.error],
+      ['groupes', groupesRes.error],
+      ['athletes (photos)', photoIdsRes.error],
+      ['athletes (certificats)', certIdsRes.error],
+      ['club_settings (tarification)', pricingRes.error],
+      ['cotisations (saison)', seasonCotisRes.error],
+      ['assurances', assurancesRes.error],
+      ['club_settings (planning)', scheduleSettingRes.error],
+      ['inscriptions', inscriptionsRes.error],
+    ];
+    subQueryChecks.forEach(([label, err]) => {
+      if (err) console.warn(`[dashboard.service] Erreur requête ${label}:`, err.message || err);
+    });
 
     // Fallback local pour le planning hebdomadaire si `club_settings` ne le retourne pas
     let weeklySchedule = [];
@@ -823,7 +840,7 @@ export async function getDashboardOverview({ forceRefresh = false } = {}) {
     });
 
     (groupesRes.data || []).forEach((g) => {
-      const site = extractPoolSiteName(g.bassin);
+      const site = extractPoolSiteName(g?.bassin);
       if (site) {
         poolSet.add(site);
         groupToPoolMap.set(`id:${g.id}`, site);
@@ -831,8 +848,21 @@ export async function getDashboardOverview({ forceRefresh = false } = {}) {
       }
     });
 
-    const parsedTarif = Number(pricingRes?.data?.value);
-    const tarifToUse = parsedTarif > 0 ? parsedTarif : 3000;
+    let parsedTarif = 0;
+    const rawPricingVal = pricingRes?.data?.value;
+    if (rawPricingVal && typeof rawPricingVal === 'object') {
+      parsedTarif = Number(rawPricingVal.cotisation_adhesion);
+    } else if (typeof rawPricingVal === 'string') {
+      try {
+        const parsedObj = JSON.parse(rawPricingVal);
+        parsedTarif = Number(parsedObj?.cotisation_adhesion ?? rawPricingVal);
+      } catch {
+        parsedTarif = Number(rawPricingVal);
+      }
+    } else {
+      parsedTarif = Number(rawPricingVal);
+    }
+    const tarifToUse = Number.isFinite(parsedTarif) && parsedTarif > 0 ? parsedTarif : 3000;
 
     const rawData = {
       athletesData: athletesData || [],

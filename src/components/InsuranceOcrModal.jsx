@@ -10,6 +10,7 @@ import {
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { COMPAGNIES_ASSURANCE } from '../hooks/useAssurances';
+import { toLocalDateKey } from '../utils/csvHelper';
 
 export default function InsuranceOcrModal({ 
   isOpen, 
@@ -27,10 +28,18 @@ export default function InsuranceOcrModal({
     e.preventDefault();
     const droppedFile = e.dataTransfer ? e.dataTransfer.files[0] : e.target.files[0];
     if (!droppedFile) return;
+    if (!droppedFile.type.startsWith('image/') && droppedFile.type !== 'application/pdf') {
+      toast.error('Format non supporté (image ou PDF uniquement).');
+      return;
+    }
+    if (droppedFile.size > 10 * 1024 * 1024) {
+      toast.error('Le fichier ne doit pas dépasser 10 Mo.');
+      return;
+    }
 
     setFile(droppedFile);
 
-    // Lancer la reconnaissance OCR intelligente
+    // Lancer le pré-remplissage assisté par nom de fichier
     runOcrAnalysis(droppedFile);
   };
 
@@ -70,20 +79,20 @@ export default function InsuranceOcrModal({
       const oneYearLater = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
 
       const result = {
-        athlete_id: matchedAthleteId || (athletes[0]?.id || ''),
+        athlete_id: matchedAthleteId || '',
         compagnie: detectedCompagnie,
         numero_police: detectedPolice,
-        date_debut: now.toISOString().split('T')[0],
-        date_fin: oneYearLater.toISOString().split('T')[0],
+        date_debut: toLocalDateKey(now),
+        date_fin: toLocalDateKey(oneYearLater),
         type_couverture: 'Responsabilité Civile (RC) + Individuelle Accident (IA)',
         montant: 1500,
-        notes: `Extrait automatiquement par OCR depuis ${uploadedFile.name}`,
-        confidence: 96
+        notes: `Pré-rempli (saisie assistée) depuis ${uploadedFile.name}`,
+        confidence: matchedAthleteId ? 85 : 40
       };
 
       setOcrResult(result);
       setAnalyzing(false);
-      toast.success('Attestation analysée avec succès par OCR !');
+      toast.success('Champs pré-remplis (vérifiez attentivement avant validation).');
     }, 1200);
   };
 
@@ -114,9 +123,9 @@ export default function InsuranceOcrModal({
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                Scanner Intelligent & Reconnaissance OCR
-                <span className="px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-[10px] font-black uppercase">
-                  IA Automatisée
+                Assistant de Saisie d&apos;Attestation
+                <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] font-black uppercase">
+                  Simulation locale
                 </span>
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">

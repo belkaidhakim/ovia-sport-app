@@ -34,13 +34,17 @@ export default function AlertsCenter() {
         fetchAthletes(false, { force }),
         supabase
           .from('inscriptions')
-          .select('id, nom, prenom, telephone, groupe_souhaite, date_demande, statut')
+          .select('id, nom, prenom, telephone, groupe_nom, date_demande, statut')
           .eq('statut', 'EN_ATTENTE')
           .order('date_demande', { ascending: false }),
         fetchAssurances()
       ]);
 
-      if (inscriptionsRes.data) setInscriptions(inscriptionsRes.data);
+      if (inscriptionsRes.error) {
+        console.warn('[AlertsCenter] Erreur chargement inscriptions:', inscriptionsRes.error.message);
+      } else if (inscriptionsRes.data) {
+        setInscriptions(inscriptionsRes.data);
+      }
     } catch (err) {
       console.error('Erreur chargement alertes:', err);
       toast.error("Impossible de charger le centre d'alertes.");
@@ -216,7 +220,7 @@ export default function AlertsCenter() {
         nom: ins.nom,
         prenom: ins.prenom,
         telephone: ins.telephone,
-        groupe: ins.groupe_souhaite || 'Non précisé',
+        groupe: ins.groupe_nom || 'Non précisé',
         type: 'pending_inscription',
         priority: 'info',
         motif: `Pré-inscription web (${validDate.toLocaleDateString('fr-FR')})`,

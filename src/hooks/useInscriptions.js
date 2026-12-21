@@ -151,8 +151,8 @@ export function useInscriptions() {
   const validerInscription = async (inscription, paymentOptions = null) => {
     const toastId = toast.loading("Validation et intégration de l'athlète...");
     try {
-      // 1. Générer token QR unique
-      const token_qr = `OVS-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+      // 1. Générer token QR unique (CSPRNG)
+      const token_qr = `OVS-${(typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Date.now().toString(36)).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
 
       // 2. Préparer le payload athlète
       const athletePayload = {
@@ -167,7 +167,7 @@ export function useInscriptions() {
         observations_medicales: inscription.observations_medicales || null,
         groupe_id: inscription.groupe_id || null,
         groupe: inscription.groupes?.nom || inscription.groupe_nom || null,
-        certificat_medical_valide: true,
+        certificat_medical_valide: Boolean(inscription.certificat_medical),
         photo: inscription.photo || null,
         certificat_medical: inscription.certificat_medical || null,
         autorisation_parentale: inscription.autorisation_parentale || null,
@@ -275,7 +275,7 @@ export function useInscriptions() {
           observations_medicales: item.observations_medicales || null,
           groupe_id: item.groupe_id || null,
           groupe: item.groupes?.nom || item.groupe_nom || null,
-          certificat_medical_valide: true,
+          certificat_medical_valide: Boolean(item.certificat_medical),
           photo: item.photo || null,
           certificat_medical: item.certificat_medical || null,
           autorisation_parentale: item.autorisation_parentale || null,

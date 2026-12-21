@@ -101,9 +101,23 @@ export default function Scanner() {
     }
   };
 
-  // Mettre en cache les athlètes pour la validation hors-ligne
+  // Revérifie côté serveur tout PIN présent dans sessionStorage au montage
+  useEffect(() => {
+    if (isStaffLoggedIn || !kioskPin) return;
+    let active = true;
+    supabase.rpc('rpc_verify_scanner_pin', { p_pin: kioskPin }).then(({ data, error }) => {
+      if (!active) return;
+      if (error || data !== true) {
+        setKioskPin('');
+        try { sessionStorage.removeItem(SCANNER_PIN_SESSION_KEY); } catch {}
+      }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [isStaffLoggedIn, kioskPin]);
+
+  // Mettre en cache les athlètes pour la validation hors-ligne (session staff uniquement)
   const updateAthletesCache = useCallback(async () => {
-    if (!navigator.onLine || !isScannerAuthorized) return;
+    if (!navigator.onLine || !isStaffLoggedIn) return;
     try {
       let res = await supabase
         .from('athletes')
@@ -144,7 +158,7 @@ export default function Scanner() {
     } catch (e) {
       console.warn('Cache update failed:', e);
     }
-  }, [isScannerAuthorized]);
+  }, [isStaffLoggedIn]);
 
   // Synchronisation des pointages hors-ligne vers Supabase
   const syncOfflinePresences = useCallback(async () => {
@@ -241,7 +255,7 @@ export default function Scanner() {
     try {
       let athlete = null;
 
-      // 1. Recherche en ligne si connecté (RPC sécurisée prioritaire + fallback)
+      // 1. Recherche en ligne exclusivement via RPC sécurisée (zéro exposition anon SELECT)
       if (navigator.onLine) {
         try {
           const { data: rpcData, error: rpcErr } = await supabase.rpc('rpc_scanner_lookup_token', {
@@ -250,49 +264,11 @@ export default function Scanner() {
           });
           if (!rpcErr && rpcData) {
             athlete = rpcData;
+          } else if (rpcErr) {
+            console.warn('[Scanner] RPC lookup error:', rpcErr.message);
           }
-        } catch {
-          // Fallback ci-dessous si RPC v3 non encore déployée
-        }
-
-        if (!athlete) {
-          try {
-            let res = await supabase
-              .from('athletes')
-              .select(`
-                id, nom, prenom, photo, token_qr, est_actif, groupe,
-                date_naissance, certificat_medical_valide,
-                cartes_acces (statut, date_dernier_paiement, quota_reset_at),
-                cotisations (periode_couverte_fin),
-                groupes (nom),
-                presences (id, date_scan)
-              `)
-              .eq('token_qr', decodedText)
-              .eq('est_actif', true)
-              .single();
-
-            if (res.error && (res.error.code === '42703' || res.error.message?.includes('quota_reset_at'))) {
-              res = await supabase
-                .from('athletes')
-                .select(`
-                  id, nom, prenom, photo, token_qr, est_actif, groupe,
-                  date_naissance, certificat_medical_valide,
-                  cartes_acces (statut, date_dernier_paiement),
-                  cotisations (periode_couverte_fin),
-                  groupes (nom),
-                  presences (id, date_scan)
-                `)
-                .eq('token_qr', decodedText)
-                .eq('est_actif', true)
-                .single();
-            }
-
-            if (!res.error && res.data) {
-              athlete = res.data;
-            }
-          } catch (netErr) {
-            console.warn('Network query failed, falling back to cache:', netErr);
-          }
+        } catch (netErr) {
+          console.warn('Network RPC lookup failed, falling back to cache:', netErr);
         }
       }
 

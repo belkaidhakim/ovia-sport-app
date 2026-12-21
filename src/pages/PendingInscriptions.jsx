@@ -375,13 +375,13 @@ DROP POLICY IF EXISTS "Public can submit inscription" ON public.inscriptions;
 CREATE POLICY "Public can submit inscription" ON public.inscriptions FOR INSERT WITH CHECK (statut = 'EN_ATTENTE');
 
 DROP POLICY IF EXISTS "Admins and Staff can view all inscriptions" ON public.inscriptions;
-CREATE POLICY "Admins and Staff can view all inscriptions" ON public.inscriptions FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Admins and Staff can view all inscriptions" ON public.inscriptions FOR SELECT TO authenticated USING (public.is_active_staff(ARRAY['admin', 'secretaire']));
 
 DROP POLICY IF EXISTS "Admins and Staff can update inscriptions" ON public.inscriptions;
-CREATE POLICY "Admins and Staff can update inscriptions" ON public.inscriptions FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Admins and Staff can update inscriptions" ON public.inscriptions FOR UPDATE TO authenticated USING (public.is_active_staff(ARRAY['admin', 'secretaire'])) WITH CHECK (public.is_active_staff(ARRAY['admin', 'secretaire']));
 
 DROP POLICY IF EXISTS "Admins can delete inscriptions" ON public.inscriptions;
-CREATE POLICY "Admins can delete inscriptions" ON public.inscriptions FOR DELETE TO authenticated USING (true);`;
+CREATE POLICY "Admins can delete inscriptions" ON public.inscriptions FOR DELETE TO authenticated USING (public.is_active_staff(ARRAY['admin', 'secretaire']));`;
     navigator.clipboard.writeText(sql);
     toast.success('Script SQL copié ! Collez-le dans l\'éditeur SQL de votre Supabase.');
   };

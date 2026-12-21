@@ -239,24 +239,23 @@ export default function MemberPortal() {
     toast.success(`Profil basculé sur ${sibling.prenom} ${sibling.nom?.toUpperCase()}`, { icon: '👨‍👩‍👧‍👦' });
   };
 
-  const fetchAthleteData = async (athleteId) => {
+  const fetchAthleteData = async (athleteId, fallbackMember = null) => {
+    const targetMember = fallbackMember || session;
+    const tokenQr = targetMember?.token_qr;
+    const rawDob = targetMember?.date_naissance ? String(targetMember.date_naissance).slice(0, 10) : null;
+    if (!athleteId || !tokenQr || !rawDob) {
+      return;
+    }
     try {
       setIsRefreshing(true);
-      const { data, error } = await supabase
-        .from('athletes')
-        .select(`
-          *,
-          cotisations (*),
-          cartes_acces (*),
-          groupes (*)
-        `)
-        .eq('id', athleteId)
-        .single();
-      
-      if (!error && data) {
-        setSession(data);
-        persistMemberSession(data);
-        fetchFamilySiblings(data);
+      const { data: rpcData, error } = await supabase.rpc('rpc_member_portal_login', {
+        p_identifiant: String(tokenQr).trim(),
+        p_date_naissance: rawDob,
+      });
+
+      if (!error && rpcData) {
+        setSession(rpcData);
+        persistMemberSession(rpcData);
       } else if (error && error.code === 'PGRST116') {
         handleLogout();
       }
@@ -309,56 +308,20 @@ export default function MemberPortal() {
     try {
       let matched = null;
 
-      // 1. Connexion sécurisée via RPC PostgreSQL (zéro exposition anon SELECT *)
-      try {
-        const { data: rpcData, error: rpcErr } = await supabase.rpc('rpc_member_portal_login', {
-          p_identifiant: String(loginData.identifiant || '').trim(),
-          p_date_naissance: isoBirthDate,
-        });
-        if (!rpcErr && rpcData) {
-          matched = rpcData;
-        }
-      } catch {
-        // Fallback ci-dessous si la RPC v3 n'est pas encore déployée
+      // Connexion sécurisée exclusivement via RPC PostgreSQL (zéro exposition anon SELECT *)
+      const { data: rpcData, error: rpcErr } = await supabase.rpc('rpc_member_portal_login', {
+        p_identifiant: String(loginData.identifiant || '').trim(),
+        p_date_naissance: isoBirthDate,
+      });
+      if (rpcErr) {
+        console.warn('[MemberPortal] RPC login error:', rpcErr.message);
+        throw new Error(
+          lang === 'ar'
+            ? 'تعذر التحقق من الحساب حالياً. يرجى المحاولة لاحقاً أو التواصل مع الإدارة.'
+            : 'Vérification indisponible : assurez-vous que la migration SQL v7 est exécutée dans Supabase.'
+        );
       }
-
-      // 2. Fallback rétro-compatible avant exécution de v3_security_and_integrity.sql
-      if (!matched) {
-        const { data, error } = await supabase
-          .from('athletes')
-          .select(`
-            *,
-            cotisations (*),
-            cartes_acces (*),
-            groupes (*)
-          `)
-          .eq('date_naissance', isoBirthDate);
-
-        if (error) throw error;
-
-        if (data && data.length > 0) {
-          const queryClean = String(loginData.identifiant).trim().toLowerCase();
-          const queryDigits = queryClean.replace(/\D/g, '');
-
-          matched = data.find(a => {
-            const qrToken = String(a.token_qr || '').trim().toLowerCase();
-            const nom = String(a.nom || '').trim().toLowerCase();
-            const prenom = String(a.prenom || '').trim().toLowerCase();
-            const phone = String(a.telephone || '').replace(/\D/g, '');
-            const phoneTuteur = String(a.telephone_tuteur || '').replace(/\D/g, '');
-
-            if (qrToken && qrToken === queryClean) return true;
-            if (queryDigits && queryDigits.length >= 8) {
-              if (phone.includes(queryDigits) || queryDigits.includes(phone)) return true;
-              if (phoneTuteur.includes(queryDigits) || queryDigits.includes(phoneTuteur)) return true;
-            }
-            if (nom === queryClean || prenom === queryClean) return true;
-            if (`${nom} ${prenom}` === queryClean || `${prenom} ${nom}` === queryClean) return true;
-
-            return false;
-          }) || null;
-        }
-      }
+      matched = rpcData || null;
 
       if (matched) {
         hapticSuccess();

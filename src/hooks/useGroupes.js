@@ -15,12 +15,16 @@ export function useGroupes() {
         .select(`
           *,
           profiles:entraineur_id (email),
-          athletes (id)
+          athletes (id, est_actif)
         `)
         .order('nom', { ascending: true });
 
       if (error) throw error;
-      setGroupes(data || []);
+      const normalized = (data || []).map((g) => ({
+        ...g,
+        athletes: Array.isArray(g.athletes) ? g.athletes.filter((a) => a.est_actif !== false) : [],
+      }));
+      setGroupes(normalized);
     } catch (err) {
       console.error('Erreur lors du chargement des groupes:', err);
       toast.error('Impossible de charger les groupes.');
