@@ -48,7 +48,7 @@ export async function logFinancialAudit({
 
   // 2. Insertion dans la table relationnelle immuable `public.audit_logs`
   try {
-    await supabase.from('audit_logs').insert([{
+    const { error } = await supabase.from('audit_logs').insert([{
       user_id: userId,
       user_email: entry.user_email,
       module: 'FINANCES',
@@ -59,8 +59,11 @@ export async function logFinancialAudit({
       payment_mode: entry.payment_mode,
       details: entry.details
     }]);
-  } catch {
-    // Fallback silencieux si la table `audit_logs` n'est pas encore créée
+    if (error && error.code !== 'PGRST205' && error.code !== '42P01') {
+      console.warn('[audit.service] Échec insertion audit_logs:', error.message);
+    }
+  } catch (err) {
+    console.warn('[audit.service] Exception insertion audit_logs:', err?.message || err);
   }
 
   return entry;

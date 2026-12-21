@@ -147,8 +147,8 @@ export default function UsersManagement() {
       return;
     }
 
-    if (newPassword.length < 6) {
-      toast.error("Le mot de passe doit comporter au moins 6 caractères.");
+    if (newPassword.length < 8) {
+      toast.error("Le mot de passe doit comporter au moins 8 caractères.");
       return;
     }
 
@@ -182,7 +182,10 @@ export default function UsersManagement() {
           });
 
         if (profileError) {
-          console.warn("Mise à jour du profil:", profileError);
+          console.error("Mise à jour du profil:", profileError);
+          toast.error(`Compte auth créé, mais échec d'enregistrement du profil : ${profileError.message}`);
+          setCreateLoading(false);
+          return;
         }
       }
 
@@ -414,7 +417,7 @@ export default function UsersManagement() {
               <div className="p-8 text-center text-muted">Aucun membre trouvé.</div>
             ) : (
               filteredUsers.map(u => {
-                const isActive = u.is_active !== false;
+                const isActive = u.is_active !== false && u.role !== 'inactif' && u.statut !== 'SUSPENDUE';
                 return (
                   <div 
                     key={u.id} 
@@ -518,7 +521,7 @@ export default function UsersManagement() {
               <div className="p-3 mb-4 rounded-lg text-xs flex items-start gap-2" style={{ backgroundColor: 'rgba(244, 63, 94, 0.1)', color: 'var(--accent-danger)', border: '1px solid rgba(244, 63, 94, 0.2)' }}>
                 <ShieldAlert size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
                 <span>
-                  <strong>Avertissement de sécurité :</strong> Vous êtes sur le point de **retirer les privilèges d'Administrateur** à cet utilisateur. Il n'aura plus accès à la gestion des membres ni à la suppression de données.
+                  <strong>Avertissement de sécurité :</strong> Vous êtes sur le point de <strong>retirer les privilèges d'Administrateur</strong> à cet utilisateur. Il n'aura plus accès à la gestion des membres ni à la suppression de données.
                 </span>
               </div>
             )}

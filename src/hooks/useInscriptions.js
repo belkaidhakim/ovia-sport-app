@@ -223,14 +223,14 @@ export function useInscriptions() {
 
       // Mettre à jour le stockage local si présent
       try {
-        const stored = localStorage.getItem('local_inscriptions_backup');
+        const stored = localStorage.getItem(STORAGE_KEYS.INSCRIPTIONS_BACKUP);
         if (stored) {
           const list = JSON.parse(stored).map(item => 
             item.id === inscription.id || item.numero_dossier === inscription.numero_dossier 
               ? { ...item, statut: 'VALIDE', date_traitement: new Date().toISOString() } 
               : item
           );
-          localStorage.setItem('local_inscriptions_backup', JSON.stringify(list));
+          localStorage.setItem(STORAGE_KEYS.INSCRIPTIONS_BACKUP, JSON.stringify(list));
         }
       } catch (e) {
         console.warn('Local update error:', e);
@@ -349,10 +349,10 @@ export function useInscriptions() {
 
       // Supprimer du stockage local si présent
       try {
-        const stored = localStorage.getItem('local_inscriptions_backup');
+        const stored = localStorage.getItem(STORAGE_KEYS.INSCRIPTIONS_BACKUP);
         if (stored) {
           const list = JSON.parse(stored).filter(item => item.id !== inscriptionId);
-          localStorage.setItem('local_inscriptions_backup', JSON.stringify(list));
+          localStorage.setItem(STORAGE_KEYS.INSCRIPTIONS_BACKUP, JSON.stringify(list));
         }
       } catch (e) {
         console.warn('Local delete error:', e);
@@ -383,10 +383,10 @@ export function useInscriptions() {
       }
 
       try {
-        const stored = localStorage.getItem('local_inscriptions_backup');
+        const stored = localStorage.getItem(STORAGE_KEYS.INSCRIPTIONS_BACKUP);
         if (stored) {
           const list = JSON.parse(stored).filter(item => !inscriptionIds.includes(item.id));
-          localStorage.setItem('local_inscriptions_backup', JSON.stringify(list));
+          localStorage.setItem(STORAGE_KEYS.INSCRIPTIONS_BACKUP, JSON.stringify(list));
         }
       } catch (e) {
         console.warn('Local bulk delete error:', e);
@@ -454,11 +454,11 @@ export function useInscriptions() {
       if (error) {
         console.warn("Avis insertion Supabase, stockage local de secours:", error);
         // Sauvegarde locale de secours
-        const stored = localStorage.getItem('local_inscriptions_backup');
+        const stored = localStorage.getItem(STORAGE_KEYS.INSCRIPTIONS_BACKUP);
         const list = stored ? JSON.parse(stored) : [];
         const localItem = { ...basePayload, id: `local-${Date.now()}` };
         list.unshift(localItem);
-        localStorage.setItem('local_inscriptions_backup', JSON.stringify(list));
+        localStorage.setItem(STORAGE_KEYS.INSCRIPTIONS_BACKUP, JSON.stringify(list));
         data = localItem;
       }
 

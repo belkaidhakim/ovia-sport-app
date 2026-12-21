@@ -261,7 +261,14 @@ export default function AthletePerformancesModal({ athlete, onClose }) {
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <button onClick={() => generateSwimmingReportPDF(athlete, performances)} className="btn-secondary py-1.5 px-3 text-xs font-bold rounded-lg flex items-center gap-1.5" title="Télécharger Bilan PDF"><Download size={14} /> PDF</button>
-            <button onClick={() => window.open(`https://wa.me/${formatWhatsAppPhone(athlete.telephone || athlete.telephone_tuteur)}?text=Bilan`, '_blank', 'noopener,noreferrer')} className="btn-secondary py-1.5 px-3 text-xs font-bold rounded-lg flex items-center gap-1.5 text-emerald-500 bg-emerald-500/15 border-emerald-500/30"><Share2 size={14} /> WA</button>
+            <button onClick={() => {
+              const phone = formatWhatsAppPhone(athlete.telephone || athlete.telephone_tuteur);
+              if (!phone) {
+                toast.error('Aucun numéro WhatsApp renseigné pour cet athlète.');
+                return;
+              }
+              window.open(`https://wa.me/${phone}?text=Bilan`, '_blank', 'noopener,noreferrer');
+            }} className="btn-secondary py-1.5 px-3 text-xs font-bold rounded-lg flex items-center gap-1.5 text-emerald-500 bg-emerald-500/15 border-emerald-500/30"><Share2 size={14} /> WA</button>
             <button onClick={() => { setShowAddForm(!showAddForm); setEditingPerfId(null); setFormData(initialFormState); }} className="btn-primary py-1.5 px-3 text-xs font-bold rounded-lg flex items-center gap-1.5" style={{ backgroundColor: showAddForm ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)', color: showAddForm ? '#ef4444' : '#10b981', borderColor: 'transparent' }}>
               {showAddForm ? <X size={14} /> : <Plus size={14} />} {showAddForm ? 'Fermer' : '+ Chrono'}
             </button>

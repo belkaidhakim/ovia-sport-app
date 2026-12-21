@@ -111,6 +111,7 @@ export default function PoolsideCoachMode({
   const [elapsedMs, setElapsedMs] = useState(0);
   const [capturedTimes, setCapturedTimes] = useState({}); // { [athleteId]: secondsNumber }
   const [savingChronos, setSavingChronos] = useState(false);
+  const [savedPerfVersion, setSavedPerfVersion] = useState(0);
 
   const startTimestampRef = useRef(null);
   const accumulatedMsRef = useRef(0);
@@ -204,6 +205,7 @@ export default function PoolsideCoachMode({
 
       toast.success(`${entries.length} chrono(s) enregistré(s) et synchronisé(s) dans le Cloud ! 🏆`, { duration: 4000 });
       setCapturedTimes({});
+      setSavedPerfVersion(v => v + 1);
       if (onPerformancesSaved) onPerformancesSaved();
     } catch {
       toast.error('Erreur lors de la sauvegarde des chronos.');
@@ -214,6 +216,17 @@ export default function PoolsideCoachMode({
 
   const presentCountInGroup = groupAthletes.filter(a => presentTodayIds.has(a.id)).length;
   const capturedCount = Object.keys(capturedTimes).length;
+
+  const bestPrevSecByAthlete = useMemo(() => {
+    const map = new Map();
+    groupAthletes.forEach((ath) => {
+      const prevPerfs = getAthleteStoredPerformances(ath.id).filter(p => p.event_id === selectedEventId);
+      const best = prevPerfs.length > 0 ? Math.min(...prevPerfs.map(p => Number(p.seconds) || Infinity)) : null;
+      map.set(ath.id, best);
+    });
+    return map;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupAthletes, selectedEventId, savedPerfVersion]);
 
   return (
     <div className="space-y-5">
@@ -413,8 +426,7 @@ export default function PoolsideCoachMode({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {groupAthletes.map(ath => {
               const capturedSec = capturedTimes[ath.id];
-              const prevPerfs = getAthleteStoredPerformances(ath.id).filter(p => p.event_id === selectedEventId);
-              const bestPrevSec = prevPerfs.length > 0 ? Math.min(...prevPerfs.map(p => Number(p.seconds) || Infinity)) : null;
+              const bestPrevSec = bestPrevSecByAthlete.get(ath.id) ?? null;
               const isNewPB = capturedSec && (bestPrevSec === null || capturedSec < bestPrevSec);
 
               return (

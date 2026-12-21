@@ -554,9 +554,9 @@ export default function ArchivesManagement() {
                       >
                         {isSelected ? <CheckSquare size={18} className="text-indigo-400" /> : <Square size={18} />}
                       </button>
-                      {athlete.photo_url ? (
+                      {(athlete.photo || athlete.photo_url) ? (
                         <img
-                          src={athlete.photo_url}
+                          src={athlete.photo || athlete.photo_url}
                           alt={nomComplet}
                           className="w-10 h-10 rounded-full object-cover border border-[var(--border-color)] shrink-0"
                         />
@@ -706,9 +706,9 @@ export default function ArchivesManagement() {
                       {/* Membre Info */}
                       <td style={{ padding: '0.85rem 1rem' }}>
                         <div className="flex items-center gap-3">
-                          {athlete.photo_url ? (
+                          {(athlete.photo || athlete.photo_url) ? (
                             <img 
-                              src={athlete.photo_url} 
+                              src={athlete.photo || athlete.photo_url} 
                               alt={nomComplet} 
                               className="w-10 h-10 rounded-full object-cover border border-[var(--border-color)]"
                             />

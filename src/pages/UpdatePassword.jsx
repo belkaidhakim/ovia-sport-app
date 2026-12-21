@@ -5,6 +5,8 @@ import { Lock, Loader } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Field, Input, Button } from '../components/ui';
+import { fetchAndValidateStaffProfile } from '../services/auth.service';
+import { ROLES } from '../config/constants';
 
 export default function UpdatePassword() {
   const [password, setPassword] = useState('');
@@ -25,13 +27,13 @@ export default function UpdatePassword() {
 
   const handleUpdate = async (e) => {
     e.preventDefault();
-    if (!password || password.length < 6) {
-      toast.error('Le mot de passe doit contenir au moins 6 caractères');
+    if (!password || password.length < 8) {
+      toast.error('Le mot de passe doit contenir au moins 8 caractères');
       return;
     }
 
     setLoading(true);
-    const { error } = await supabase.auth.updateUser({
+    const { data, error } = await supabase.auth.updateUser({
       password: password
     });
 
@@ -40,6 +42,14 @@ export default function UpdatePassword() {
       setLoading(false);
     } else {
       toast.success('Mot de passe mis à jour avec succès');
+      const userId = data?.user?.id;
+      if (userId) {
+        const check = await fetchAndValidateStaffProfile(userId);
+        if (check.valid && check.role === ROLES.ENTRAINEUR) {
+          navigate('/scanner');
+          return;
+        }
+      }
       navigate('/dashboard');
     }
   };

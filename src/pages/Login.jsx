@@ -25,7 +25,7 @@ export default function Login() {
     const cleanEmail = (email || '').trim().toLowerCase();
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email: cleanEmail,
         password,
       });
@@ -44,7 +44,7 @@ export default function Login() {
         return;
       }
 
-      const { data: { user: loggedUser } } = await supabase.auth.getUser();
+      const loggedUser = data?.user;
       if (!loggedUser) {
         await supabase.auth.signOut().catch(() => {});
         toast.error('Session invalide. Veuillez réessayer.');

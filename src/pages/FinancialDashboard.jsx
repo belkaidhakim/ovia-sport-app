@@ -176,7 +176,7 @@ export default function FinancialDashboard() {
       paymentSchema.parse(formData);
     } catch (err) {
       if (err instanceof z.ZodError) {
-        toast.error(err.errors[0]?.message || 'Données invalides');
+        toast.error(err.issues?.[0]?.message || 'Données invalides');
         return;
       }
     }
@@ -229,7 +229,7 @@ export default function FinancialDashboard() {
       depenseSchema.parse(depenseData);
     } catch (err) {
       if (err instanceof z.ZodError) {
-        toast.error(err.errors[0]?.message || 'Données invalides');
+        toast.error(err.issues?.[0]?.message || 'Données invalides');
         return;
       }
     }
@@ -341,13 +341,14 @@ export default function FinancialDashboard() {
     if (filterYear !== 'all') {
       result = result.filter(c => new Date(c.date_paiement).getFullYear() === parseInt(filterYear));
     }
+    const baseCotis = Number(cotisationAdhesion) > 0 ? Number(cotisationAdhesion) : 3000;
     if (filterRevenueType === 'inscriptions') {
-      result = result.filter(c => Number(c.montant_paye) > 3000 || Number(c.montant_paye) === totalAdhesion);
+      result = result.filter(c => Number(c.montant_paye) > baseCotis || Number(c.montant_paye) === totalAdhesion);
     } else if (filterRevenueType === 'cotisations') {
-      result = result.filter(c => Number(c.montant_paye) <= 3000);
+      result = result.filter(c => Number(c.montant_paye) <= baseCotis);
     }
     return result.sort((a,b) => new Date(b.date_paiement) - new Date(a.date_paiement));
-  }, [cotisations, searchName, filterMonth, filterYear, filterRevenueType, totalAdhesion]);
+  }, [cotisations, searchName, filterMonth, filterYear, filterRevenueType, totalAdhesion, cotisationAdhesion]);
   
   const filteredDepenses = useMemo(() => {
     let result = [...depenses];

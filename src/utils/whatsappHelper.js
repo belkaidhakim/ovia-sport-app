@@ -144,15 +144,9 @@ export function openWhatsAppChat(phone, message = '') {
 
 const escapeRegExp = (str) => String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const LEGACY_HARDCODED_NAME_RE = /\b(?:Ilyes\s+ZEMITI|ZEMITI\s+Ilyes)\b/gi;
-
-/**
- * Répare automatiquement un modèle qui aurait stocké en dur "Ilyes ZEMITI"
- * au lieu des variables dynamiques `{prenom} {nom}`.
- */
 function sanitizeTemplateText(text) {
   if (typeof text !== 'string' || !text) return text;
-  return text.replace(LEGACY_HARDCODED_NAME_RE, '{prenom} {nom}');
+  return text;
 }
 
 function sanitizeTemplatesStore(store) {
@@ -297,14 +291,17 @@ export async function saveWhatsAppTemplates(payload) {
   } catch {}
 
   try {
-    await supabase
+    const { error } = await supabase
       .from('club_settings')
       .upsert(
         { key: 'whatsapp_custom_templates', value: JSON.stringify(normalized) },
         { onConflict: 'key' }
       );
-  } catch {
-    // Sauvegarde locale déjà effectuée
+    if (error) {
+      console.warn('[whatsappHelper] Échec synchronisation Supabase des modèles:', error.message);
+    }
+  } catch (err) {
+    console.warn('[whatsappHelper] Exception synchronisation Supabase des modèles:', err?.message || err);
   }
 
   return normalized;

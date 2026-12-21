@@ -461,7 +461,7 @@ export default function GroupsManagement() {
 
                     <div className="flex justify-between items-center mt-2 pt-2" style={{ fontSize: '0.75rem', borderTop: '1px dashed var(--border-color)' }}>
                       <span style={{ color: 'var(--text-muted)' }}>Pointage d'entraînement</span>
-                      <Link to="/scanner" target="_blank" style={{ textDecoration: 'none' }}>
+                      <Link to="/scanner" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none' }}>
                         <span style={{ 
                           color: 'var(--accent-secondary)', 
                           fontWeight: 600, 

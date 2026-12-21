@@ -306,6 +306,8 @@ export function useAssurances() {
       }
     } catch (err) {
       console.error('[useAssurances] Exception deleteAssurance:', err);
+      toast.error(`Erreur réseau lors de la suppression : ${err?.message || 'Réessayez'}`);
+      return false;
     }
 
     setAssurances((prev) => {

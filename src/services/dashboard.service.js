@@ -755,7 +755,7 @@ export async function getDashboardOverview({ forceRefresh = false } = {}) {
         .gte('date_scan', seasonStartIso),
       supabase
         .from('groupes')
-        .select('id, nom, capacite_max, horaires'),
+        .select('id, nom, capacite_max, horaires, bassin'),
       supabase
         .from('athletes')
         .select('id')

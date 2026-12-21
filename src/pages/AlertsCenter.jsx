@@ -207,7 +207,7 @@ export default function AlertsCenter() {
 
     // Pré-inscriptions en ligne dans Onglet 4 (⚪ À activer)
     (inscriptions || []).forEach((ins) => {
-      const rawDate = ins.date_demande || ins.created_at || new Date().toISOString();
+      const rawDate = ins.date_demande || new Date().toISOString();
       const d = new Date(rawDate);
       const validDate = isNaN(d.getTime()) ? new Date() : d;
       activate.unshift({
@@ -216,7 +216,7 @@ export default function AlertsCenter() {
         nom: ins.nom,
         prenom: ins.prenom,
         telephone: ins.telephone,
-        groupe: ins.groupe_nom || ins.categorie || ins.groupe_souhaite || 'Non précisé',
+        groupe: ins.groupe_souhaite || 'Non précisé',
         type: 'pending_inscription',
         priority: 'info',
         motif: `Pré-inscription web (${validDate.toLocaleDateString('fr-FR')})`,

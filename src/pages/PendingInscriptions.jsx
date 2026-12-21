@@ -218,6 +218,14 @@ export default function PendingInscriptions({ embedded = false }) {
   const handleModalPhotoUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Veuillez sélectionner une image valide (JPG, PNG, WebP).');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      toast.error('La photo ne doit pas dépasser 8 Mo.');
+      return;
+    }
     try {
       const compressed = await compressImageFile(file, 360, 460, 0.78);
       setNewInscription(prev => ({ ...prev, photo: compressed, photoPreview: compressed }));
@@ -229,6 +237,14 @@ export default function PendingInscriptions({ embedded = false }) {
   const handleModalDocUpload = async (e, fieldKey, nameKey, label) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
+      toast.error(`Format non supporté pour ${label} (image ou PDF attendu).`);
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error(`Le fichier ${label} ne doit pas dépasser 10 Mo.`);
+      return;
+    }
     try {
       const dataUrl = await compressImageFile(file, 1200, 1600, 0.75);
       if (dataUrl) {
@@ -438,7 +454,7 @@ CREATE POLICY "Admins can delete inscriptions" ON public.inscriptions FOR DELETE
           </Button>
           <Button 
             variant="secondary" 
-            onClick={() => window.open('/inscription', '_blank')}
+            onClick={() => window.open('/inscription', '_blank', 'noopener,noreferrer')}
             style={{ padding: '0.4rem 0.8rem', fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             title="Ouvrir la page publique d'inscription dans un nouvel onglet"
           >
@@ -650,7 +666,7 @@ CREATE POLICY "Admins can delete inscriptions" ON public.inscriptions FOR DELETE
               </Button>
               <Button 
                 variant="primary" 
-                onClick={() => window.open('/inscription', '_blank')}
+                onClick={() => window.open('/inscription', '_blank', 'noopener,noreferrer')}
                 style={{ fontSize: '0.8rem', padding: '0.4rem 0.8rem', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
               >
                 <ExternalLink size={14} /> Ouvrir le portail d'inscription
@@ -1514,7 +1530,7 @@ CREATE POLICY "Admins can delete inscriptions" ON public.inscriptions FOR DELETE
 
           <div style={{ maxWidth: '90vw', maxHeight: '80vh', overflow: 'auto', backgroundColor: '#1e293b', borderRadius: '12px', padding: '10px', boxShadow: '0 20px 40px rgba(0,0,0,0.8)' }}>
             {documentViewer.src?.startsWith('data:application/pdf') ? (
-              <iframe src={documentViewer.src} title="Document PDF" style={{ width: '800px', height: '70vh', border: 'none', maxWidth: '85vw' }} />
+              <iframe src={documentViewer.src} title="Document PDF" referrerPolicy="no-referrer" style={{ width: '800px', height: '70vh', border: 'none', maxWidth: '85vw' }} />
             ) : (
               <img src={documentViewer.src} alt={documentViewer.title} style={{ maxWidth: '100%', maxHeight: '78vh', objectFit: 'contain', borderRadius: '8px' }} />
             )}
