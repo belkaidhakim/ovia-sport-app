@@ -114,23 +114,15 @@ export default function UsersManagement() {
           .eq('id', targetUser.id);
 
         if (resStatut.error) {
-          const resRole = await supabase
-            .from('profiles')
-            .update({ role: nextActive ? (targetUser.previous_role || 'entraineur') : 'inactif' })
-            .eq('id', targetUser.id);
-
-          if (resRole.error) {
-            throw error; // throw original error
-          }
+          throw error; // throw original error
         }
       }
 
       toast.success(nextActive ? `Compte de ${targetUser.email} activé` : `Compte de ${targetUser.email} suspendu`);
-      setUsers(users.map(u => u.id === targetUser.id ? { 
-        ...u, 
-        is_active: nextActive, 
+      setUsers(prev => prev.map(u => u.id === targetUser.id ? {
+        ...u,
+        is_active: nextActive,
         statut: nextActive ? 'ACTIVE' : 'SUSPENDUE',
-        role: nextActive ? (u.role === 'inactif' ? 'entraineur' : u.role) : u.role
       } : u));
     } catch (err) {
       console.error('Error toggling user status:', err);

@@ -199,7 +199,7 @@ export function useInscriptions() {
               athlete_id: createdAthlete.id,
               statut: 'ACTIVE',
               date_dernier_paiement: new Date().toISOString()
-            }]);
+            }], { onConflict: 'athlete_id' });
           }
         } catch (payErr) {
           console.warn('Erreur enregistrement paiement automatique:', payErr);

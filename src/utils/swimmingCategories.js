@@ -403,7 +403,16 @@ export const saveAthleteStoredPerformances = (athleteId, performancesList) => {
             date_perf: latest.date_perf || new Date().toISOString().split('T')[0],
             notes: latest.notes || null
           }])
-          .then(() => {})
+          .then(({ error }) => {
+            if (!error) {
+              try {
+                const updated = performancesList.map((item, idx) =>
+                  idx === 0 ? { ...item, _syncedToSql: true } : item
+                );
+                localStorage.setItem(`${PERFORMANCES_STORAGE_PREFIX}${athleteId}`, JSON.stringify(updated));
+              } catch {}
+            }
+          })
           .catch(() => {});
       }
     }

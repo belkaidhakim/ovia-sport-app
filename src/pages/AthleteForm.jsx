@@ -212,6 +212,7 @@ export default function AthleteForm() {
         formData.extrait_naissance ? uploadAthleteMedia(formData.extrait_naissance, "identite", formData.extrait_naissance) : null
       ]);
 
+      const selectedGroupObj = groupes.find((g) => String(g.id) === String(formData.groupe_id));
       const payload = {
         nom: formData.nom.trim().toUpperCase(),
         prenom: formData.prenom.trim().charAt(0).toUpperCase() + formData.prenom.trim().slice(1),
@@ -223,6 +224,7 @@ export default function AthleteForm() {
         groupe_sanguin: formData.groupe_sanguin || null,
         observations_medicales: obs || null,
         groupe_id: formData.groupe_id || null,
+        groupe: selectedGroupObj?.nom || null,
         sexe: formData.sexe || null,
         certificat_medical_valide: Boolean(formData.certificat_medical_valide),
         photo: photoUrl || null,

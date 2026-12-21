@@ -259,13 +259,17 @@ export default function AthletesList() {
           }
 
           try {
+            const matchedGrp = row.groupe
+              ? groupes.find(g => (g.nom || '').trim().toLowerCase() === row.groupe.trim().toLowerCase())
+              : null;
             const { data: newAthlete, error } = await supabase
               .from('athletes')
               .insert([{
                 nom: row.nom.trim().toUpperCase(),
                 prenom: row.prenom.trim().charAt(0).toUpperCase() + row.prenom.trim().slice(1),
                 sexe: row.sexe || null,
-                groupe: row.groupe || null,
+                groupe: matchedGrp?.nom || row.groupe || null,
+                groupe_id: matchedGrp?.id || null,
                 telephone: row.telephone || null,
                 date_naissance: date_naissance,
                 lieu_naissance: (row.lieu_naissance || row['Lieu de Naissance'] || row['lieu_de_naissance'] || row['Lieu'] || row['lieu'] || '').trim() || null,

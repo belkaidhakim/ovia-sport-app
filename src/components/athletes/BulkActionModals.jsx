@@ -3,6 +3,7 @@ import { MessageSquare, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '../../supabaseClient';
 import { bulkResetPresences } from '../../services/finances.service';
+import { toLocalDateKey } from '../../utils/csvHelper';
 
 export function BulkGroupModal({ isOpen, onClose, selectedAthletes, groupes, onComplete }) {
   const [selectedGroup, setSelectedGroup] = useState('');
@@ -90,7 +91,7 @@ export function BulkCotisationModal({ isOpen, onClose, selectedAthletes, onCompl
         athlete_id: athleteId,
         montant_paye: montant,
         date_paiement: now.toISOString(),
-        periode_couverte_fin: nextMonth.toISOString(),
+        periode_couverte_fin: toLocalDateKey(nextMonth),
         mode_paiement: mode
       }));
       const { error } = await supabase.from('cotisations').insert(records);

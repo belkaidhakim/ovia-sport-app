@@ -263,7 +263,7 @@ export async function fetchSavedWhatsAppTemplates() {
             await supabase
               .from('club_settings')
               .upsert(
-                { key: 'whatsapp_custom_templates', value: JSON.stringify(merged) },
+                { key: 'whatsapp_custom_templates', value: merged },
                 { onConflict: 'key' }
               );
           } catch {
@@ -294,7 +294,7 @@ export async function saveWhatsAppTemplates(payload) {
     const { error } = await supabase
       .from('club_settings')
       .upsert(
-        { key: 'whatsapp_custom_templates', value: JSON.stringify(normalized) },
+        { key: 'whatsapp_custom_templates', value: normalized },
         { onConflict: 'key' }
       );
     if (error) {

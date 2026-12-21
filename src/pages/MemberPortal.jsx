@@ -180,7 +180,7 @@ export default function MemberPortal() {
         .from('athletes')
         .select(`
           id, nom, prenom, date_naissance, sexe, groupe, groupe_id, famille_id,
-          token_qr, est_actif, telephone, telephone_tuteur, contact_urgence, photo,
+          token_qr, est_actif, telephone, contact_urgence, photo,
           certificat_medical_valide,
           cotisations (id, montant_paye, date_paiement, periode_couverte_fin, mode_paiement),
           cartes_acces (statut, date_dernier_paiement, quota_reset_at),
@@ -235,7 +235,7 @@ export default function MemberPortal() {
     setSession(sibling);
     persistMemberSession(sibling);
     loadPerformances(sibling.id);
-    fetchPresences(sibling.id);
+    fetchPresences(sibling.id, sibling);
     toast.success(`Profil basculé sur ${sibling.prenom} ${sibling.nom?.toUpperCase()}`, { icon: '👨‍👩‍👧‍👦' });
   };
 
@@ -276,15 +276,24 @@ export default function MemberPortal() {
     }
   };
 
-  const fetchPresences = async (athleteId) => {
+  const fetchPresences = async (athleteId, memberObj = null) => {
+    const target = memberObj || session;
+    const tokenQr = target?.token_qr;
+    const rawDob = target?.date_naissance ? String(target.date_naissance).slice(0, 10) : null;
+    if (!athleteId || !tokenQr || !rawDob) {
+      setPresences([]);
+      return;
+    }
     try {
-      const { data } = await supabase
-        .from('presences')
-        .select('*')
-        .eq('athlete_id', athleteId)
-        .order('date_scan', { ascending: false })
-        .limit(30);
-      setPresences(data || []);
+      const { data, error } = await supabase.rpc('rpc_member_get_presences', {
+        p_token_qr: String(tokenQr).trim(),
+        p_date_naissance: rawDob,
+      });
+      if (!error && Array.isArray(data)) {
+        setPresences(data);
+      } else {
+        setPresences([]);
+      }
     } catch (err) {
       console.warn('Presences fetch:', err);
     }
@@ -345,7 +354,7 @@ export default function MemberPortal() {
           }
         } catch {}
         loadPerformances(matched.id);
-        fetchPresences(matched.id);
+        fetchPresences(matched.id, matched);
         fetchFamilySiblings(matched);
         if (wantsQrLaunch) {
           setShowFullscreenQR(true);

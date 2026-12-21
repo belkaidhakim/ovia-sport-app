@@ -299,12 +299,13 @@ export default function Scanner() {
         // Mise à jour automatique de la carte en SUSPENDUE uniquement en mode pointage réel quand quota 8/8 atteint
         if (accessState === 'QUOTA_EXCEDE' && scanMode === 'pointage' && navigator.onLine) {
           try {
-            const { error: cardErr } = await supabase
-              .from('cartes_acces')
-              .update({ statut: 'SUSPENDUE' })
-              .eq('athlete_id', athlete.id);
-            if (cardErr) {
-              console.warn('[Scanner] Suspension carte quota échouée:', cardErr.message);
+            const { data: rpcRes, error: rpcErr } = await supabase.rpc('rpc_scanner_record_presence', {
+              p_token_qr: athlete.token_qr || decodedText,
+              p_pin: kioskPin || null,
+              p_action: 'SUSPEND',
+            });
+            if (rpcErr || !rpcRes?.success) {
+              console.warn('[Scanner] Suspension carte quota échouée:', rpcErr?.message || rpcRes?.error);
             }
           } catch (cardEx) {
             console.warn('[Scanner] Exception suspension carte:', cardEx);
@@ -316,15 +317,23 @@ export default function Scanner() {
           if (scanMode === 'pointage') {
             const scanIso = new Date().toISOString();
             if (navigator.onLine) {
-              const { error: insertError } = await supabase
-                .from('presences')
-                .insert([{ athlete_id: athlete.id, date_scan: scanIso }]);
+              const { data: rpcRes, error: insertError } = await supabase.rpc('rpc_scanner_record_presence', {
+                p_token_qr: athlete.token_qr || decodedText,
+                p_pin: kioskPin || null,
+                p_action: 'RECORD',
+              });
 
               if (insertError) {
                 if (insertError.code === '23505') {
                   alreadyScanned = true;
                 } else {
                   toast.error("Erreur d'enregistrement: " + insertError.message);
+                }
+              } else if (rpcRes && !rpcRes.success) {
+                if (rpcRes.code === '23505') {
+                  alreadyScanned = true;
+                } else {
+                  toast.error("Erreur d'enregistrement: " + (rpcRes.error || 'Refus serveur'));
                 }
               } else {
                 presenceRecorded = true;
@@ -496,8 +505,14 @@ export default function Scanner() {
                 onClick={async () => {
                   try {
                     toast.loading("Validation d'accès exceptionnelle...", { id: 'renew-scan' });
-                    await supabase.from('cartes_acces').update({ statut: 'ACTIVE' }).eq('athlete_id', athleteData.id);
-                    await supabase.from('presences').insert([{ athlete_id: athleteData.id }]);
+                    const { data: rpcRes, error: rpcErr } = await supabase.rpc('rpc_scanner_record_presence', {
+                      p_token_qr: athleteData.token_qr,
+                      p_pin: kioskPin || null,
+                      p_action: 'FORCE_ALLOW',
+                    });
+                    if (rpcErr || (!rpcRes?.success && rpcRes?.code !== '23505')) {
+                      throw new Error(rpcErr?.message || rpcRes?.error || 'Action refusée');
+                    }
                     invalidateAthletesCache();
                     invalidateDashboardCache();
                     if (soundEnabled) soundController.playSuccess();
@@ -665,8 +680,14 @@ export default function Scanner() {
               onClick={async () => {
                 try {
                   toast.loading("Déblocage d'accès en cours...", { id: 'unblock-scan' });
-                  await supabase.from('cartes_acces').update({ statut: 'ACTIVE' }).eq('athlete_id', athleteData.id);
-                  await supabase.from('presences').insert([{ athlete_id: athleteData.id }]);
+                  const { data: rpcRes, error: rpcErr } = await supabase.rpc('rpc_scanner_record_presence', {
+                    p_token_qr: athleteData.token_qr,
+                    p_pin: kioskPin || null,
+                    p_action: 'FORCE_ALLOW',
+                  });
+                  if (rpcErr || (!rpcRes?.success && rpcRes?.code !== '23505')) {
+                    throw new Error(rpcErr?.message || rpcRes?.error || 'Action refusée');
+                  }
                   invalidateAthletesCache();
                   invalidateDashboardCache();
                   if (soundEnabled) soundController.playSuccess();
