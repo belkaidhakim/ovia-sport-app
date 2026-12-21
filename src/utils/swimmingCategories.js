@@ -218,20 +218,37 @@ export const getSwimmingCategory = (dateOrAthlete, _explicitSexe = null) => {
 };
 
 /**
- * Détecte les fratries parmi une liste d'athlètes (même nom de famille ou même numéro de téléphone tuteur)
- * @param {Array} athletes 
- * @returns {Map<string, { familyId: string, count: number, members: Array, discountPercent: number }>}
+ * Détecte les fratries parmi une liste d'athlètes.
+ * Priorité anti-homonyme :
+ *  1) même `famille_id` explicite (prioritaire)
+ *  2) même numéro de téléphone parent/urgence (8 derniers chiffres normalisés)
+ *  3) même nom de famille UNIQUEMENT si aucun des athlètes n'a de téléphone divergent
+ * @param {Array} athletes
+ * @returns {Map<string, { familyKey: string, familyCount: number, siblingIndex: number, discountPercent: number, siblings: Array }>}
  */
 export const detectSiblingGroups = (athletes = []) => {
   const familyMap = new Map();
 
-  athletes.forEach(athlete => {
-    const nomClean = (athlete.nom || '').trim().toUpperCase();
-    const phoneClean = (athlete.contact_urgence || athlete.telephone_tuteur || athlete.telephone || '').replace(/\D/g, '');
-    
-    if (!nomClean && !phoneClean) return;
+  const normalizePhoneTail = (athlete) => {
+    const raw = (athlete?.contact_urgence || athlete?.telephone_tuteur || athlete?.telephone || '').replace(/\D/g, '');
+    return raw.length >= 8 ? raw.slice(-8) : '';
+  };
 
-    const key = nomClean ? `NOM_${nomClean}` : `TEL_${phoneClean}`;
+  athletes.forEach((athlete) => {
+    const familleId = athlete?.famille_id ? String(athlete.famille_id).trim() : '';
+    const phoneTail = normalizePhoneTail(athlete);
+    const nomClean = (athlete?.nom || '').trim().toUpperCase();
+
+    if (!familleId && !phoneTail && !nomClean) return;
+
+    let key = '';
+    if (familleId) {
+      key = `FAM_${familleId}`;
+    } else if (phoneTail) {
+      key = `TEL_${phoneTail}`;
+    } else {
+      key = `NOM_NOPHONE_${nomClean}`;
+    }
 
     if (!familyMap.has(key)) {
       familyMap.set(key, []);

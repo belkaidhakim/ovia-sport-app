@@ -15,11 +15,13 @@ import {
   EyeOff,
   Sparkles,
   MessageCircle,
-  QrCode
+  QrCode,
+  Download
 } from 'lucide-react';
 import { ROLE_LABELS, CLUB_NAME, DEFAULT_SOCIAL_LINKS } from '../config/constants';
 import { fetchClubWhatsAppNumber, saveClubWhatsAppNumber } from '../utils/whatsappHelper';
 import { fetchClubSocialLinks, saveClubSocialLinks } from '../utils/socialHelper';
+import { exportClubBackupJson } from '../utils/backupHelper';
 
 export default function AdminProfile() {
   const { user, role } = useAuth();
@@ -42,6 +44,26 @@ export default function AdminProfile() {
   const [clubFacebook, setClubFacebook] = useState(DEFAULT_SOCIAL_LINKS.facebook);
   const [clubInstagram, setClubInstagram] = useState(DEFAULT_SOCIAL_LINKS.instagram);
   const [savingClubSettings, setSavingClubSettings] = useState(false);
+  const [exportingBackup, setExportingBackup] = useState(false);
+
+  const handleExportBackup = async () => {
+    setExportingBackup(true);
+    const toastId = toast.loading('Préparation de la sauvegarde complète...');
+    try {
+      const { filename, totalRows, warnings } = await exportClubBackupJson();
+      toast.dismiss(toastId);
+      if (warnings.length > 0) {
+        toast.success(`Sauvegarde exportée (${totalRows} lignes, ${warnings.length} table(s) ignorée(s))`);
+      } else {
+        toast.success(`Sauvegarde ${filename} exportée (${totalRows} lignes) !`);
+      }
+    } catch (err) {
+      toast.dismiss(toastId);
+      toast.error('Erreur export sauvegarde : ' + (err?.message || 'inconnue'));
+    } finally {
+      setExportingBackup(false);
+    }
+  };
 
   useEffect(() => {
     if (!canManageClubSettings) return;
@@ -457,6 +479,31 @@ export default function AdminProfile() {
               </div>
             </form>
           </div>
+
+          {canManageScannerPin && (
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <Download className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    Sauvegarde Globale du Club (JSON)
+                  </h3>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 m-0">
+                  Exporte une copie de secours horodatée des athlètes, groupes, cotisations, dépenses, présences, assurances et paramètres (hors PIN &amp; mots de passe).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleExportBackup}
+                disabled={exportingBackup}
+                className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md transition cursor-pointer disabled:opacity-50"
+              >
+                <Download className="w-4 h-4" />
+                {exportingBackup ? 'Export...' : 'Télécharger le Backup'}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

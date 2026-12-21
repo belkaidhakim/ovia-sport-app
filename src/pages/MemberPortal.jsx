@@ -123,6 +123,22 @@ export default function MemberPortal() {
   const [clubWhatsapp, setClubWhatsapp] = useState(DEFAULT_CLUB_WHATSAPP);
   const [socialLinks, setSocialLinks] = useState(DEFAULT_SOCIAL_LINKS);
   const [parentWaMessage, setParentWaMessage] = useState('');
+  const [clubAnnonces, setClubAnnonces] = useState([]);
+
+  const fetchClubAnnonces = async (memberObj) => {
+    if (!memberObj?.token_qr || !memberObj?.date_naissance) return;
+    try {
+      const { data, error } = await supabase.rpc('rpc_member_get_annonces', {
+        p_token_qr: memberObj.token_qr,
+        p_date_naissance: String(memberObj.date_naissance).split('T')[0],
+      });
+      if (!error && Array.isArray(data)) {
+        setClubAnnonces(data);
+      }
+    } catch {
+      // Table/RPC v10 non encore déployée : conserve l'affichage par défaut
+    }
+  };
 
   useEffect(() => {
     fetchClubWhatsAppNumber()
@@ -139,6 +155,7 @@ export default function MemberPortal() {
       fetchAthleteData(session.id);
       loadPerformances(session.id);
       fetchPresences(session.id);
+      fetchClubAnnonces(session);
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -198,7 +215,9 @@ export default function MemberPortal() {
       if (Array.isArray(data) && data.length > 1) {
         const matchedSiblings = data.filter((a) => {
           if (a.id === athleteObj.id) return true;
-          if (athleteObj.famille_id && a.famille_id === athleteObj.famille_id) return true;
+          if (athleteObj.famille_id && a.famille_id) {
+            return a.famille_id === athleteObj.famille_id;
+          }
           const sibPhone = (a.contact_urgence || a.telephone_tuteur || a.telephone || '').replace(/\D/g, '');
           if (targetPhone && targetPhone.length >= 8 && sibPhone && sibPhone.length >= 8) {
             return sibPhone.slice(-8) === targetPhone.slice(-8);
@@ -403,7 +422,9 @@ export default function MemberPortal() {
       const { jsPDF } = await import('jspdf');
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
       const logoBase64 = await loadClubLogoBase64();
-      const receiptNumber = `OVS-REC-${cotis.id ? cotis.id.substring(0, 8).toUpperCase() : Date.now().toString().slice(-6)}`;
+      const receiptNumber =
+        cotis.numero_recu ||
+        `OVS-REC-${cotis.id ? cotis.id.substring(0, 8).toUpperCase() : Date.now().toString().slice(-6)}`;
       const datePaiementStr = cotis.date_paiement ? new Date(cotis.date_paiement).toLocaleDateString('fr-FR') : '-';
       const endDateStr = cotis.periode_couverte_fin ? new Date(cotis.periode_couverte_fin).toLocaleDateString('fr-FR') : '-';
       const athleteFullName = `${(session.nom || 'NOM').toUpperCase()} ${session.prenom || ''}`;
@@ -2024,45 +2045,95 @@ export default function MemberPortal() {
         {activeTab === 'club' && (
           <div className="space-y-5">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Annonce 1 */}
-              <div className="p-5 rounded-3xl bg-slate-900/80 border border-cyan-500/30">
-                <div className="flex items-start gap-3.5">
-                  <div className="p-2.5 bg-cyan-500 text-slate-950 rounded-2xl shadow-lg shadow-cyan-500/20 flex-shrink-0">
-                    <Waves size={22} />
+              {clubAnnonces.length > 0 ? (
+                clubAnnonces.map((ann) => {
+                  const isComp = ann.categorie === 'COMPETITION';
+                  const isClose = ann.categorie === 'FERMETURE' || ann.categorie === 'URGENT';
+                  const borderCls = isClose
+                    ? 'border-rose-500/40'
+                    : isComp
+                    ? 'border-amber-500/30'
+                    : 'border-cyan-500/30';
+                  const badgeCls = isClose
+                    ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+                    : isComp
+                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                    : 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30';
+                  const iconBoxCls = isClose
+                    ? 'bg-rose-500 text-white'
+                    : isComp
+                    ? 'bg-amber-500 text-slate-950'
+                    : 'bg-cyan-500 text-slate-950';
+                  return (
+                    <div key={ann.id} className={`p-5 rounded-3xl bg-slate-900/80 border ${borderCls}`}>
+                      <div className="flex items-start gap-3.5">
+                        <div className={`p-2.5 rounded-2xl shadow-lg flex-shrink-0 ${iconBoxCls}`}>
+                          {isComp ? <Award size={22} /> : <Waves size={22} />}
+                        </div>
+                        <div className="min-w-0">
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase border ${badgeCls}`}>
+                            {ann.est_epinglee ? '📌 ' : ''}
+                            {ann.categorie || 'INFO'}
+                          </span>
+                          <h3 className="text-sm sm:text-base font-extrabold text-white mt-1.5 mb-1">
+                            {ann.titre}
+                          </h3>
+                          <p className="text-xs text-slate-300 m-0 leading-relaxed whitespace-pre-line">
+                            {ann.contenu}
+                          </p>
+                          {ann.created_at && (
+                            <span className="text-[10px] text-slate-500 block mt-2">
+                              Publié le {new Date(ann.created_at).toLocaleDateString('fr-FR')}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <>
+                  {/* Annonce par défaut 1 */}
+                  <div className="p-5 rounded-3xl bg-slate-900/80 border border-cyan-500/30">
+                    <div className="flex items-start gap-3.5">
+                      <div className="p-2.5 bg-cyan-500 text-slate-950 rounded-2xl shadow-lg shadow-cyan-500/20 flex-shrink-0">
+                        <Waves size={22} />
+                      </div>
+                      <div>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                          Bassin · Pass Numérique
+                        </span>
+                        <h3 className="text-sm sm:text-base font-extrabold text-white mt-1.5 mb-1">
+                          Contrôle d&apos;accès instantané QR Pass
+                        </h3>
+                        <p className="text-xs text-slate-300 m-0 leading-relaxed">
+                          Touchez directement le QR Code sur votre Pass pour l&apos;agrandir en plein écran haute luminosité devant la borne d&apos;entrée.
+                        </p>
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                      Bassin · Pass Numérique
-                    </span>
-                    <h3 className="text-sm sm:text-base font-extrabold text-white mt-1.5 mb-1">
-                      Contrôle d&apos;accès instantané QR Pass
-                    </h3>
-                    <p className="text-xs text-slate-300 m-0 leading-relaxed">
-                      Touchez directement le QR Code sur votre Pass pour l&apos;agrandir en plein écran haute luminosité devant la borne d&apos;entrée.
-                    </p>
-                  </div>
-                </div>
-              </div>
 
-              {/* Annonce 2 */}
-              <div className="p-5 rounded-3xl bg-slate-900/80 border border-amber-500/30">
-                <div className="flex items-start gap-3.5">
-                  <div className="p-2.5 bg-amber-500 text-slate-950 rounded-2xl shadow-lg shadow-amber-500/20 flex-shrink-0">
-                    <Award size={22} />
+                  {/* Annonce par défaut 2 */}
+                  <div className="p-5 rounded-3xl bg-slate-900/80 border border-amber-500/30">
+                    <div className="flex items-start gap-3.5">
+                      <div className="p-2.5 bg-amber-500 text-slate-950 rounded-2xl shadow-lg shadow-amber-500/20 flex-shrink-0">
+                        <Award size={22} />
+                      </div>
+                      <div>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                          Compétition FAN
+                        </span>
+                        <h3 className="text-sm sm:text-base font-extrabold text-white mt-1.5 mb-1">
+                          Prochain Meeting &amp; Chronos
+                        </h3>
+                        <p className="text-xs text-slate-300 m-0 leading-relaxed">
+                          Suivez vos temps officiels (50m NL, Dos, Papillon) et vos records personnels en temps réel dans l&apos;onglet Chronos.
+                        </p>
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                      Compétition FAN
-                    </span>
-                    <h3 className="text-sm sm:text-base font-extrabold text-white mt-1.5 mb-1">
-                      Prochain Meeting &amp; Chronos
-                    </h3>
-                    <p className="text-xs text-slate-300 m-0 leading-relaxed">
-                      Suivez vos temps officiels (50m NL, Dos, Papillon) et vos records personnels en temps réel dans l&apos;onglet Chronos.
-                    </p>
-                  </div>
-                </div>
-              </div>
+                </>
+              )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

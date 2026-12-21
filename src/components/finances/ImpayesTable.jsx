@@ -33,10 +33,16 @@ export default function ImpayesTable({
               )
             : null;
           const tarif = cotisationAdhesion || 3000;
-          const retardDays = Math.max(
-            0,
-            Math.floor((new Date() - new Date(cotis.periode_couverte_fin)) / (1000 * 60 * 60 * 24))
-          );
+          const isNeverPaid = Boolean(cotis.isNeverPaid || !cotis.periode_couverte_fin);
+          const retardDays = isNeverPaid
+            ? null
+            : Math.max(
+                0,
+                Math.floor((new Date() - new Date(cotis.periode_couverte_fin)) / (1000 * 60 * 60 * 24))
+              );
+          const waText = isNeverPaid
+            ? `Bonjour ${cotis.athletes?.prenom}, aucun règlement n'a encore été enregistré pour votre cotisation Ovia Sport (${formatDA(tarif)}). Merci de régulariser la situation à la réception. Sportivement.`
+            : `Bonjour ${cotis.athletes?.prenom}, sauf erreur de notre part, votre cotisation Ovia Sport de ${formatDA(tarif)} a expiré le ${cotis.endDateStr}. Merci de régulariser la situation à la réception. Sportivement.`;
           return (
             <div
               key={`mob-imp-${cotis.id}`}
@@ -48,12 +54,12 @@ export default function ImpayesTable({
                     {athleteName}
                   </div>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {cotis.athletes?.groupes?.nom || cotis.athletes?.groupe || '-'} · Expiré le {cotis.endDateStr}
+                    {cotis.athletes?.groupes?.nom || cotis.athletes?.groupe || '-'} · {isNeverPaid ? 'Aucun paiement enregistré' : `Expiré le ${cotis.endDateStr}`}
                   </div>
                 </div>
                 <div className="text-right shrink-0">
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500/15 text-rose-500">
-                    +{retardDays}j retard
+                    {isNeverPaid ? 'Jamais payé' : `+${retardDays}j retard`}
                   </span>
                   <div className="text-xs font-extrabold text-rose-500 mt-0.5">
                     {formatDA(tarif)}
@@ -63,11 +69,7 @@ export default function ImpayesTable({
 
               {wpPhone && (
                 <a
-                  href={`https://wa.me/${wpPhone}?text=${encodeURIComponent(
-                    `Bonjour ${cotis.athletes?.prenom}, sauf erreur de notre part, votre cotisation Ovia Sport de ${formatDA(
-                      tarif
-                    )} a expiré le ${cotis.endDateStr}. Merci de régulariser la situation à la réception. Sportivement.`
-                  )}`}
+                  href={`https://wa.me/${wpPhone}?text=${encodeURIComponent(waText)}`}
                   target="_blank"
                   rel="noreferrer"
                   className="w-full py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 no-underline"
@@ -105,10 +107,16 @@ export default function ImpayesTable({
                 )
               : null;
             const tarif = cotisationAdhesion || 3000;
-            const retardDays = Math.max(
-              0,
-              Math.floor((new Date() - new Date(cotis.periode_couverte_fin)) / (1000 * 60 * 60 * 24))
-            );
+            const isNeverPaid = Boolean(cotis.isNeverPaid || !cotis.periode_couverte_fin);
+            const retardDays = isNeverPaid
+              ? null
+              : Math.max(
+                  0,
+                  Math.floor((new Date() - new Date(cotis.periode_couverte_fin)) / (1000 * 60 * 60 * 24))
+                );
+            const waText = isNeverPaid
+              ? `Bonjour ${cotis.athletes?.prenom}, aucun règlement n'a encore été enregistré pour votre cotisation Ovia Sport (${formatDA(tarif)}). Merci de régulariser la situation à la réception. Sportivement.`
+              : `Bonjour ${cotis.athletes?.prenom}, sauf erreur de notre part, votre cotisation Ovia Sport de ${formatDA(tarif)} a expiré le ${cotis.endDateStr}. Merci de régulariser la situation à la réception. Sportivement.`;
 
             return (
               <tr
@@ -125,15 +133,13 @@ export default function ImpayesTable({
                   <span className="text-[10px] text-red-400">Dû : {formatDA(tarif)}</span>
                 </td>
                 <td className="text-xs font-bold text-orange-500">{cotis.endDateStr}</td>
-                <td className="text-xs font-bold text-red-500">{retardDays} jour(s)</td>
+                <td className="text-xs font-bold text-red-500">
+                  {isNeverPaid ? 'À régulariser' : `${retardDays} jour(s)`}
+                </td>
                 <td style={{ textAlign: 'right' }}>
                   {wpPhone ? (
                     <a
-                      href={`https://wa.me/${wpPhone}?text=${encodeURIComponent(
-                        `Bonjour ${cotis.athletes?.prenom}, sauf erreur de notre part, votre cotisation Ovia Sport de ${formatDA(
-                          tarif
-                        )} a expiré le ${cotis.endDateStr}. Merci de régulariser la situation à la réception. Sportivement.`
-                      )}`}
+                      href={`https://wa.me/${wpPhone}?text=${encodeURIComponent(waText)}`}
                       target="_blank"
                       rel="noreferrer"
                     >

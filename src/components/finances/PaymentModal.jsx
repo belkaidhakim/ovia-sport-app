@@ -13,6 +13,7 @@ export default function PaymentModal({
   onSubmit,
   athletes,
   siblingMap,
+  forfaits = [],
   fraisInscription,
   cotisationAdhesion,
   totalAdhesion,
@@ -70,6 +71,41 @@ export default function PaymentModal({
         {/* Form en colonne flex : corps scrollable + pied de modale toujours visible */}
         <form onSubmit={onSubmit} className="flex flex-col flex-1 min-h-0">
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-4">
+            {/* Catalogue de Forfaits (v10 ERP) */}
+            {Array.isArray(forfaits) && forfaits.length > 0 && (
+              <Field label="Forfait / Formule (optionnel)">
+                <Select
+                  value={formData.forfait_id || ''}
+                  onChange={(e) => {
+                    const selected = forfaits.find((f) => String(f.id) === String(e.target.value));
+                    if (!selected) {
+                      setFormData((prev) => ({ ...prev, forfait_id: '' }));
+                      return;
+                    }
+                    const d = new Date();
+                    d.setDate(d.getDate() + (Number(selected.duree_jours) || 30));
+                    setFormData((prev) => ({
+                      ...prev,
+                      forfait_id: selected.id,
+                      montant_brut: Number(selected.montant) || 0,
+                      montant_paye: Number(selected.montant) || 0,
+                      remise_taux: 0,
+                      remise_motif: '',
+                      reste_a_payer: 0,
+                      periode_couverte_fin: toLocalDateKey(d),
+                    }));
+                  }}
+                >
+                  <option value="">Sélection libre (montant manuel)</option>
+                  {forfaits.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.nom} — {formatDA(f.montant)} ({f.duree_jours}j{f.quota_seances ? ` · ${f.quota_seances} séances` : ' · illimité'})
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+
             {/* Presets rapides de montant */}
             <div>
               <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-2">
@@ -124,7 +160,15 @@ export default function PaymentModal({
                   {discountRate > 0 && (
                     <button
                       type="button"
-                      onClick={() => setFormData((prev) => ({ ...prev, montant_paye: discountedCotis }))}
+                      onClick={() =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          montant_brut: cotisationAdhesion,
+                          remise_taux: discountRate,
+                          remise_motif: `Fratrie (${sib.siblingIndex}e enfant)`,
+                          montant_paye: discountedCotis,
+                        }))
+                      }
                       className="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white border-0 cursor-pointer transition"
                     >
                       Appliquer -{discountRate}% ({formatDA(discountedCotis)})
@@ -251,6 +295,33 @@ export default function PaymentModal({
                     +90 jours (Trimestre)
                   </button>
                 </div>
+              </Field>
+            </div>
+
+            {/* Type d'opération & Reste à payer (Acompte / Avoir) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Field label="Type d'opération">
+                <Select
+                  value={formData.type_operation || 'PAIEMENT'}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, type_operation: e.target.value }))}
+                >
+                  <option value="PAIEMENT">Paiement complet</option>
+                  <option value="ACOMPTE">Acompte / Partiel</option>
+                  <option value="AVOIR">Avoir / Remboursement</option>
+                </Select>
+              </Field>
+
+              <Field label="Reste à payer (DA)">
+                <Input
+                  type="number"
+                  min="0"
+                  step="any"
+                  inputMode="numeric"
+                  className="tabular-nums"
+                  value={formData.reste_a_payer ?? 0}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, reste_a_payer: e.target.value }))}
+                  placeholder="0"
+                />
               </Field>
             </div>
 

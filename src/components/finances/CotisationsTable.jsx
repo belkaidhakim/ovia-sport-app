@@ -72,8 +72,23 @@ export default function CotisationsTable({
                     {athleteName}
                   </div>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {cotis.numero_recu ? <span className="font-mono font-bold text-slate-600 dark:text-slate-300 mr-1.5">{cotis.numero_recu}</span> : null}
                     Payé le {new Date(cotis.date_paiement).toLocaleDateString('fr-FR')} · Jusqu'au {new Date(cotis.periode_couverte_fin).toLocaleDateString('fr-FR')}
                   </div>
+                  {(Number(cotis.remise_taux) > 0 || Number(cotis.reste_a_payer) > 0) && (
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {Number(cotis.remise_taux) > 0 && (
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
+                          -{Number(cotis.remise_taux)}% {cotis.remise_motif || 'Remise'}
+                        </span>
+                      )}
+                      {Number(cotis.reste_a_payer) > 0 && (
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-300">
+                          Reste : {formatDA(cotis.reste_a_payer)}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <div className="text-right shrink-0">
                   <div className="text-sm font-black text-emerald-600 dark:text-emerald-400">
@@ -157,10 +172,27 @@ export default function CotisationsTable({
             return (
               <tr key={cotis.id}>
                 <td className="text-xs text-muted">
-                  {new Date(cotis.date_paiement).toLocaleDateString('fr-FR')}
+                  <div>{new Date(cotis.date_paiement).toLocaleDateString('fr-FR')}</div>
+                  {cotis.numero_recu && (
+                    <div className="font-mono text-[10px] font-bold text-slate-600 dark:text-slate-400 mt-0.5">
+                      {cotis.numero_recu}
+                    </div>
+                  )}
                 </td>
                 <td className="font-semibold text-sm">{athleteName}</td>
-                <td className="font-bold text-emerald-500">{formatDA(cotis.montant_paye)}</td>
+                <td className="font-bold text-emerald-500">
+                  <div>{formatDA(cotis.montant_paye)}</div>
+                  {Number(cotis.remise_taux) > 0 && (
+                    <div className="text-[10px] font-bold text-indigo-500">
+                      -{Number(cotis.remise_taux)}% {cotis.remise_motif || ''}
+                    </div>
+                  )}
+                  {Number(cotis.reste_a_payer) > 0 && (
+                    <div className="text-[10px] font-bold text-rose-500">
+                      Reste : {formatDA(cotis.reste_a_payer)}
+                    </div>
+                  )}
+                </td>
                 <td>{getPaymentModeBadge(cotis.mode_paiement)}</td>
                 <td className="text-xs">
                   Jusqu'au {new Date(cotis.periode_couverte_fin).toLocaleDateString('fr-FR')}

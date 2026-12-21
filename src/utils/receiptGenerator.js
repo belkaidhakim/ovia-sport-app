@@ -20,9 +20,11 @@ export async function generatePDFReceipt(cotisation, autoDownload = false) {
 
     const { jsPDF } = await import('jspdf');
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    const receiptNumber = `OVS-REC-${
-      cotisation.id ? cotisation.id.substring(0, 8).toUpperCase() : Date.now().toString().slice(-6)
-    }`;
+    const receiptNumber =
+      cotisation.numero_recu ||
+      `OVS-REC-${
+        cotisation.id ? cotisation.id.substring(0, 8).toUpperCase() : Date.now().toString().slice(-6)
+      }`;
     const datePaiementStr = new Date(cotisation.date_paiement).toLocaleDateString('fr-FR');
     const endDateStr = new Date(cotisation.periode_couverte_fin).toLocaleDateString('fr-FR');
     const athleteFullName = `${(cotisation.athletes?.nom || 'NOM').toUpperCase()} ${
@@ -88,8 +90,28 @@ export async function generatePDFReceipt(cotisation, autoDownload = false) {
     doc.setTextColor(100, 116, 139);
     doc.text('Statut :', 18, 104);
     doc.setFont('helvetica', 'bold');
-    doc.setTextColor(5, 150, 105);
-    doc.text('PAYÉ', 60, 104);
+    const isPartial = Number(cotisation.reste_a_payer) > 0 || cotisation.type_operation === 'ACOMPTE';
+    doc.setTextColor(isPartial ? 217 : 5, isPartial ? 119 : 150, isPartial ? 6 : 105);
+    doc.text(isPartial ? 'ACOMPTE' : (cotisation.type_operation === 'AVOIR' ? 'AVOIR' : 'PAYÉ'), 60, 104);
+    doc.setFont('helvetica', 'normal');
+
+    let nextY = 112;
+    if (Number(cotisation.remise_taux) > 0) {
+      doc.setTextColor(100, 116, 139);
+      doc.text('Remise appliquée :', 18, nextY);
+      doc.setTextColor(79, 70, 229);
+      const brutTxt = cotisation.montant_brut ? ` (sur ${formatDA(cotisation.montant_brut)})` : '';
+      doc.text(`-${Number(cotisation.remise_taux)}%${brutTxt}${cotisation.remise_motif ? ` — ${cotisation.remise_motif}` : ''}`, 60, nextY);
+      nextY += 8;
+    }
+    if (Number(cotisation.reste_a_payer) > 0) {
+      doc.setTextColor(100, 116, 139);
+      doc.text('Reste à payer :', 18, nextY);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(225, 29, 72);
+      doc.text(formatDA(cotisation.reste_a_payer), 60, nextY);
+      doc.setFont('helvetica', 'normal');
+    }
 
     // Tampon officiel PAYÉ
     drawPaidStamp(doc, { x: 138, y: 72, width: 54, height: 27, dateStr: datePaiementStr });

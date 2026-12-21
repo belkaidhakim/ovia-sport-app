@@ -159,9 +159,86 @@ export default function FinancialDashboard() {
     d.setDate(d.getDate() + 30);
     return d.toISOString().split('T')[0];
   };
-  const initialFormState = { athlete_id: '', montant_paye: '', mode_paiement: 'Espèces', periode_couverte_fin: getDefaultFinDate() };
+  const initialFormState = {
+    athlete_id: '',
+    forfait_id: '',
+    montant_brut: '',
+    remise_taux: 0,
+    remise_motif: '',
+    montant_paye: '',
+    reste_a_payer: 0,
+    type_operation: 'PAIEMENT',
+    mode_paiement: 'Espèces',
+    periode_couverte_fin: getDefaultFinDate(),
+  };
   const [formData, setFormData] = useState(initialFormState);
   const [resetQuotaOnPay, setResetQuotaOnPay] = useState(true);
+  const [forfaits, setForfaits] = useState([]);
+  const [fondCaisse, setFondCaisse] = useState('0');
+  const [especesComptes, setEspecesComptes] = useState('');
+  const [clotureNotes, setClotureNotes] = useState('');
+  const [savingCloture, setSavingCloture] = useState(false);
+
+  const loadForfaits = useCallback(async () => {
+    try {
+      const { data, error } = await supabase
+        .from('forfaits')
+        .select('*')
+        .eq('est_actif', true)
+        .order('ordre', { ascending: true });
+      if (!error && Array.isArray(data)) {
+        setForfaits(data);
+      }
+    } catch {
+      // Table forfaits pas encore créée (SQL v10)
+    }
+  }, []);
+
+  const handleSaveCloture = async () => {
+    const fond = Number(fondCaisse) || 0;
+    const cashIn = Number(dailyCashSummary.byMode?.Espèces || 0);
+    const theorique = fond + cashIn - Number(dailyCashSummary.totalOut || 0);
+    const compte = especesComptes === '' ? theorique : Number(especesComptes) || 0;
+    const ecart = compte - theorique;
+
+    setSavingCloture(true);
+    try {
+      const { error } = await supabase.from('clotures_caisse').insert([{
+        date_cloture: dailyCashSummary.todayKey,
+        fond_caisse: fond,
+        total_theorique: theorique,
+        total_especes_compte: compte,
+        ecart,
+        notes: clotureNotes.trim() || null,
+        valide_par: user?.id || null,
+        valide_par_email: user?.email || 'Staff Club',
+      }]);
+      if (error) {
+        if (error.code === '42P01' || error.code === 'PGRST205') {
+          toast.error('Exécutez le script SQL v10 dans Supabase pour activer la clôture figée.');
+          return;
+        }
+        throw error;
+      }
+      await logFinancialAudit({
+        userId: user?.id,
+        userEmail: user?.email,
+        action: 'CLOTURE_CAISSE',
+        entityId: dailyCashSummary.todayKey,
+        entityLabel: `Clôture du ${dailyCashSummary.todayKey}`,
+        amount: compte,
+        paymentMode: 'Espèces',
+        details: { fond_caisse: fond, total_theorique: theorique, ecart, notes: clotureNotes.trim() || null },
+      });
+      loadAuditLogs();
+      setClotureNotes('');
+      toast.success(`Clôture de caisse enregistrée (écart : ${ecart >= 0 ? '+' : ''}${ecart.toLocaleString('fr-FR')} DA) !`);
+    } catch (err) {
+      toast.error('Erreur clôture : ' + (err?.message || 'inconnue'));
+    } finally {
+      setSavingCloture(false);
+    }
+  };
   
   const [showDepenseForm, setShowDepenseForm] = useState(false);
   const [editingDepenseId, setEditingDepenseId] = useState(null);
@@ -185,8 +262,31 @@ export default function FinancialDashboard() {
       const targetAth = athletes.find(a => String(a.id) === String(formData.athlete_id));
       const athLabel = targetAth ? `${targetAth.nom} ${targetAth.prenom}` : 'Athlète';
 
+      const cleanPayload = {
+        athlete_id: formData.athlete_id,
+        montant_paye: Number(formData.montant_paye) || 0,
+        mode_paiement: formData.mode_paiement || 'Espèces',
+        periode_couverte_fin: formData.periode_couverte_fin,
+        ...(formData.forfait_id ? { forfait_id: formData.forfait_id } : {}),
+        montant_brut: formData.montant_brut !== '' ? Number(formData.montant_brut) : Number(formData.montant_paye) || 0,
+        remise_taux: Number(formData.remise_taux) || 0,
+        remise_motif: formData.remise_motif || null,
+        reste_a_payer: Number(formData.reste_a_payer) || 0,
+        type_operation: formData.type_operation || 'PAIEMENT',
+      };
+
       if (editingPaymentId) {
-        const { error } = await supabase.from('cotisations').update(formData).eq('id', editingPaymentId);
+        let { error } = await supabase.from('cotisations').update(cleanPayload).eq('id', editingPaymentId);
+        if (error && (error.code === 'PGRST204' || error.code === '42703' || error.message?.includes('column'))) {
+          const legacyUpdate = {
+            athlete_id: cleanPayload.athlete_id,
+            montant_paye: cleanPayload.montant_paye,
+            mode_paiement: cleanPayload.mode_paiement,
+            periode_couverte_fin: cleanPayload.periode_couverte_fin,
+          };
+          const retry = await supabase.from('cotisations').update(legacyUpdate).eq('id', editingPaymentId);
+          error = retry.error;
+        }
         if (error) throw error;
         toast.success('Paiement modifié avec succès !');
         await logFinancialAudit({
@@ -195,21 +295,24 @@ export default function FinancialDashboard() {
           action: 'MODIFICATION_ENCAISSEMENT',
           entityId: editingPaymentId,
           entityLabel: athLabel,
-          amount: formData.montant_paye,
-          paymentMode: formData.mode_paiement
+          amount: cleanPayload.montant_paye,
+          paymentMode: cleanPayload.mode_paiement
         });
         await fetchCotisations();
         emitAthletesUpdated();
       } else {
-        await addCotisation(formData, { resetQuota: resetQuotaOnPay });
+        await addCotisation(cleanPayload, { resetQuota: resetQuotaOnPay });
         await logFinancialAudit({
           userId: user?.id,
           userEmail: user?.email,
           action: 'NOUVEL_ENCAISSEMENT',
-          entityId: formData.athlete_id,
+          entityId: cleanPayload.athlete_id,
           entityLabel: athLabel,
-          amount: formData.montant_paye,
-          paymentMode: formData.mode_paiement
+          amount: cleanPayload.montant_paye,
+          paymentMode: cleanPayload.mode_paiement,
+          details: cleanPayload.remise_taux > 0
+            ? { remise_taux: cleanPayload.remise_taux, remise_motif: cleanPayload.remise_motif, montant_brut: cleanPayload.montant_brut }
+            : {}
         });
       }
       loadAuditLogs();
@@ -319,7 +422,8 @@ export default function FinancialDashboard() {
     fetchCotisations();
     fetchDepenses();
     fetchAthletes();
-  }, [fetchCotisations, fetchDepenses, fetchAthletes]);
+    loadForfaits();
+  }, [fetchCotisations, fetchDepenses, fetchAthletes, loadForfaits]);
 
   useEffect(() => {
     if (showPaymentForm && athletes.length === 0) {
@@ -412,19 +516,40 @@ export default function FinancialDashboard() {
     });
 
     const list = [];
+    const paidAthleteIds = new Set();
     lastCotisMap.forEach((c) => {
+      paidAthleteIds.add(String(c.athlete_id));
       if (!isDateCoveredToday(c.periode_couverte_fin)) {
         const athlete = athletes.find(a => a.id === c.athlete_id);
         if (athlete) {
-          list.push({ 
-            ...c, 
-            athletes: athlete, 
-            endDateStr: new Date(c.periode_couverte_fin).toLocaleDateString('fr-FR') 
+          list.push({
+            ...c,
+            athletes: athlete,
+            isNeverPaid: false,
+            endDateStr: new Date(c.periode_couverte_fin).toLocaleDateString('fr-FR')
           });
         }
       }
     });
-    return list.sort((a,b) => new Date(a.periode_couverte_fin) - new Date(b.periode_couverte_fin));
+    // Inclure également les adhérents actifs n'ayant JAMAIS enregistré de cotisation
+    athletes.forEach((athlete) => {
+      if (!paidAthleteIds.has(String(athlete.id))) {
+        list.push({
+          id: `never-${athlete.id}`,
+          athlete_id: athlete.id,
+          athletes: athlete,
+          periode_couverte_fin: null,
+          isNeverPaid: true,
+          endDateStr: 'Jamais payé',
+        });
+      }
+    });
+    return list.sort((a, b) => {
+      if (a.isNeverPaid && !b.isNeverPaid) return -1;
+      if (!a.isNeverPaid && b.isNeverPaid) return 1;
+      if (a.isNeverPaid && b.isNeverPaid) return (a.athletes?.nom || '').localeCompare(b.athletes?.nom || '');
+      return new Date(a.periode_couverte_fin) - new Date(b.periode_couverte_fin);
+    });
   }, [cotisations, athletes]);
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -633,7 +758,7 @@ export default function FinancialDashboard() {
                 </div>
 
                 {Object.keys(dailyCashSummary.byMode).length > 0 && (
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2 mb-4">
                     {Object.entries(dailyCashSummary.byMode).map(([mode, val]) => (
                       <span key={mode} className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200">
                         {mode} : <span className="text-emerald-600 dark:text-emerald-400">{val.toLocaleString('fr-FR')} DA</span>
@@ -641,6 +766,57 @@ export default function FinancialDashboard() {
                     ))}
                   </div>
                 )}
+
+                {/* Formulaire de Clôture Figée (SQL v10) */}
+                <div className="pt-4 border-t border-sky-500/20 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                      Fond de caisse (DA)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={fondCaisse}
+                      onChange={(e) => setFondCaisse(e.target.value)}
+                      className="form-input w-full text-xs tabular-nums"
+                      placeholder="0"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                      Espèces comptées (DA)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={especesComptes}
+                      onChange={(e) => setEspecesComptes(e.target.value)}
+                      className="form-input w-full text-xs tabular-nums"
+                      placeholder={String((Number(fondCaisse) || 0) + Number(dailyCashSummary.byMode?.Espèces || 0) - Number(dailyCashSummary.totalOut || 0))}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                      Remarque / Écart
+                    </label>
+                    <input
+                      type="text"
+                      value={clotureNotes}
+                      onChange={(e) => setClotureNotes(e.target.value)}
+                      className="form-input w-full text-xs"
+                      placeholder="Ex: Caisse conforme"
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    onClick={handleSaveCloture}
+                    disabled={savingCloture}
+                    className="w-full min-h-[42px]"
+                  >
+                    {savingCloture ? 'Validation...' : 'Figer la clôture'}
+                  </Button>
+                </div>
               </div>
 
               {/* Journal d'Audit Immuable */}
@@ -733,6 +909,7 @@ export default function FinancialDashboard() {
         onSubmit={handlePaymentSubmit}
         athletes={athletes}
         siblingMap={siblingMap}
+        forfaits={forfaits}
         fraisInscription={fraisInscription}
         cotisationAdhesion={cotisationAdhesion}
         totalAdhesion={totalAdhesion}
