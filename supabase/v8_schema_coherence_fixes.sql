@@ -86,6 +86,23 @@ BEGIN
   END IF;
 END $$;
 
+-- Nettoyage des doublons journaliers existants (conserve le premier scan de la journée)
+DELETE FROM public.presences p
+USING (
+  SELECT id
+  FROM (
+    SELECT
+      id,
+      ROW_NUMBER() OVER (
+        PARTITION BY athlete_id, ((date_scan AT TIME ZONE 'UTC')::DATE)
+        ORDER BY date_scan ASC, id ASC
+      ) AS rn
+    FROM public.presences
+  ) ranked
+  WHERE ranked.rn > 1
+) dupes
+WHERE p.id = dupes.id;
+
 -- Contrainte anti-doublon journalier IMMUTABLE sur presences (remplace date_scan::DATE invalide)
 DROP INDEX IF EXISTS public.unique_presence_per_day;
 CREATE UNIQUE INDEX IF NOT EXISTS unique_presence_per_day
