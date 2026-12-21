@@ -228,6 +228,99 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.rpc_member_upload_document(UUID, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.rpc_member_upload_document(UUID, TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
 
+-- ------------------------------------------------------------------------------
+-- 5b. rpc_member_portal_login : inclut les 4 pièces du dossier (évite "MANQUANT"
+--     après actualisation si l'instance avait encore la version v3 sans pièces).
+-- ------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.rpc_member_portal_login(
+  p_identifiant TEXT,
+  p_date_naissance DATE
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_query TEXT := LOWER(TRIM(COALESCE(p_identifiant, '')));
+  v_digits TEXT := REGEXP_REPLACE(v_query, '\D', '', 'g');
+  v_athlete RECORD;
+  v_cotisations JSONB;
+  v_cartes JSONB;
+  v_groupe JSONB;
+BEGIN
+  IF v_query = '' OR p_date_naissance IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  SELECT a.*
+  INTO v_athlete
+  FROM public.athletes a
+  WHERE a.date_naissance = p_date_naissance
+    AND COALESCE(a.est_actif, true) = true
+    AND (
+      LOWER(TRIM(COALESCE(a.token_qr, ''))) = v_query
+      OR LOWER(TRIM(COALESCE(a.nom, ''))) = v_query
+      OR LOWER(TRIM(COALESCE(a.prenom, ''))) = v_query
+      OR LOWER(TRIM(COALESCE(a.nom, '') || ' ' || COALESCE(a.prenom, ''))) = v_query
+      OR LOWER(TRIM(COALESCE(a.prenom, '') || ' ' || COALESCE(a.nom, ''))) = v_query
+      OR (
+        LENGTH(v_digits) >= 8 AND (
+          REGEXP_REPLACE(COALESCE(a.telephone, ''), '\D', '', 'g') LIKE '%' || v_digits || '%'
+          OR v_digits LIKE '%' || NULLIF(REGEXP_REPLACE(COALESCE(a.telephone, ''), '\D', '', 'g'), '') || '%'
+        )
+      )
+    )
+  LIMIT 1;
+
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+
+  SELECT COALESCE(jsonb_agg(to_jsonb(c) ORDER BY c.date_paiement DESC), '[]'::jsonb)
+  INTO v_cotisations
+  FROM public.cotisations c
+  WHERE c.athlete_id = v_athlete.id;
+
+  SELECT COALESCE(jsonb_agg(to_jsonb(ca)), '[]'::jsonb)
+  INTO v_cartes
+  FROM public.cartes_acces ca
+  WHERE ca.athlete_id = v_athlete.id;
+
+  SELECT to_jsonb(g)
+  INTO v_groupe
+  FROM public.groupes g
+  WHERE g.id = v_athlete.groupe_id;
+
+  RETURN jsonb_build_object(
+    'id', v_athlete.id,
+    'nom', v_athlete.nom,
+    'prenom', v_athlete.prenom,
+    'date_naissance', v_athlete.date_naissance,
+    'lieu_naissance', v_athlete.lieu_naissance,
+    'sexe', v_athlete.sexe,
+    'telephone', v_athlete.telephone,
+    'photo', v_athlete.photo,
+    'certificat_medical', v_athlete.certificat_medical,
+    'extrait_naissance', v_athlete.extrait_naissance,
+    'autorisation_parentale', v_athlete.autorisation_parentale,
+    'documents_updated_at', v_athlete.documents_updated_at,
+    'token_qr', v_athlete.token_qr,
+    'groupe', v_athlete.groupe,
+    'groupe_id', v_athlete.groupe_id,
+    'est_actif', v_athlete.est_actif,
+    'certificat_medical_valide', v_athlete.certificat_medical_valide,
+    'date_inscription', v_athlete.date_inscription,
+    'cotisations', v_cotisations,
+    'cartes_acces', v_cartes,
+    'groupes', v_groupe
+  );
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.rpc_member_portal_login(TEXT, DATE) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.rpc_member_portal_login(TEXT, DATE) TO anon, authenticated;
+
 -- Rechargement immédiat du cache schéma PostgREST
 NOTIFY pgrst, 'reload schema';
 

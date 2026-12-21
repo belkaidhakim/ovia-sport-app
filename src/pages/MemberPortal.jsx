@@ -254,8 +254,18 @@ export default function MemberPortal() {
       });
 
       if (!error && rpcData) {
-        setSession(rpcData);
-        persistMemberSession(rpcData);
+        setSession((prev) => {
+          const base = prev && prev.id === rpcData.id ? prev : (targetMember || {});
+          const merged = { ...base, ...rpcData };
+          // Protège les pièces si une ancienne RPC (v3) omet les colonnes documents
+          ['photo', 'certificat_medical', 'extrait_naissance', 'autorisation_parentale', 'documents_updated_at'].forEach((k) => {
+            if (!(k in rpcData) && base[k]) {
+              merged[k] = base[k];
+            }
+          });
+          persistMemberSession(merged);
+          return merged;
+        });
       } else if (error && error.code === 'PGRST116') {
         handleLogout();
       }
