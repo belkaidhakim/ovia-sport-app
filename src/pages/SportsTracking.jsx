@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Timer, Trophy, Users, Award, CheckCircle2, Waves, Search, ArrowUpRight, History, Calendar
 } from 'lucide-react';
-import { Card, Button, Badge, Skeleton, PageHeader } from '../components/ui';
+import { Card, Button, Badge, Skeleton, PageHeader, Tabs, Input, Select, EmptyState } from '../components/ui';
 import PoolsideCoachMode from '../components/sports/PoolsideCoachMode';
 import { useAthletes } from '../hooks/useAthletes';
 import { useGroupes } from '../hooks/useGroupes';
@@ -242,112 +242,58 @@ export default function SportsTracking() {
         title="Performances & Chronos"
         subtitle="Suivi chronométrique synchronisé dans le Cloud, feuilles de match collectives et passage de paliers FANA."
         actions={
-          <Badge status="ACTIVE" style={{ fontSize: '0.8rem', padding: '6px 12px' }}>
-            <Waves size={14} style={{ marginRight: '6px' }} /> Saison Sportive Active
+          <Badge status="ACTIVE" dot className="px-3 py-1.5 text-xs">
+            <Waves size={14} /> Saison Sportive Active
           </Badge>
         }
       />
 
       {/* STATS RAPIDES */}
       <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5 shadow-xs">
-          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-aqua-50 dark:bg-aqua-500/12 text-aqua-600 dark:text-aqua-400 flex items-center justify-center shrink-0">
             <Timer className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-tight">{allPerformances.length}</div>
+            <div className="font-display text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-tight tabular-nums">{allPerformances.length}</div>
             <div className="text-[10px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 leading-tight">Chronos officiels</div>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5 shadow-xs">
-          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-emerald-50 dark:bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
             <Trophy className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-lg sm:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 leading-tight">{personalBests.length}</div>
+            <div className="font-display text-lg sm:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 leading-tight tabular-nums">{personalBests.length}</div>
             <div className="text-[10px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 leading-tight">Records (PB)</div>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5 shadow-xs">
-          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-amber-50 dark:bg-amber-500/12 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
             <Award className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-lg sm:text-2xl font-extrabold text-amber-600 dark:text-amber-400 leading-tight">{groupes.length}</div>
+            <div className="font-display text-lg sm:text-2xl font-extrabold text-amber-600 dark:text-amber-400 leading-tight tabular-nums">{groupes.length}</div>
             <div className="text-[10px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 leading-tight">Paliers &amp; Groupes</div>
           </div>
         </div>
       </div>
 
       {/* SYSTÈME D'ONGLETS DU MODULE SPORTIF */}
-      <div className="flex items-center gap-2 mb-6 border-b border-[var(--border-color)] pb-3 overflow-x-auto scrollbar-none">
-        <button
-          onClick={() => setActiveTab('coach_bassin')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-            activeTab === 'coach_bassin'
-              ? 'bg-emerald-600 text-white shadow-md'
-              : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20'
-          }`}
-          style={{ border: 'none' }}
-        >
-          <Waves size={16} />
-          <span>Mode Coach Bassin</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('feuille_match')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-            activeTab === 'feuille_match'
-              ? 'bg-[var(--accent-primary)] text-white shadow-md'
-              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--table-row-hover)]'
-          }`}
-          style={{ border: 'none' }}
-        >
-          <Timer size={16} />
-          <span>Feuille de Match</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('records')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-            activeTab === 'records'
-              ? 'bg-[var(--accent-primary)] text-white shadow-md'
-              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--table-row-hover)]'
-          }`}
-          style={{ border: 'none' }}
-        >
-          <Trophy size={16} />
-          <span>Palmarès &amp; Records</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('historique')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-            activeTab === 'historique'
-              ? 'bg-[var(--accent-primary)] text-white shadow-md'
-              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--table-row-hover)]'
-          }`}
-          style={{ border: 'none' }}
-        >
-          <History size={16} />
-          <span>Historique ({allPerformances.length})</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('niveaux')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-            activeTab === 'niveaux'
-              ? 'bg-[var(--accent-primary)] text-white shadow-md'
-              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--table-row-hover)]'
-          }`}
-          style={{ border: 'none' }}
-        >
-          <Award size={16} />
-          <span>Paliers &amp; Niveaux</span>
-        </button>
-      </div>
+      <Tabs
+        activeId={activeTab}
+        onChange={setActiveTab}
+        className="w-full sm:w-auto"
+        items={[
+          { id: 'coach_bassin', label: 'Mode Coach Bassin', icon: Waves },
+          { id: 'feuille_match', label: 'Feuille de Match', icon: Timer },
+          { id: 'records', label: 'Palmarès & Records', icon: Trophy },
+          { id: 'historique', label: 'Historique', icon: History, count: allPerformances.length },
+          { id: 'niveaux', label: 'Paliers & Niveaux', icon: Award },
+        ]}
+      />
 
       {/* CONTENU ONGLET 0 : MODE COACH BORD DE BASSIN (APPEL TACTILE & CHRONO LIVE) */}
       {activeTab === 'coach_bassin' && (
@@ -362,65 +308,64 @@ export default function SportsTracking() {
 
       {/* CONTENU ONGLET 1 : FEUILLE DE MATCH COLLECTIVE */}
       {activeTab === 'feuille_match' && (
-        <Card noPadding>
+        <Card noPadding className="overflow-hidden">
           {/* BARRE DE PARAMÉTRAGE DU TEST */}
-          <div className="p-3.5 sm:p-4 flex flex-col lg:flex-row gap-3 lg:items-end justify-between" style={{ borderBottom: '1px solid var(--border-color)', backgroundColor: 'var(--bg-tertiary)' }}>
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 w-full lg:w-auto">
+          <div className="p-4 flex flex-col lg:flex-row gap-3 lg:items-end justify-between border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-end gap-2.5 sm:gap-3 w-full lg:w-auto">
               <div className="min-w-0">
-                <label className="text-[11px] font-bold text-muted uppercase block mb-1">Groupe / Équipe</label>
-                <select 
-                  className="form-select w-full sm:w-auto"
+                <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">Groupe / Équipe</label>
+                <Select
+                  className="w-full sm:w-auto min-w-[160px] min-h-[40px]"
                   value={selectedGroupId}
                   onChange={(e) => setSelectedGroupId(e.target.value)}
                 >
                   {groupes.map(g => (
                     <option key={g.id} value={g.id}>{g.nom}</option>
                   ))}
-                </select>
+                </Select>
               </div>
 
               <div className="min-w-0">
-                <label className="text-[11px] font-bold text-muted uppercase block mb-1">Épreuve de Natation</label>
-                <select 
-                  className="form-select w-full sm:w-auto"
+                <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">Épreuve</label>
+                <Select
+                  className="w-full sm:w-auto min-w-[170px] min-h-[40px]"
                   value={selectedEventId}
                   onChange={(e) => setSelectedEventId(e.target.value)}
                 >
                   {SWIMMING_EVENTS.map(ev => (
                     <option key={ev.id} value={ev.id}>{ev.label}</option>
                   ))}
-                </select>
+                </Select>
               </div>
 
               <div className="min-w-0">
-                <label className="text-[11px] font-bold text-muted uppercase block mb-1">Bassin</label>
-                <select 
-                  className="form-select w-full sm:w-auto"
+                <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">Bassin</label>
+                <Select
+                  className="w-full sm:w-auto min-w-[96px] min-h-[40px]"
                   value={bassin}
                   onChange={(e) => setBassin(e.target.value)}
                 >
                   <option value="25m">25m</option>
                   <option value="50m">50m</option>
-                </select>
+                </Select>
               </div>
 
               <div className="min-w-0">
-                <label className="text-[11px] font-bold text-muted uppercase block mb-1">Date du test</label>
-                <input 
-                  type="date" 
-                  className="form-input w-full sm:w-auto"
+                <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">Date du test</label>
+                <Input
+                  type="date"
+                  className="w-full sm:w-auto min-h-[40px] tabular-nums"
                   value={testDate}
                   onChange={(e) => setTestDate(e.target.value)}
                 />
               </div>
             </div>
 
-            <Button 
+            <Button
               variant="primary"
               onClick={handleSaveBatch}
               disabled={savingBatch || groupAthletes.length === 0}
-              className="w-full lg:w-auto justify-center"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              className="w-full lg:w-auto"
             >
               <CheckCircle2 size={16} /> Enregistrer la feuille de match
             </Button>
@@ -429,82 +374,77 @@ export default function SportsTracking() {
           {/* TABLEAU FEUILLE DE MATCH */}
           {loadingAthletes ? (
             <div className="p-6 flex flex-col gap-3">
-              <Skeleton height="40px" />
-              <Skeleton height="40px" />
+              <Skeleton height="44px" />
+              <Skeleton height="44px" />
             </div>
           ) : groupAthletes.length === 0 ? (
-            <div className="p-12 text-center text-muted">
-              <Users size={32} className="mx-auto mb-2 opacity-30" />
-              Aucun athlète dans ce groupe pour le moment.
+            <div className="p-6">
+              <EmptyState
+                icon={Users}
+                title="Aucun athlète dans ce groupe"
+                description="Sélectionnez un autre groupe ou affectez des nageurs pour saisir les chronos."
+              />
             </div>
           ) : (
-            <div className="table-responsive">
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left min-w-[760px]">
                 <thead>
-                  <tr style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                    <th style={{ padding: '0.85rem 1rem' }}>Nageur</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Catégorie</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Record Actuel (PB)</th>
-                    <th style={{ padding: '0.85rem 1rem', width: '220px' }}>Chrono du Jour (ex: 32.45)</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Notes / Ressenti</th>
-                    <th style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>Historique</th>
+                  <tr className="bg-slate-50/80 dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th className="py-3 px-4">Nageur</th>
+                    <th className="py-3 px-4">Catégorie</th>
+                    <th className="py-3 px-4">Record Actuel (PB)</th>
+                    <th className="py-3 px-4 w-[210px]">Chrono du Jour</th>
+                    <th className="py-3 px-4">Notes / Ressenti</th>
+                    <th className="py-3 px-4 text-right">Historique</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
                   {groupAthletes.map(athlete => {
                     const swimCat = getSwimmingCategory(athlete);
-                    
-                    // Trouver le PB existant sur l'épreuve
                     const pbKey = `${athlete.id}_${selectedEventId}_${bassin}`;
                     const currentPB = personalBests.find(pb => `${pb.athlete.id}_${pb.event_id}_${pb.bassin || '25m'}` === pbKey);
 
                     return (
-                      <tr key={athlete.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                        <td style={{ padding: '0.85rem 1rem' }}>
-                          <strong style={{ color: 'var(--text-primary)' }}>{athlete.nom} {athlete.prenom}</strong>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{athlete.sexe || '-'}</div>
+                      <tr key={athlete.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
+                        <td className="py-3 px-4">
+                          <div className="text-sm font-semibold text-slate-900 dark:text-white">{athlete.nom} {athlete.prenom}</div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">{athlete.sexe || '-'}</div>
                         </td>
 
-                        <td style={{ padding: '0.85rem 1rem' }}>
-                          <span style={{ 
-                            padding: '2px 8px', 
-                            borderRadius: '6px', 
-                            backgroundColor: swimCat.badgeBg, 
-                            color: swimCat.color, 
-                            fontSize: '0.72rem', 
-                            fontWeight: 700 
-                          }}>
+                        <td className="py-3 px-4">
+                          <span
+                            className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold"
+                            style={{ backgroundColor: swimCat.badgeBg, color: swimCat.color }}
+                          >
                             {swimCat.label}
                           </span>
                         </td>
 
-                        <td style={{ padding: '0.85rem 1rem' }}>
+                        <td className="py-3 px-4">
                           {currentPB ? (
-                            <span style={{ fontWeight: 800, color: '#10b981', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <span className="font-bold text-sm text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1 tabular-nums">
                               <Trophy size={13} /> {currentPB.time_str || currentPB.chrono_str || formatSecondsToChrono(currentPB.seconds)}
                             </span>
                           ) : (
-                            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>Premier test</span>
+                            <span className="text-xs text-slate-400 dark:text-slate-500 italic">Premier test</span>
                           )}
                         </td>
 
-                        <td style={{ padding: '0.85rem 1rem' }}>
-                          <input 
-                            type="text" 
-                            placeholder="ex: 00:32.45" 
-                            className="form-input"
-                            style={{ fontFamily: 'monospace', fontWeight: 700, width: '100%', maxWidth: '170px' }}
+                        <td className="py-3 px-4">
+                          <Input
+                            type="text"
+                            placeholder="ex: 00:32.45"
+                            className="font-mono font-bold tabular-nums min-h-[38px] max-w-[170px]"
                             value={batchTimes[athlete.id]?.timeStr || ''}
                             onChange={(e) => handleTimeChange(athlete.id, e.target.value)}
                           />
                         </td>
 
-                        <td style={{ padding: '0.85rem 1rem' }}>
-                          <input 
-                            type="text" 
-                            placeholder="Fréquence, virage..." 
-                            className="form-input text-xs"
-                            style={{ width: '100%', maxWidth: '220px' }}
+                        <td className="py-3 px-4">
+                          <Input
+                            type="text"
+                            placeholder="Fréquence, virage..."
+                            className="text-xs min-h-[38px] max-w-[220px]"
                             value={batchTimes[athlete.id]?.notes || ''}
                             onChange={(e) => setBatchTimes(prev => ({
                               ...prev,
@@ -513,11 +453,12 @@ export default function SportsTracking() {
                           />
                         </td>
 
-                        <td style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>
-                          <Button 
+                        <td className="py-3 px-4 text-right">
+                          <Button
                             variant="secondary"
-                            style={{ padding: '0.35rem 0.65rem', fontSize: '0.75rem', color: '#38bdf8' }}
+                            size="sm"
                             onClick={() => setModalAthlete(athlete)}
+                            className="text-aqua-600 dark:text-aqua-400"
                           >
                             <Timer size={13} /> Fiche
                           </Button>
@@ -532,27 +473,27 @@ export default function SportsTracking() {
 
           {/* APERÇU IMMÉDIAT DES DERNIERS CHRONOS ENREGISTRÉS */}
           {allPerformances.length > 0 && (
-            <div className="p-3.5 bg-[var(--bg-tertiary)] border-t border-[var(--border-color)]">
-              <div className="flex justify-between items-center mb-2">
-                <span className="text-xs font-bold text-muted uppercase flex items-center gap-1.5">
+            <div className="p-4 bg-slate-50/70 dark:bg-slate-950/60 border-t border-slate-200/80 dark:border-slate-800">
+              <div className="flex flex-wrap justify-between items-center gap-2 mb-2.5">
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
                   <CheckCircle2 size={14} className="text-emerald-500" />
-                  Derniers chronos enregistrés récemment ({Math.min(allPerformances.length, 5)}) :
+                  Derniers chronos enregistrés ({Math.min(allPerformances.length, 5)})
                 </span>
-                <button 
+                <button
                   type="button"
                   onClick={() => setActiveTab('historique')}
-                  className="text-xs text-sky-400 hover:underline font-bold bg-transparent border-none cursor-pointer"
+                  className="text-xs text-primary-600 dark:text-primary-400 hover:underline font-semibold bg-transparent border-0 cursor-pointer"
                 >
                   Voir l'historique complet ({allPerformances.length}) →
                 </button>
               </div>
               <div className="flex flex-wrap gap-2">
                 {allPerformances.slice(0, 5).map((p, i) => (
-                  <div key={p.id || i} className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-black/20 border border-white/5 text-xs">
-                    <span className="font-bold text-[var(--text-primary)]">{p.athlete?.nom} {p.athlete?.prenom}</span>
-                    <span className="text-sky-400 font-semibold">{p.event_label || SWIMMING_EVENTS.find(e => e.id === p.event_id)?.shortLabel || p.event_id}</span>
-                    <span className="font-bold text-emerald-400">{p.time_str || p.chrono_str || formatSecondsToChrono(p.seconds)}</span>
-                    <span className="text-[10px] text-muted">({p.bassin || '25m'})</span>
+                  <div key={p.id || i} className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-xs shadow-xs">
+                    <span className="font-semibold text-slate-900 dark:text-white">{p.athlete?.nom} {p.athlete?.prenom}</span>
+                    <span className="text-aqua-600 dark:text-aqua-400 font-semibold">{p.event_label || SWIMMING_EVENTS.find(e => e.id === p.event_id)?.shortLabel || p.event_id}</span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">{p.time_str || p.chrono_str || formatSecondsToChrono(p.seconds)}</span>
+                    <span className="text-[10px] text-slate-400">({p.bassin || '25m'})</span>
                   </div>
                 ))}
               </div>
@@ -563,19 +504,18 @@ export default function SportsTracking() {
 
       {/* CONTENU ONGLET 2 : PALMARÈS & RECORDS PERSONNELS */}
       {activeTab === 'records' && (
-        <Card noPadding>
-          <div className="p-4 flex justify-between items-center" style={{ borderBottom: '1px solid var(--border-color)' }}>
+        <Card noPadding className="overflow-hidden">
+          <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800">
             <div>
-              <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--text-primary)' }}>Tableau d'Honneur & Records Personnels</h3>
-              <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>Meilleures performances chronométrées par nage et par bassin.</p>
+              <h3 className="font-display text-base font-bold text-slate-900 dark:text-white m-0">Tableau d'Honneur &amp; Records Personnels</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 m-0 mt-0.5">Meilleures performances chronométrées par nage et par bassin.</p>
             </div>
-            <div className="relative" style={{ minWidth: '220px' }}>
-              <Search size={16} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-              <input 
-                type="text" 
-                placeholder="Filtrer par nageur, épreuve..." 
-                className="form-input" 
-                style={{ paddingLeft: '2.2rem', fontSize: '0.85rem' }}
+            <div className="relative min-w-[220px]">
+              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <Input
+                type="text"
+                placeholder="Filtrer par nageur, épreuve..."
+                className="pl-9 min-h-[38px]"
                 value={recordSearch}
                 onChange={(e) => setRecordSearch(e.target.value)}
               />
@@ -583,25 +523,28 @@ export default function SportsTracking() {
           </div>
 
           {personalBests.length === 0 ? (
-            <div className="p-12 text-center text-muted">
-              <Trophy size={32} className="mx-auto mb-2 opacity-30" />
-              Aucun record chronométré pour l'instant. Utilisez la Feuille de Match pour saisir les premiers temps !
+            <div className="p-6">
+              <EmptyState
+                icon={Trophy}
+                title="Aucun record chronométré"
+                description="Utilisez la Feuille de Match ou le Mode Coach Bassin pour saisir les premiers temps."
+              />
             </div>
           ) : (
-            <div className="table-responsive">
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left min-w-[720px]">
                 <thead>
-                  <tr style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                    <th style={{ padding: '0.85rem 1rem' }}>Nageur</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Groupe</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Épreuve</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Bassin</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Record Personnel (PB)</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Date</th>
-                    <th style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>Détails</th>
+                  <tr className="bg-slate-50/80 dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th className="py-3 px-4">Nageur</th>
+                    <th className="py-3 px-4">Groupe</th>
+                    <th className="py-3 px-4">Épreuve</th>
+                    <th className="py-3 px-4">Bassin</th>
+                    <th className="py-3 px-4">Record (PB)</th>
+                    <th className="py-3 px-4">Date</th>
+                    <th className="py-3 px-4 text-right">Détails</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
                   {personalBests
                     .filter(pb => {
                       const q = recordSearch.toLowerCase().trim();
@@ -613,31 +556,31 @@ export default function SportsTracking() {
                     .map((pb, index) => {
                       const evObj = SWIMMING_EVENTS.find(e => e.id === pb.event_id);
                       return (
-                        <tr key={pb.id || index} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                          <td style={{ padding: '0.85rem 1rem' }}>
-                            <strong style={{ color: 'var(--text-primary)' }}>{pb.athlete.nom} {pb.athlete.prenom}</strong>
+                        <tr key={pb.id || index} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
+                          <td className="py-3 px-4 text-sm font-semibold text-slate-900 dark:text-white">
+                            {pb.athlete.nom} {pb.athlete.prenom}
                           </td>
-                          <td style={{ padding: '0.85rem 1rem', fontSize: '0.85rem' }}>
+                          <td className="py-3 px-4 text-xs text-slate-600 dark:text-slate-400">
                             {pb.athlete.groupes?.nom || pb.athlete.groupe || '-'}
                           </td>
-                          <td style={{ padding: '0.85rem 1rem' }}>
-                            <span style={{ fontWeight: 600, color: '#38bdf8' }}>{evObj?.label || pb.event_id}</span>
+                          <td className="py-3 px-4 text-sm font-semibold text-aqua-600 dark:text-aqua-400">
+                            {evObj?.label || pb.event_id}
                           </td>
-                          <td style={{ padding: '0.85rem 1rem' }}>
-                            <Badge status="ACTIVE" style={{ fontSize: '0.7rem' }}>{pb.bassin || '25m'}</Badge>
+                          <td className="py-3 px-4">
+                            <Badge status="INFO">{pb.bassin || '25m'}</Badge>
                           </td>
-                          <td style={{ padding: '0.85rem 1rem' }}>
-                            <span style={{ fontSize: '1rem', fontWeight: 800, color: '#10b981', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                              <Trophy size={14} /> {pb.time_str || pb.chrono_str || formatSecondsToChrono(pb.seconds)}
+                          <td className="py-3 px-4">
+                            <span className="text-sm font-extrabold text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1.5 tabular-nums">
+                              <Trophy size={13} /> {pb.time_str || pb.chrono_str || formatSecondsToChrono(pb.seconds)}
                             </span>
                           </td>
-                          <td style={{ padding: '0.85rem 1rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                          <td className="py-3 px-4 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                             {pb.date_perf ? new Date(pb.date_perf).toLocaleDateString('fr-FR') : '-'}
                           </td>
-                          <td style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>
-                            <Button 
+                          <td className="py-3 px-4 text-right">
+                            <Button
                               variant="secondary"
-                              style={{ padding: '0.35rem 0.65rem', fontSize: '0.75rem' }}
+                              size="sm"
                               onClick={() => setModalAthlete(pb.athlete)}
                             >
                               Courbe
@@ -655,76 +598,76 @@ export default function SportsTracking() {
 
       {/* CONTENU ONGLET : HISTORIQUE DE TOUS LES CHRONOS */}
       {activeTab === 'historique' && (
-        <Card noPadding>
-          <div className="p-4 flex flex-wrap gap-3 justify-between items-center" style={{ borderBottom: '1px solid var(--border-color)', backgroundColor: 'var(--bg-tertiary)' }}>
+        <Card noPadding className="overflow-hidden">
+          <div className="p-4 flex flex-col lg:flex-row gap-3 justify-between lg:items-center border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
             <div>
-              <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <History size={18} style={{ color: '#38bdf8' }} /> Journal & Historique de tous les Chronos
+              <h3 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 m-0">
+                <History size={17} className="text-aqua-600 dark:text-aqua-400" /> Journal des Chronos
               </h3>
-              <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                Consultez l'ensemble des {allPerformances.length} chrono(s) enregistrés, du plus récent au plus ancien.
+              <p className="text-xs text-slate-500 dark:text-slate-400 m-0 mt-0.5 tabular-nums">
+                {allPerformances.length} chrono(s) enregistrés, du plus récent au plus ancien.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative" style={{ minWidth: '220px' }}>
-                <Search size={15} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                <input 
-                  type="text" 
-                  placeholder="Rechercher par nageur..." 
-                  className="form-input" 
-                  style={{ paddingLeft: '2.2rem', fontSize: '0.85rem' }}
+              <div className="relative min-w-[200px] flex-1 sm:flex-initial">
+                <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <Input
+                  type="text"
+                  placeholder="Rechercher..."
+                  className="pl-9 min-h-[38px]"
                   value={historySearch}
                   onChange={(e) => setHistorySearch(e.target.value)}
                 />
               </div>
 
-              <select 
-                className="form-select text-xs" 
-                value={historyEventFilter} 
+              <Select
+                className="w-auto min-w-[150px] min-h-[38px] text-xs"
+                value={historyEventFilter}
                 onChange={(e) => setHistoryEventFilter(e.target.value)}
-                style={{ minWidth: '150px' }}
               >
                 <option value="all">Toutes épreuves</option>
                 {SWIMMING_EVENTS.map(ev => (
                   <option key={ev.id} value={ev.id}>{ev.label}</option>
                 ))}
-              </select>
+              </Select>
 
-              <select 
-                className="form-select text-xs" 
-                value={historyBassinFilter} 
+              <Select
+                className="w-auto min-w-[115px] min-h-[38px] text-xs"
+                value={historyBassinFilter}
                 onChange={(e) => setHistoryBassinFilter(e.target.value)}
-                style={{ minWidth: '110px' }}
               >
                 <option value="all">Tous bassins</option>
                 <option value="25m">Bassin 25m</option>
                 <option value="50m">Bassin 50m</option>
-              </select>
+              </Select>
             </div>
           </div>
 
           {allPerformances.length === 0 ? (
-            <div className="p-12 text-center text-muted">
-              <Timer size={32} className="mx-auto mb-2 opacity-30" />
-              Aucun chrono enregistré dans le club pour l'instant. Utilisez la Feuille de Match ou la Fiche d'un athlète pour enregistrer les temps !
+            <div className="p-6">
+              <EmptyState
+                icon={Timer}
+                title="Aucun chrono enregistré"
+                description="Enregistrez des temps depuis la Feuille de Match ou la Fiche d'un athlète."
+              />
             </div>
           ) : (
-            <div className="table-responsive">
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left min-w-[820px]">
                 <thead>
-                  <tr style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                    <th style={{ padding: '0.85rem 1rem' }}>Date</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Nageur</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Épreuve</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Bassin</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Chrono</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Contexte</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Observations</th>
-                    <th style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>Actions</th>
+                  <tr className="bg-slate-50/80 dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th className="py-3 px-4">Date</th>
+                    <th className="py-3 px-4">Nageur</th>
+                    <th className="py-3 px-4">Épreuve</th>
+                    <th className="py-3 px-4">Bassin</th>
+                    <th className="py-3 px-4">Chrono</th>
+                    <th className="py-3 px-4">Contexte</th>
+                    <th className="py-3 px-4">Observations</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
                   {allPerformances
                     .filter(perf => {
                       if (historyEventFilter !== 'all' && perf.event_id !== historyEventFilter) return false;
@@ -739,53 +682,51 @@ export default function SportsTracking() {
                     .map((perf, idx) => {
                       const evObj = SWIMMING_EVENTS.find(e => e.id === perf.event_id);
                       const athleteId = perf.athlete?.id || perf.athlete_id;
-                      const isCurrentPB = personalBests.some(pb => 
-                        (String(pb.athlete?.id) === String(athleteId) || String(pb.athlete_id) === String(athleteId)) && 
-                        pb.event_id === perf.event_id && 
-                        (pb.bassin || '25m') === (perf.bassin || '25m') && 
+                      const isCurrentPB = personalBests.some(pb =>
+                        (String(pb.athlete?.id) === String(athleteId) || String(pb.athlete_id) === String(athleteId)) &&
+                        pb.event_id === perf.event_id &&
+                        (pb.bassin || '25m') === (perf.bassin || '25m') &&
                         Math.abs(pb.seconds - perf.seconds) < 0.001
                       );
 
                       return (
-                        <tr key={perf.id || idx} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                          <td style={{ padding: '0.85rem 1rem', fontSize: '0.85rem' }}>
-                            <div className="flex items-center gap-1.5 text-muted">
+                        <tr key={perf.id || idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
+                          <td className="py-3 px-4 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                            <div className="flex items-center gap-1.5">
                               <Calendar size={13} />
                               <span>{perf.date_perf ? new Date(perf.date_perf).toLocaleDateString('fr-FR') : '-'}</span>
                             </div>
                           </td>
-                          <td style={{ padding: '0.85rem 1rem' }}>
-                            <strong style={{ color: 'var(--text-primary)' }}>{perf.athlete?.nom} {perf.athlete?.prenom}</strong>
-                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{perf.athlete?.groupes?.nom || perf.athlete?.groupe || '-'}</div>
+                          <td className="py-3 px-4">
+                            <div className="text-sm font-semibold text-slate-900 dark:text-white">{perf.athlete?.nom} {perf.athlete?.prenom}</div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400">{perf.athlete?.groupes?.nom || perf.athlete?.groupe || '-'}</div>
                           </td>
-                          <td style={{ padding: '0.85rem 1rem' }}>
-                            <span style={{ fontWeight: 600, color: '#38bdf8' }}>{perf.event_label || evObj?.label || perf.event_id}</span>
+                          <td className="py-3 px-4 text-sm font-semibold text-aqua-600 dark:text-aqua-400">
+                            {perf.event_label || evObj?.label || perf.event_id}
                           </td>
-                          <td style={{ padding: '0.85rem 1rem' }}>
-                            <Badge status="ACTIVE" style={{ fontSize: '0.7rem' }}>{perf.bassin || '25m'}</Badge>
+                          <td className="py-3 px-4">
+                            <Badge status="INFO">{perf.bassin || '25m'}</Badge>
                           </td>
-                          <td style={{ padding: '0.85rem 1rem' }}>
-                            <span style={{ fontSize: '1rem', fontWeight: 800, color: isCurrentPB ? '#10b981' : 'var(--text-primary)', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                              <Timer size={14} style={{ color: isCurrentPB ? '#10b981' : '#38bdf8' }} />
-                              {perf.time_str || perf.chrono_str || formatSecondsToChrono(perf.seconds)}
-                            </span>
-                            {isCurrentPB && (
-                              <span style={{ marginLeft: '6px', fontSize: '0.68rem', fontWeight: 700, padding: '2px 5px', borderRadius: '4px', backgroundColor: 'rgba(16, 185, 129, 0.15)', color: '#10b981' }}>
-                                PB
+                          <td className="py-3 px-4">
+                            <div className="flex items-center gap-1.5">
+                              <span className={`text-sm font-extrabold inline-flex items-center gap-1 tabular-nums ${isCurrentPB ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white'}`}>
+                                <Timer size={13} />
+                                {perf.time_str || perf.chrono_str || formatSecondsToChrono(perf.seconds)}
                               </span>
-                            )}
+                              {isCurrentPB && <Badge status="SUCCESS">PB</Badge>}
+                            </div>
                           </td>
-                          <td style={{ padding: '0.85rem 1rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                          <td className="py-3 px-4 text-xs text-slate-600 dark:text-slate-400">
                             {perf.contexte || 'Test Entraînement'}
                           </td>
-                          <td style={{ padding: '0.85rem 1rem', fontSize: '0.8rem', color: 'var(--text-muted)', maxWidth: '200px' }}>
+                          <td className="py-3 px-4 text-xs text-slate-500 dark:text-slate-400 max-w-[200px]">
                             {perf.observations ? <span className="italic">{perf.observations}</span> : '-'}
                           </td>
-                          <td style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>
+                          <td className="py-3 px-4 text-right">
                             {perf.athlete && (
-                              <Button 
+                              <Button
                                 variant="secondary"
-                                style={{ padding: '0.35rem 0.65rem', fontSize: '0.75rem' }}
+                                size="sm"
                                 onClick={() => setModalAthlete(perf.athlete)}
                               >
                                 Fiche
@@ -805,36 +746,34 @@ export default function SportsTracking() {
       {/* CONTENU ONGLET 3 : PASSAGE DE PALIERS & NIVEAUX */}
       {activeTab === 'niveaux' && (
         <div className="flex flex-col gap-5">
-          <Card className="p-5" style={{ backgroundColor: 'rgba(99, 102, 241, 0.08)', border: '1px solid rgba(99, 102, 241, 0.25)' }}>
-            <h3 style={{ margin: '0 0 0.5rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Award size={20} style={{ color: 'var(--accent-secondary)' }} /> Grille d'Évaluation & Paliers Sportifs
+          <Card className="bg-primary-50/40 dark:bg-primary-500/5 border-primary-200/70 dark:border-primary-500/20">
+            <h3 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 m-0 mb-1.5">
+              <Award size={19} className="text-aqua-600 dark:text-aqua-400" /> Grille d'Évaluation &amp; Paliers Sportifs
             </h3>
-            <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)', maxWidth: '750px' }}>
+            <p className="m-0 text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-3xl leading-relaxed">
               Suivez l'acquisition des compétences clés (Flottaison, Propulsion, Virages, 4 Nages). Lorsqu'un nageur valide l'ensemble des compétences de son palier, vous pouvez le promouvoir directement dans le groupe supérieur.
             </p>
           </Card>
 
-          <Card noPadding>
-            <div className="p-4" style={{ borderBottom: '1px solid var(--border-color)' }}>
-              <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--text-primary)' }}>Nageurs en cours d'évaluation</h3>
-              <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>Validation des compétences et promotion de groupe en 1 clic.</p>
+          <Card noPadding className="overflow-hidden">
+            <div className="p-4 border-b border-slate-200/80 dark:border-slate-800">
+              <h3 className="font-display text-base font-bold text-slate-900 dark:text-white m-0">Nageurs en cours d'évaluation</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 m-0 mt-0.5">Validation des compétences et promotion de groupe en 1 clic.</p>
             </div>
 
-            <div className="table-responsive">
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left min-w-[680px]">
                 <thead>
-                  <tr style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                    <th style={{ padding: '0.85rem 1rem' }}>Nageur</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Niveau Actuel</th>
-                    <th style={{ padding: '0.85rem 1rem' }}>Compétences Clés</th>
-                    <th style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>Promotion de Palier</th>
+                  <tr className="bg-slate-50/80 dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th className="py-3 px-4">Nageur</th>
+                    <th className="py-3 px-4">Niveau Actuel</th>
+                    <th className="py-3 px-4">Compétences Clés</th>
+                    <th className="py-3 px-4 text-right">Promotion de Palier</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
                   {athletes.slice(0, 15).map(athlete => {
                     const currentGroupName = athlete.groupes?.nom || athlete.groupe || 'Initiation';
-                    
-                    // Trouver le groupe suivant dans la progression
                     let nextGroup = null;
                     if (currentGroupName.toLowerCase().includes('initiation')) {
                       nextGroup = groupes.find(g => g.nom.toLowerCase().includes('apprentissage'));
@@ -843,37 +782,32 @@ export default function SportsTracking() {
                     }
 
                     return (
-                      <tr key={athlete.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                        <td style={{ padding: '0.85rem 1rem' }}>
-                          <strong style={{ color: 'var(--text-primary)' }}>{athlete.nom} {athlete.prenom}</strong>
+                      <tr key={athlete.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
+                        <td className="py-3 px-4 text-sm font-semibold text-slate-900 dark:text-white">
+                          {athlete.nom} {athlete.prenom}
                         </td>
-                        <td style={{ padding: '0.85rem 1rem' }}>
-                          <span style={{ fontWeight: 700, color: '#38bdf8' }}>{currentGroupName}</span>
+                        <td className="py-3 px-4 text-sm font-semibold text-aqua-600 dark:text-aqua-400">
+                          {currentGroupName}
                         </td>
-                        <td style={{ padding: '0.85rem 1rem' }}>
+                        <td className="py-3 px-4">
                           <div className="flex flex-wrap gap-1.5">
-                            <span style={{ fontSize: '0.7rem', padding: '2px 6px', borderRadius: '4px', backgroundColor: 'rgba(16, 185, 129, 0.15)', color: '#10b981', fontWeight: 600 }}>
-                              ✓ Flottaison
-                            </span>
-                            <span style={{ fontSize: '0.7rem', padding: '2px 6px', borderRadius: '4px', backgroundColor: 'rgba(16, 185, 129, 0.15)', color: '#10b981', fontWeight: 600 }}>
-                              ✓ Propulsion
-                            </span>
-                            <span style={{ fontSize: '0.7rem', padding: '2px 6px', borderRadius: '4px', backgroundColor: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b', fontWeight: 600 }}>
-                              ⏳ Virage
-                            </span>
+                            <Badge status="SUCCESS">✓ Flottaison</Badge>
+                            <Badge status="SUCCESS">✓ Propulsion</Badge>
+                            <Badge status="WARNING">⏳ Virage</Badge>
                           </div>
                         </td>
-                        <td style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>
+                        <td className="py-3 px-4 text-right">
                           {nextGroup ? (
-                            <Button 
+                            <Button
                               variant="secondary"
+                              size="sm"
                               onClick={() => handlePromoteLevel(athlete.id, nextGroup.id, nextGroup.nom)}
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.78rem', color: '#10b981', borderColor: 'rgba(16, 185, 129, 0.35)' }}
+                              className="text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30"
                             >
                               <ArrowUpRight size={14} /> Passer en {nextGroup.nom}
                             </Button>
                           ) : (
-                            <span style={{ fontSize: '0.75rem', color: '#10b981', fontWeight: 700 }}>Groupe Élite Max</span>
+                            <Badge status="SUCCESS">Groupe Élite Max</Badge>
                           )}
                         </td>
                       </tr>

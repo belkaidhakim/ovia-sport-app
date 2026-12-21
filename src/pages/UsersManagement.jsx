@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase, createNonPersistingClient } from '../supabaseClient';
-import { Card, Badge, Skeleton, Button, PageHeader } from '../components/ui';
-import { Shield, ShieldAlert, User, UserPlus, Search, Filter, Loader, X, AlertTriangle, CheckCircle2, Ban } from 'lucide-react';
+import { Card, Badge, Skeleton, Button, PageHeader, Modal, Field, Input, Select, EmptyState } from '../components/ui';
+import { Shield, ShieldAlert, User, UserPlus, Search, Filter, Loader, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -243,408 +243,374 @@ export default function UsersManagement() {
 
       {/* Cartes KPI d'Équipe */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs">
-          <div className="w-11 h-11 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
+          <div className="w-11 h-11 rounded-xl bg-primary-50 dark:bg-primary-500/12 text-primary-600 dark:text-primary-400 flex items-center justify-center shrink-0">
             <User className="w-5 h-5" />
           </div>
-          <div>
-            <div className="text-2xl font-extrabold text-slate-900 dark:text-white leading-tight">{users.length}</div>
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Comptes Staff enregistrés</div>
+          <div className="min-w-0">
+            <div className="font-display text-2xl font-extrabold text-slate-900 dark:text-white leading-tight tabular-nums">{users.length}</div>
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">Comptes Staff</div>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs">
-          <div className="w-11 h-11 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
+          <div className="w-11 h-11 rounded-xl bg-rose-50 dark:bg-rose-500/12 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
             <ShieldAlert className="w-5 h-5" />
           </div>
-          <div>
-            <div className="text-2xl font-extrabold text-slate-900 dark:text-white leading-tight">{totalAdmins}</div>
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Administrateurs Direction</div>
+          <div className="min-w-0">
+            <div className="font-display text-2xl font-extrabold text-slate-900 dark:text-white leading-tight tabular-nums">{totalAdmins}</div>
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">Administrateurs</div>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs">
-          <div className="w-11 h-11 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
+          <div className="w-11 h-11 rounded-xl bg-aqua-50 dark:bg-aqua-500/12 text-aqua-600 dark:text-aqua-400 flex items-center justify-center shrink-0">
             <Shield className="w-5 h-5" />
           </div>
-          <div>
-            <div className="text-2xl font-extrabold text-slate-900 dark:text-white leading-tight">{totalCoaches}</div>
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Entraîneurs & Secrétariat</div>
+          <div className="min-w-0">
+            <div className="font-display text-2xl font-extrabold text-slate-900 dark:text-white leading-tight tabular-nums">{totalCoaches}</div>
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">Coachs & Secrétariat</div>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs">
-          <div className="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
+          <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
             <CheckCircle2 className="w-5 h-5" />
           </div>
-          <div>
-            <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 leading-tight">{totalActiveAccounts}</div>
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Accès actifs autorisés</div>
+          <div className="min-w-0">
+            <div className="font-display text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 leading-tight tabular-nums">{totalActiveAccounts}</div>
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">Accès actifs</div>
           </div>
         </div>
       </div>
 
       <Card>
         {/* Barre de Recherche et Filtres */}
-        <div className="flex flex-wrap justify-between items-center mb-6 gap-3 pb-4" style={{ borderBottom: '1px solid var(--border-color)' }}>
-          <div className="flex items-center gap-2" style={{ flex: 1, minWidth: '220px' }}>
-            <div style={{ position: 'relative', width: '100%', maxWidth: '320px' }}>
-              <Search size={16} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-              <input
-                type="text"
-                placeholder="Rechercher par email..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="form-input"
-                style={{ paddingLeft: '2.25rem', fontSize: '0.85rem' }}
-              />
-            </div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 mb-5 border-b border-slate-200/80 dark:border-slate-800/80">
+          <div className="relative flex-1 max-w-sm">
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <Input
+              type="text"
+              placeholder="Rechercher par email..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10"
+            />
           </div>
 
           <div className="flex items-center gap-2">
-            <Filter size={16} style={{ color: 'var(--text-muted)' }} />
-            <select
+            <Filter size={16} className="text-slate-400 shrink-0" />
+            <Select
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
-              className="form-select"
-              style={{ width: 'auto', padding: '0.4rem 1rem', fontSize: '0.85rem' }}
+              className="w-auto min-w-[200px]"
             >
               <option value="all">Tous les rôles ({users.length})</option>
               <option value="admin">Administrateurs ({users.filter(u => u.role === 'admin').length})</option>
               <option value="secretaire">Secrétaires ({users.filter(u => u.role === 'secretaire').length})</option>
               <option value="entraineur">Entraîneurs ({users.filter(u => u.role === 'entraineur').length})</option>
-            </select>
+            </Select>
           </div>
         </div>
 
         {loading ? (
-          <div className="flex flex-col gap-4">
-            <Skeleton height="50px" />
-            <Skeleton height="50px" />
-            <Skeleton height="50px" />
+          <div className="flex flex-col gap-3">
+            <Skeleton height="56px" />
+            <Skeleton height="56px" />
+            <Skeleton height="56px" />
           </div>
+        ) : filteredUsers.length === 0 ? (
+          <EmptyState
+            icon={User}
+            title="Aucun membre trouvé"
+            description="Ajustez votre recherche ou ajoutez un nouveau membre à l'équipe."
+            action={
+              <Button variant="primary" size="sm" onClick={() => setIsModalOpen(true)}>
+                <UserPlus size={15} /> Ajouter un membre
+              </Button>
+            }
+          />
         ) : (
         <>
           {/* Version Desktop (Tableau) */}
-          <div className="responsive-table-desktop table-responsive">
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '700px' }}>
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full border-collapse text-left min-w-[680px]">
               <thead>
-                <tr style={{ borderBottom: '1px solid var(--border-color)', color: 'var(--text-muted)' }}>
-                  <th style={{ padding: '1rem 0' }}>Utilisateur (Email)</th>
-                  <th style={{ padding: '1rem 0' }}>Statut du Compte</th>
-                  <th style={{ padding: '1rem 0' }}>Rôle Actuel</th>
-                  <th style={{ padding: '1rem 0', textAlign: 'right' }}>Actions (Modifier le rôle)</th>
+                <tr className="border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <th className="py-3 pr-4">Utilisateur (Email)</th>
+                  <th className="py-3 px-4">Statut du Compte</th>
+                  <th className="py-3 px-4">Rôle Actuel</th>
+                  <th className="py-3 pl-4 text-right">Actions (Rôle)</th>
                 </tr>
               </thead>
-              <tbody>
-                {filteredUsers.length === 0 ? (
-                  <tr>
-                    <td colSpan="4" className="p-8 text-center text-muted">Aucun membre trouvé pour ces critères.</td>
-                  </tr>
-                ) : (
-                  filteredUsers.map(u => {
-                    const isActive = u.is_active !== false && u.role !== 'inactif' && u.statut !== 'SUSPENDUE';
-                    return (
-                      <tr key={u.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                        <td style={{ padding: '1rem 0', fontWeight: '500' }}>
-                          <div className="flex items-center gap-3">
-                            <div style={{ padding: '8px', borderRadius: '50%', backgroundColor: 'var(--bg-tertiary)' }}>
-                              <User size={18} />
-                            </div>
-                            <div>
-                              <div>
-                                {u.email}
-                                {u.id === currentUser?.id && <span style={{ marginLeft: '8px', fontSize: '0.7rem', color: 'var(--accent-primary)', backgroundColor: 'rgba(99, 102, 241, 0.1)', padding: '2px 6px', borderRadius: '4px', fontWeight: 600 }}>Vous</span>}
-                              </div>
-                              {u.created_at && (
-                                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                                  Inscrit le {new Date(u.created_at).toLocaleDateString('fr-FR')}
-                                </div>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                {filteredUsers.map(u => {
+                  const isActive = u.is_active !== false && u.role !== 'inactif' && u.statut !== 'SUSPENDUE';
+                  const isSelf = u.id === currentUser?.id;
+                  return (
+                    <tr key={u.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                      <td className="py-3.5 pr-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
+                            <User size={16} />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                              <span className="truncate">{u.email}</span>
+                              {isSelf && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-50 dark:bg-primary-500/15 text-primary-700 dark:text-primary-300 border border-primary-200/70 dark:border-primary-500/25">
+                                  Vous
+                                </span>
                               )}
                             </div>
+                            {u.created_at && (
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                Inscrit le {new Date(u.created_at).toLocaleDateString('fr-FR')}
+                              </div>
+                            )}
                           </div>
-                        </td>
+                        </div>
+                      </td>
 
-                        {/* Statut de compte visuel */}
-                        <td style={{ padding: '1rem 0' }}>
-                          <button
-                            onClick={() => toggleUserAccountStatus(u)}
-                            style={{ background: 'none', border: 'none', cursor: u.id === currentUser?.id ? 'default' : 'pointer', padding: 0 }}
-                            title={isActive ? "Cliquer pour suspendre" : "Cliquer pour activer"}
-                          >
-                            <Badge status={isActive ? 'ACTIVE' : 'SUSPENDUE'}>
-                              {isActive ? <CheckCircle2 size={12} style={{ marginRight: '4px' }} /> : <Ban size={12} style={{ marginRight: '4px' }} />}
-                              {isActive ? 'Compte Actif' : 'Compte Suspendu'}
-                            </Badge>
-                          </button>
-                        </td>
-
-                        {/* Rôle */}
-                        <td style={{ padding: '1rem 0' }}>
-                          <Badge status={u.role === 'admin' ? 'ACTIVE' : (u.role === 'secretaire' ? 'WARNING' : 'INACTIVE')}>
-                            {u.role === 'admin' && <Shield size={12} style={{ marginRight: '4px' }} />}
-                            {u.role ? u.role.toUpperCase() : 'MEMBRE'}
+                      {/* Statut de compte visuel */}
+                      <td className="py-3.5 px-4">
+                        <button
+                          type="button"
+                          onClick={() => toggleUserAccountStatus(u)}
+                          disabled={isSelf}
+                          className={`bg-transparent border-0 p-0 ${isSelf ? 'cursor-default' : 'cursor-pointer hover:opacity-80 transition'}`}
+                          title={isActive ? 'Cliquer pour suspendre' : 'Cliquer pour activer'}
+                        >
+                          <Badge status={isActive ? 'ACTIVE' : 'SUSPENDUE'} dot>
+                            {isActive ? 'Compte Actif' : 'Compte Suspendu'}
                           </Badge>
-                        </td>
+                        </button>
+                      </td>
 
-                        {/* Action rôle */}
-                        <td style={{ padding: '1rem 0', textAlign: 'right' }}>
-                          <div className="flex justify-end gap-2">
-                            <select 
-                              className="form-select" 
-                              style={{ padding: '0.4rem 1rem', width: 'auto' }}
-                              value={u.role || 'entraineur'}
-                              onChange={(e) => requestRoleChange(u, e.target.value)}
-                              disabled={u.id === currentUser?.id}
-                            >
-                              <option value="admin">Administrateur (Tout accès)</option>
-                              <option value="secretaire">Secrétaire (Athlètes & Finances)</option>
-                              <option value="entraineur">Entraîneur (Scanner uniquement)</option>
-                            </select>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
+                      {/* Rôle */}
+                      <td className="py-3.5 px-4">
+                        <Badge status={u.role === 'admin' ? 'INFO' : (u.role === 'secretaire' ? 'WARNING' : 'NEUTRAL')}>
+                          {u.role === 'admin' && <Shield size={11} />}
+                          {u.role ? u.role.toUpperCase() : 'MEMBRE'}
+                        </Badge>
+                      </td>
+
+                      {/* Action rôle */}
+                      <td className="py-3.5 pl-4 text-right">
+                        <Select
+                          className="w-auto min-w-[230px] ml-auto min-h-[38px] text-xs"
+                          value={u.role || 'entraineur'}
+                          onChange={(e) => requestRoleChange(u, e.target.value)}
+                          disabled={isSelf}
+                        >
+                          <option value="admin">Administrateur (Tout accès)</option>
+                          <option value="secretaire">Secrétaire (Athlètes & Finances)</option>
+                          <option value="entraineur">Entraîneur (Scanner uniquement)</option>
+                        </Select>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
 
-          {/* Version Mobile (Cartes Ergonomiques) */}
-          <div className="responsive-cards-mobile">
-            {filteredUsers.length === 0 ? (
-              <div className="p-8 text-center text-muted">Aucun membre trouvé.</div>
-            ) : (
-              filteredUsers.map(u => {
-                const isActive = u.is_active !== false && u.role !== 'inactif' && u.statut !== 'SUSPENDUE';
-                return (
-                  <div 
-                    key={u.id} 
-                    className="p-4 rounded-lg flex flex-col items-center text-center" 
-                    style={{ 
-                      backgroundColor: 'var(--bg-secondary)', 
-                      border: '1px solid var(--border-color)',
-                      borderRadius: 'var(--radius-md)',
-                      boxShadow: 'var(--shadow-sm)'
-                    }}
-                  >
-                    {/* Haut: Nom de l'utilisateur (Email + Badge) */}
-                    <div className="flex items-center justify-between gap-2 mb-2 w-full pb-2" style={{ borderBottom: '1px solid var(--border-color)' }}>
-                      <div className="flex items-center gap-2">
-                        <div style={{ padding: '6px', borderRadius: '50%', backgroundColor: 'var(--bg-tertiary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                          <User size={16} />
-                        </div>
-                        <span style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-primary)' }}>{u.email}</span>
+          {/* Version Mobile (Cartes Tactiles) */}
+          <div className="md:hidden space-y-3">
+            {filteredUsers.map(u => {
+              const isActive = u.is_active !== false && u.role !== 'inactif' && u.statut !== 'SUSPENDUE';
+              const isSelf = u.id === currentUser?.id;
+              return (
+                <div
+                  key={u.id}
+                  className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-slate-800">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-9 h-9 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
+                        <User size={16} />
                       </div>
-                      {u.id === currentUser?.id && (
-                        <span style={{ fontSize: '0.7rem', color: 'var(--accent-primary)', backgroundColor: 'rgba(99, 102, 241, 0.15)', padding: '2px 6px', borderRadius: '4px', fontWeight: 700 }}>Vous</span>
-                      )}
+                      <span className="font-semibold text-sm text-slate-900 dark:text-white truncate">{u.email}</span>
                     </div>
-
-                    {/* Milieu: Statut Compte & Rôle Actuel */}
-                    <div className="flex flex-wrap justify-center gap-2 mb-3">
-                      <button
-                        onClick={() => toggleUserAccountStatus(u)}
-                        style={{ background: 'none', border: 'none', cursor: u.id === currentUser?.id ? 'default' : 'pointer', padding: 0 }}
-                      >
-                        <Badge status={isActive ? 'ACTIVE' : 'SUSPENDUE'}>
-                          {isActive ? <CheckCircle2 size={12} style={{ marginRight: '4px' }} /> : <Ban size={12} style={{ marginRight: '4px' }} />}
-                          {isActive ? 'Actif' : 'Suspendu'}
-                        </Badge>
-                      </button>
-
-                      <Badge status={u.role === 'admin' ? 'ACTIVE' : (u.role === 'secretaire' ? 'WARNING' : 'INACTIVE')}>
-                        {u.role === 'admin' && <Shield size={12} style={{ marginRight: '4px' }} />}
-                        {u.role ? u.role.toUpperCase() : 'MEMBRE'}
-                      </Badge>
-                    </div>
-
-                    {/* Bas: Bouton d'action centré */}
-                    <div className="w-full flex justify-center mt-1">
-                      <select 
-                        className="form-select" 
-                        style={{ 
-                          padding: '0.5rem 1rem', 
-                          width: '100%', 
-                          maxWidth: '280px', 
-                          textAlign: 'center', 
-                          textAlignLast: 'center',
-                          fontWeight: 500
-                        }}
-                        value={u.role || 'entraineur'}
-                        onChange={(e) => requestRoleChange(u, e.target.value)}
-                        disabled={u.id === currentUser?.id}
-                      >
-                        <option value="admin">Administrateur (Tout accès)</option>
-                        <option value="secretaire">Secrétaire (Athlètes & Finances)</option>
-                        <option value="entraineur">Entraîneur (Scanner uniquement)</option>
-                      </select>
-                    </div>
+                    {isSelf && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-50 dark:bg-primary-500/15 text-primary-700 dark:text-primary-300 shrink-0">
+                        Vous
+                      </span>
+                    )}
                   </div>
-                );
-              })
-            )}
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => toggleUserAccountStatus(u)}
+                      disabled={isSelf}
+                      className={`bg-transparent border-0 p-0 ${isSelf ? 'cursor-default' : 'cursor-pointer'}`}
+                    >
+                      <Badge status={isActive ? 'ACTIVE' : 'SUSPENDUE'} dot>
+                        {isActive ? 'Actif' : 'Suspendu'}
+                      </Badge>
+                    </button>
+
+                    <Badge status={u.role === 'admin' ? 'INFO' : (u.role === 'secretaire' ? 'WARNING' : 'NEUTRAL')}>
+                      {u.role === 'admin' && <Shield size={11} />}
+                      {u.role ? u.role.toUpperCase() : 'MEMBRE'}
+                    </Badge>
+                  </div>
+
+                  <Select
+                    className="w-full min-h-[44px] text-xs font-medium"
+                    value={u.role || 'entraineur'}
+                    onChange={(e) => requestRoleChange(u, e.target.value)}
+                    disabled={isSelf}
+                  >
+                    <option value="admin">Administrateur (Tout accès)</option>
+                    <option value="secretaire">Secrétaire (Athlètes & Finances)</option>
+                    <option value="entraineur">Entraîneur (Scanner uniquement)</option>
+                  </Select>
+                </div>
+              );
+            })}
           </div>
         </>
         )}
       </Card>
 
       {/* MODAL CONFIRMATION DE ROLES (Anti-erreur tactile) */}
-      {confirmModal.open && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 110 }}>
-          <Card style={{ width: '100%', maxWidth: '440px', margin: '1rem', position: 'relative' }}>
-            <button 
+      <Modal
+        isOpen={confirmModal.open}
+        onClose={() => setConfirmModal({ open: false, user: null, targetRole: '' })}
+        title="Confirmer le changement de rôle"
+        subtitle="Prévention des modifications accidentelles"
+        maxWidth="max-w-md"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
               onClick={() => setConfirmModal({ open: false, user: null, targetRole: '' })}
-              style={{ position: 'absolute', top: '1rem', right: '1rem', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+              disabled={updateLoading}
             >
-              <X size={20} />
-            </button>
-
-            <div className="flex items-center gap-3 mb-4" style={{ color: 'var(--accent-warning)' }}>
-              <div style={{ padding: '10px', borderRadius: '50%', backgroundColor: 'rgba(245, 158, 11, 0.12)' }}>
-                <AlertTriangle size={26} />
-              </div>
-              <div>
-                <h3 className="m-0" style={{ fontSize: '1.1rem' }}>Confirmer le changement de rôle</h3>
-                <span className="text-xs text-muted">Prévention des modifications accidentelles</span>
-              </div>
+              Annuler
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={confirmRoleChange}
+              disabled={updateLoading}
+            >
+              {updateLoading ? <Loader className="animate-spin" size={16} /> : <Shield size={16} />}
+              Confirmer
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 text-sm space-y-2">
+            <div className="flex justify-between gap-2">
+              <span className="text-slate-500 dark:text-slate-400">Utilisateur</span>
+              <span className="font-semibold text-slate-900 dark:text-white truncate">{confirmModal.user?.email}</span>
             </div>
-
-            <div className="p-4 mb-4 rounded-lg text-sm" style={{ backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--border-color)' }}>
-              <div className="mb-2"><strong>Utilisateur :</strong> {confirmModal.user?.email}</div>
-              <div className="mb-2"><strong>Rôle actuel :</strong> <span style={{ textTransform: 'uppercase', fontWeight: 600 }}>{confirmModal.user?.role}</span></div>
-              <div><strong>Nouveau rôle :</strong> <span style={{ color: 'var(--accent-primary-hover)', textTransform: 'uppercase', fontWeight: 700 }}>{confirmModal.targetRole}</span></div>
+            <div className="flex justify-between gap-2">
+              <span className="text-slate-500 dark:text-slate-400">Rôle actuel</span>
+              <span className="uppercase font-bold text-slate-700 dark:text-slate-200">{confirmModal.user?.role}</span>
             </div>
-
-            {confirmModal.user?.role === 'admin' && confirmModal.targetRole !== 'admin' && (
-              <div className="p-3 mb-4 rounded-lg text-xs flex items-start gap-2" style={{ backgroundColor: 'rgba(244, 63, 94, 0.1)', color: 'var(--accent-danger)', border: '1px solid rgba(244, 63, 94, 0.2)' }}>
-                <ShieldAlert size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
-                <span>
-                  <strong>Avertissement de sécurité :</strong> Vous êtes sur le point de <strong>retirer les privilèges d'Administrateur</strong> à cet utilisateur. Il n'aura plus accès à la gestion des membres ni à la suppression de données.
-                </span>
-              </div>
-            )}
-
-            <div className="flex gap-3 justify-end mt-4">
-              <Button 
-                type="button" 
-                variant="secondary" 
-                onClick={() => setConfirmModal({ open: false, user: null, targetRole: '' })}
-                disabled={updateLoading}
-              >
-                Annuler
-              </Button>
-              <Button 
-                type="button" 
-                variant="primary" 
-                onClick={confirmRoleChange}
-                disabled={updateLoading}
-              >
-                {updateLoading ? <Loader className="animate-spin" size={16} /> : <Shield size={16} />}
-                Confirmer la modification
-              </Button>
+            <div className="flex justify-between gap-2">
+              <span className="text-slate-500 dark:text-slate-400">Nouveau rôle</span>
+              <span className="uppercase font-bold text-primary-600 dark:text-primary-400">{confirmModal.targetRole}</span>
             </div>
-          </Card>
+          </div>
+
+          {confirmModal.user?.role === 'admin' && confirmModal.targetRole !== 'admin' && (
+            <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200/80 dark:border-rose-500/25 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2.5">
+              <AlertTriangle size={18} className="shrink-0 mt-0.5" />
+              <span>
+                <strong>Avertissement de sécurité :</strong> Vous êtes sur le point de <strong>retirer les privilèges d'Administrateur</strong> à cet utilisateur. Il n'aura plus accès à la gestion des membres ni à la suppression de données.
+              </span>
+            </div>
+          )}
         </div>
-      )}
+      </Modal>
 
       {/* MODAL AJOUT D'UN MEMBRE */}
-      {isModalOpen && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
-          <Card style={{ width: '100%', maxWidth: '480px', margin: '1rem', position: 'relative' }}>
-            <button 
-              onClick={() => setIsModalOpen(false)}
-              style={{ position: 'absolute', top: '1rem', right: '1rem', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+      <Modal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title="Ajouter un membre à l'équipe"
+        subtitle="Créez le compte d'accès pour un entraîneur, secrétaire ou administrateur."
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleCreateUser} className="space-y-4">
+          <Field label="Adresse Email *" htmlFor="new-staff-email">
+            <Input
+              id="new-staff-email"
+              type="email"
+              required
+              placeholder="exemple@oviasport.com"
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              disabled={createLoading}
+            />
+          </Field>
+
+          <Field label="Mot de passe initial *" htmlFor="new-staff-password" hint="Minimum 8 caractères">
+            <Input
+              id="new-staff-password"
+              type="password"
+              required
+              minLength={8}
+              placeholder="Au moins 8 caractères"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              disabled={createLoading}
+            />
+          </Field>
+
+          <Field label="Rôle attribué *" htmlFor="new-staff-role">
+            <Select
+              id="new-staff-role"
+              value={newRole}
+              onChange={(e) => setNewRole(e.target.value)}
+              disabled={createLoading}
             >
-              <X size={20} />
-            </button>
+              <option value="entraineur">Entraîneur (Accès Scanner uniquement)</option>
+              <option value="secretaire">Secrétaire (Gestion Athlètes & Finances)</option>
+              <option value="admin">Administrateur (Tout accès)</option>
+            </Select>
+          </Field>
 
-            <h2 className="mb-1 flex items-center gap-2">
-              <UserPlus size={22} className="text-accent" /> Ajouter un Membre à l'Équipe
-            </h2>
-            <p className="text-sm text-muted mb-6">Créez le compte d'accès pour un nouvel entraîneur ou secrétaire.</p>
+          <div className="p-3.5 rounded-xl bg-primary-50/70 dark:bg-primary-500/10 border border-primary-200/70 dark:border-primary-500/20 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+            <strong>Important :</strong> Si l'entraîneur reçoit <em>« Identifiants incorrects »</em>, validez son compte via <strong>Confirm email</strong> dans Supabase (Authentication &gt; Users).
+          </div>
 
-            <form onSubmit={handleCreateUser} className="flex flex-col gap-4">
-              <div className="form-group">
-                <label className="form-label">Adresse Email *</label>
-                <input 
-                  type="email" 
-                  className="form-input" 
-                  required 
-                  placeholder="exemple@oviasport.com"
-                  value={newEmail}
-                  onChange={(e) => setNewEmail(e.target.value)}
-                  disabled={createLoading}
-                />
-              </div>
+          <div className="flex gap-2 justify-end pt-2">
+            <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)} disabled={createLoading}>
+              Annuler
+            </Button>
+            <Button type="submit" variant="primary" disabled={createLoading}>
+              {createLoading ? <Loader className="animate-spin" size={16} /> : <UserPlus size={16} />}
+              Créer le membre
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
-              <div className="form-group">
-                <label className="form-label">Mot de passe initial *</label>
-                <input 
-                  type="password" 
-                  className="form-input" 
-                  required 
-                  placeholder="Au moins 6 caractères"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  disabled={createLoading}
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Rôle Attribué *</label>
-                <select 
-                  className="form-select"
-                  value={newRole}
-                  onChange={(e) => setNewRole(e.target.value)}
-                  disabled={createLoading}
-                >
-                  <option value="entraineur">Entraîneur (Accès Scanner uniquement)</option>
-                  <option value="secretaire">Secrétaire (Gestion Athlètes & Finances)</option>
-                  <option value="admin">Administrateur (Tout accès)</option>
-                </select>
-              </div>
-
-              <div style={{
-                background: 'rgba(59, 130, 246, 0.08)',
-                border: '1px solid rgba(59, 130, 246, 0.25)',
-                borderRadius: '0.5rem',
-                padding: '0.75rem',
-                fontSize: '0.8rem',
-                color: 'var(--text-secondary)',
-                lineHeight: '1.4'
-              }}>
-                ℹ️ <b>Important :</b> Si l'entraîneur reçoit le message <i>« Identifiants incorrects »</i>, pensez à cliquer sur <b>Confirm email</b> sur son compte dans votre console Supabase (Authentication &gt; Users) ou désactivez la confirmation d'email dans Supabase.
-              </div>
-
-              <div className="flex gap-3 justify-end mt-4">
-                <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)} disabled={createLoading}>
-                  Annuler
-                </Button>
-                <Button type="submit" variant="primary" disabled={createLoading}>
-                  {createLoading ? <Loader className="animate-spin" size={16} /> : <UserPlus size={16} />}
-                  Créer le membre
-                </Button>
-              </div>
-            </form>
-          </Card>
-        </div>
-      )}
-      
-      <div className="mt-6">
-        <Card className="flex gap-4 items-start" style={{ backgroundColor: 'rgba(59, 130, 246, 0.05)', borderColor: 'rgba(59, 130, 246, 0.2)' }}>
-          <ShieldAlert size={24} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
-          <div>
-            <h3 className="text-lg mb-2" style={{ color: 'var(--accent-primary)' }}>Rappel sur les rôles</h3>
-            <ul style={{ margin: 0, paddingLeft: '1.2rem', color: 'var(--text-secondary)', fontSize: '0.9rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <li><strong>Administrateur :</strong> Accès total au système, y compris la gestion des utilisateurs et la suppression des athlètes.</li>
-              <li><strong>Secrétaire :</strong> Peut ajouter et modifier les athlètes, et gérer les paiements. Pas d'accès à cette page de gestion d'équipe.</li>
-              <li><strong>Entraîneur :</strong> Peut uniquement utiliser le Scanner QR pour vérifier les accès. Aucune visibilité sur les finances.</li>
+      <Card className="bg-primary-50/40 dark:bg-primary-500/5 border-primary-200/70 dark:border-primary-500/20">
+        <div className="flex gap-3.5 items-start">
+          <div className="w-10 h-10 rounded-xl bg-primary-100 dark:bg-primary-500/15 text-primary-600 dark:text-primary-400 flex items-center justify-center shrink-0">
+            <ShieldAlert size={20} />
+          </div>
+          <div className="space-y-1.5">
+            <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white mb-0">
+              Rappel sur les permissions par rôle
+            </h3>
+            <ul className="m-0 pl-4 text-xs sm:text-sm text-slate-600 dark:text-slate-400 space-y-1">
+              <li><strong className="text-slate-800 dark:text-slate-200">Administrateur :</strong> Accès total au système, y compris la gestion des utilisateurs et la suppression des athlètes.</li>
+              <li><strong className="text-slate-800 dark:text-slate-200">Secrétaire :</strong> Gestion des athlètes et paiements. Pas d'accès à cette page de gestion d'équipe.</li>
+              <li><strong className="text-slate-800 dark:text-slate-200">Entraîneur :</strong> Accès au Scanner QR uniquement pour vérifier les présences. Aucune visibilité financière.</li>
             </ul>
           </div>
-        </Card>
-      </div>
+        </div>
+      </Card>
     </div>
   );
 }
