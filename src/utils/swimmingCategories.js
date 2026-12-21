@@ -439,6 +439,40 @@ export const saveAthleteStoredPerformances = (athleteId, performancesList) => {
 };
 
 /**
+ * Supprime un chrono côté localStorage, miroir club_settings ET table SQL `public.performances`
+ * pour éviter qu'une performance supprimée ne réapparaisse au rechargement.
+ */
+export const deleteAthletePerformanceFromCloud = async (athleteId, perfId, remainingList = []) => {
+  if (!athleteId) return;
+  try {
+    const serialized = JSON.stringify(remainingList);
+    localStorage.setItem(`${PERFORMANCES_STORAGE_PREFIX}${athleteId}`, serialized);
+    localStorage.setItem(`${LEGACY_STORAGE_PREFIX}${athleteId}`, serialized);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('ovia_performances_updated', { detail: { athleteId } }));
+    }
+
+    await supabase
+      .from('club_settings')
+      .upsert({
+        key: `athlete_perfs_${athleteId}`,
+        value: remainingList,
+        updated_at: new Date().toISOString()
+      });
+
+    if (perfId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(perfId))) {
+      await supabase
+        .from('performances')
+        .delete()
+        .eq('id', perfId)
+        .eq('athlete_id', athleteId);
+    }
+  } catch (err) {
+    console.warn('Erreur suppression cloud performance:', err);
+  }
+};
+
+/**
  * Fusionne deux listes de performances sans doublons
  */
 const mergePerformancesLists = (localList = [], remoteList = []) => {

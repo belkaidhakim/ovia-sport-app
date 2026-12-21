@@ -1,9 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
-  Timer, Trophy, Users, Award, CheckCircle2, Waves, Search, ArrowUpRight, History, Calendar
+  Timer, Trophy, Users, Award, CheckCircle2, Waves, Search, ArrowUpRight, History, Calendar, Wallet
 } from 'lucide-react';
 import { Card, Button, Badge, Skeleton, PageHeader, Tabs, Input, Select, EmptyState } from '../components/ui';
 import PoolsideCoachMode from '../components/sports/PoolsideCoachMode';
+import CompetitionsPanel from '../components/sports/CompetitionsPanel';
+import CoachVacationsPanel from '../components/sports/CoachVacationsPanel';
+import { useAuth } from '../contexts/AuthContext';
 import { useAthletes } from '../hooks/useAthletes';
 import { useGroupes } from '../hooks/useGroupes';
 import { 
@@ -21,14 +24,72 @@ import AthletePerformancesModal from '../components/AthletePerformancesModal';
 import { supabase } from '../supabaseClient';
 import toast from 'react-hot-toast';
 
+const ENF_DEFAULT_SKILLS = [
+  { code: 'FLOTTAISON', label: 'Flottaison' },
+  { code: 'RESPIRATION', label: 'Respiration' },
+  { code: 'PROPULSION', label: 'Propulsion' },
+  { code: 'VIRAGE', label: 'Virage' },
+  { code: 'QUATRE_NAGES', label: '4 Nages' },
+];
+
 export default function SportsTracking() {
+  const { role } = useAuth();
+  const canManageVacations = role === 'admin' || role === 'secretaire';
   const { athletes, loading: loadingAthletes, fetchAthletes } = useAthletes();
   const { groupes } = useGroupes();
+  const [skillsMap, setSkillsMap] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('ovia_athlete_skills_v1') || '{}');
+    } catch {
+      return {};
+    }
+  });
+  const [skillSearch, setSkillSearch] = useState('');
 
   useEffect(() => {
     fetchAthletes();
     syncAllPerformancesFromCloud();
+    supabase
+      .from('athlete_skills')
+      .select('athlete_id, skill_code, statut')
+      .then(({ data, error }) => {
+        if (!error && Array.isArray(data) && data.length > 0) {
+          const next = {};
+          data.forEach((row) => {
+            if (!next[row.athlete_id]) next[row.athlete_id] = {};
+            next[row.athlete_id][row.skill_code] = row.statut;
+          });
+          setSkillsMap(next);
+          try { localStorage.setItem('ovia_athlete_skills_v1', JSON.stringify(next)); } catch {}
+        }
+      })
+      .catch(() => {});
   }, [fetchAthletes]);
+
+  const handleCycleSkill = async (athleteId, skillCode) => {
+    const current = skillsMap[athleteId]?.[skillCode] || 'A_ACQUERIR';
+    const nextStatus = current === 'A_ACQUERIR' ? 'EN_COURS' : current === 'EN_COURS' ? 'VALIDE' : 'A_ACQUERIR';
+    const nextMap = {
+      ...skillsMap,
+      [athleteId]: {
+        ...skillsMap[athleteId],
+        [skillCode]: nextStatus,
+      },
+    };
+    setSkillsMap(nextMap);
+    try { localStorage.setItem('ovia_athlete_skills_v1', JSON.stringify(nextMap)); } catch {}
+    try {
+      const { error } = await supabase
+        .from('athlete_skills')
+        .upsert(
+          { athlete_id: athleteId, skill_code: skillCode, statut: nextStatus, valide_at: new Date().toISOString() },
+          { onConflict: 'athlete_id,skill_code' }
+        );
+      if (error && error.code !== '42P01' && error.code !== 'PGRST205') {
+        console.warn('athlete_skills upsert warning:', error.message);
+      }
+    } catch {}
+  };
 
   const [activeTab, setActiveTab] = useState('feuille_match'); // 'feuille_match' | 'records' | 'historique' | 'niveaux'
   const [selectedGroupId, setSelectedGroupId] = useState('');
@@ -226,7 +287,7 @@ export default function SportsTracking() {
 
       if (error) throw error;
       toast.success(`Félicitations ! L'athlète a validé son palier et passe en « ${nextGroupName} » 🏅`);
-      window.location.reload();
+      await fetchAthletes(true);
     } catch (err) {
       console.error("Erreur promotion:", err);
       toast.error("Erreur lors de la mise à jour du groupe");
@@ -292,6 +353,8 @@ export default function SportsTracking() {
           { id: 'records', label: 'Palmarès & Records', icon: Trophy },
           { id: 'historique', label: 'Historique', icon: History, count: allPerformances.length },
           { id: 'niveaux', label: 'Paliers & Niveaux', icon: Award },
+          { id: 'competitions', label: 'Compétitions', icon: Calendar },
+          ...(canManageVacations ? [{ id: 'vacations', label: 'Vacations Coachs', icon: Wallet }] : []),
         ]}
       />
 
@@ -756,9 +819,17 @@ export default function SportsTracking() {
           </Card>
 
           <Card noPadding className="overflow-hidden">
-            <div className="p-4 border-b border-slate-200/80 dark:border-slate-800">
-              <h3 className="font-display text-base font-bold text-slate-900 dark:text-white m-0">Nageurs en cours d'évaluation</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 m-0 mt-0.5">Validation des compétences et promotion de groupe en 1 clic.</p>
+            <div className="p-4 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="font-display text-base font-bold text-slate-900 dark:text-white m-0">Nageurs en cours d'évaluation ({athletes.length})</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 m-0 mt-0.5">Cliquez sur une compétence pour alterner : À acquérir → En cours → Validé.</p>
+              </div>
+              <Input
+                value={skillSearch}
+                onChange={(e) => setSkillSearch(e.target.value)}
+                placeholder="Rechercher un nageur..."
+                className="w-full sm:w-64"
+              />
             </div>
 
             <div className="overflow-x-auto">
@@ -767,12 +838,18 @@ export default function SportsTracking() {
                   <tr className="bg-slate-50/80 dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     <th className="py-3 px-4">Nageur</th>
                     <th className="py-3 px-4">Niveau Actuel</th>
-                    <th className="py-3 px-4">Compétences Clés</th>
+                    <th className="py-3 px-4">Compétences Clés (ENF)</th>
                     <th className="py-3 px-4 text-right">Promotion de Palier</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
-                  {athletes.slice(0, 15).map(athlete => {
+                  {athletes
+                    .filter((a) => {
+                      if (!skillSearch.trim()) return true;
+                      const q = skillSearch.toLowerCase();
+                      return `${a.nom || ''} ${a.prenom || ''}`.toLowerCase().includes(q);
+                    })
+                    .map(athlete => {
                     const currentGroupName = athlete.groupes?.nom || athlete.groupe || 'Initiation';
                     let nextGroup = null;
                     if (currentGroupName.toLowerCase().includes('initiation')) {
@@ -780,6 +857,7 @@ export default function SportsTracking() {
                     } else if (currentGroupName.toLowerCase().includes('apprentissage')) {
                       nextGroup = groupes.find(g => g.nom.toLowerCase().includes('entraînement') || g.nom.toLowerCase().includes('entrainement'));
                     }
+                    const athSkills = skillsMap[athlete.id] || {};
 
                     return (
                       <tr key={athlete.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
@@ -791,9 +869,22 @@ export default function SportsTracking() {
                         </td>
                         <td className="py-3 px-4">
                           <div className="flex flex-wrap gap-1.5">
-                            <Badge status="SUCCESS">✓ Flottaison</Badge>
-                            <Badge status="SUCCESS">✓ Propulsion</Badge>
-                            <Badge status="WARNING">⏳ Virage</Badge>
+                            {ENF_DEFAULT_SKILLS.map((sk) => {
+                              const st = athSkills[sk.code] || 'A_ACQUERIR';
+                              const badgeStatus = st === 'VALIDE' ? 'SUCCESS' : st === 'EN_COURS' ? 'WARNING' : 'NEUTRAL';
+                              const prefix = st === 'VALIDE' ? '✓ ' : st === 'EN_COURS' ? '⏳ ' : '○ ';
+                              return (
+                                <button
+                                  key={sk.code}
+                                  type="button"
+                                  onClick={() => handleCycleSkill(athlete.id, sk.code)}
+                                  className="bg-transparent border-0 p-0 cursor-pointer"
+                                  title="Cliquer pour changer le statut"
+                                >
+                                  <Badge status={badgeStatus}>{prefix}{sk.label}</Badge>
+                                </button>
+                              );
+                            })}
                           </div>
                         </td>
                         <td className="py-3 px-4 text-right">
@@ -818,6 +909,16 @@ export default function SportsTracking() {
             </div>
           </Card>
         </div>
+      )}
+
+      {/* CONTENU ONGLET COMPÉTITIONS / MEETINGS FANA */}
+      {activeTab === 'competitions' && (
+        <CompetitionsPanel athletes={athletes} />
+      )}
+
+      {/* CONTENU ONGLET RH : VACATIONS ENTRAÎNEURS */}
+      {activeTab === 'vacations' && canManageVacations && (
+        <CoachVacationsPanel groupes={groupes} />
       )}
 
       {/* MODALE INDIVIDUELLE DE PERFORMANCE / COURBE */}

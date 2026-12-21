@@ -17,8 +17,10 @@ import {
   parseTimeToSeconds,
   getAthleteStoredPerformances,
   saveAthleteStoredPerformances,
+  deleteAthletePerformanceFromCloud,
   fetchAthleteCloudPerformances
 } from '../utils/swimmingCategories';
+import { calculateAquaPoints } from '../utils/aquaPoints';
 import { formatName, formatWhatsAppPhone } from '../utils/formatters';
 import { generateSwimmingReportPDF } from '../utils/swimmingReportPdfGenerator';
 import { getSafeExternalUrl } from '../utils/csvHelper';
@@ -26,26 +28,9 @@ import toast from 'react-hot-toast';
 
 const TARGETS_STORAGE_PREFIX = 'scb_athlete_targets_';
 
-/** 
- * Approx. Base Times (World Records) in seconds for FINA calculation. 
- * Format: { '25m': { '50_NL': 20.16, ... }, '50m': { ... } } 
- * Using simplified unified averages for demo purposes.
- */
-const BASE_TIMES = {
-  '50_NL': 21.0, '100_NL': 47.0, '200_NL': 102.0, '400_NL': 220.0, '800_NL': 452.0,
-  '50_DOS': 24.0, '100_DOS': 52.0, '200_DOS': 113.0,
-  '50_BRASSE': 26.0, '100_BRASSE': 57.0, '200_BRASSE': 126.0,
-  '50_PAP': 22.5, '100_PAP': 49.5, '200_PAP': 110.0,
-  '100_4N': 50.5, '200_4N': 114.0, '400_4N': 243.0
-};
-
-/** Calculate FINA Points: P = 1000 * (BaseTime / SwumTime)^3 */
-const calculateFINAPoints = (eventId, seconds) => {
-  if (!seconds || seconds <= 0) return 0;
-  const baseTime = BASE_TIMES[eventId] || BASE_TIMES['50_NL']; // Default fallback
-  const points = 1000 * Math.pow((baseTime / seconds), 3);
-  return Math.max(0, Math.floor(points));
-};
+/** Calculate World Aquatics AQUA Points differentiated by sex and pool length (25m / 50m) */
+const calculateFINAPoints = (eventId, seconds, sexe = 'M', bassin = '25m') =>
+  calculateAquaPoints({ eventId, seconds, sexe, bassin });
 
 export default function AthletePerformancesModal({ athlete, onClose }) {
   const [performances, setPerformances] = useState([]);
@@ -178,7 +163,7 @@ export default function AthletePerformancesModal({ athlete, onClose }) {
     }
 
     const selectedEvent = SWIMMING_EVENTS.find(ev => ev.id === formData.event_id) || SWIMMING_EVENTS[0];
-    const finaPoints = calculateFINAPoints(formData.event_id, seconds);
+    const finaPoints = calculateFINAPoints(formData.event_id, seconds, athlete?.sexe, formData.bassin);
 
     const perfData = {
       event_id: formData.event_id,
@@ -220,8 +205,10 @@ export default function AthletePerformancesModal({ athlete, onClose }) {
     setShowAddForm(false);
   };
 
-  const handleConfirmDelete = (perfId) => {
-    savePerformances(performances.filter(p => p.id !== perfId));
+  const handleConfirmDelete = async (perfId) => {
+    const remaining = performances.filter(p => p.id !== perfId);
+    setPerformances(remaining);
+    await deleteAthletePerformanceFromCloud(athlete.id, perfId, remaining);
     toast.success('Chrono supprimé avec succès ! 🗑️');
   };
 
