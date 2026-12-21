@@ -166,12 +166,35 @@ export default function MemberDocumentsSection({
       const lastDbError = rpcErr || (rpcRes?.error ? new Error(rpcRes.error) : null);
 
       if (!saved) {
+        const errCode = rpcErr?.code || '';
         const detail = lastDbError?.message || 'Permission serveur requise (migration SQL v7)';
-        console.error('[MemberDocumentsSection] Échec persistance Supabase:', detail);
+        console.error('[MemberDocumentsSection] Échec persistance Supabase:', errCode, detail);
+
+        if (errCode === 'PGRST203') {
+          throw new Error(
+            isAr
+              ? 'تعارض في دالة الخادم (PGRST203). يرجى إعادة تنفيذ السكريبت SQL v7 المحدّث في Supabase.'
+              : 'Conflit de fonction Supabase (PGRST203) : ré-exécutez le script SQL v7 mis à jour dans Supabase SQL Editor.'
+          );
+        }
+        if (errCode === 'PGRST202' || errCode === '42883') {
+          throw new Error(
+            isAr
+              ? 'تعذر العثور على دالة الرفع في Supabase. يرجى تنفيذ السكريبت SQL v7.'
+              : "Fonction serveur absente : l'administration doit exécuter le script SQL v7 dans Supabase."
+          );
+        }
+        if (/identifiants incomplets|authentification invalide|date de naissance/i.test(detail)) {
+          throw new Error(
+            isAr
+              ? 'انتهت صلاحية الجلسة أو البيانات ناقصة. يرجى تسجيل الخروج وإعادة الدخول.'
+              : 'Session incomplète ou expirée : déconnectez-vous puis reconnectez-vous à votre espace adhérent.'
+          );
+        }
         throw new Error(
           isAr
-            ? 'تعذر حفظ الوثيقة على الخادم (يرجى تنفيذ التحديث SQL v7 في Supabase أو إرسالها عبر واتساب).'
-            : "Enregistrement serveur refusé : l'administration doit exécuter le script SQL v7 dans Supabase (ou envoyez le document sur WhatsApp)."
+            ? `تعذر حفظ الوثيقة: ${detail}`
+            : `Enregistrement serveur refusé : ${detail}`
         );
       }
 

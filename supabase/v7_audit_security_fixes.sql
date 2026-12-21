@@ -36,28 +36,34 @@ DROP POLICY IF EXISTS "Insertion audit staff authentifié" ON public.audit_logs;
 -- ------------------------------------------------------------------------------
 -- 2. POLICIES STRICTES : presences & cartes_acces (pas de DELETE pour entraineur)
 -- ------------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Staff actif lit presences" ON public.presences;
 CREATE POLICY "Staff actif lit presences"
 ON public.presences FOR SELECT TO authenticated
 USING (public.is_active_staff(ARRAY['admin', 'secretaire', 'entraineur']));
 
+DROP POLICY IF EXISTS "Staff actif insere presences" ON public.presences;
 CREATE POLICY "Staff actif insere presences"
 ON public.presences FOR INSERT TO authenticated
 WITH CHECK (public.is_active_staff(ARRAY['admin', 'secretaire', 'entraineur']));
 
+DROP POLICY IF EXISTS "Admin secretaire modifie supprime presences" ON public.presences;
 CREATE POLICY "Admin secretaire modifie supprime presences"
 ON public.presences FOR DELETE TO authenticated
 USING (public.is_active_staff(ARRAY['admin', 'secretaire']));
 
 DROP POLICY IF EXISTS "Staff actif ecrit cartes_acces" ON public.cartes_acces;
+DROP POLICY IF EXISTS "Staff actif insere maj cartes_acces" ON public.cartes_acces;
 CREATE POLICY "Staff actif insere maj cartes_acces"
 ON public.cartes_acces FOR INSERT TO authenticated
 WITH CHECK (public.is_active_staff(ARRAY['admin', 'secretaire', 'entraineur']));
 
+DROP POLICY IF EXISTS "Staff actif maj cartes_acces" ON public.cartes_acces;
 CREATE POLICY "Staff actif maj cartes_acces"
 ON public.cartes_acces FOR UPDATE TO authenticated
 USING (public.is_active_staff(ARRAY['admin', 'secretaire', 'entraineur']))
 WITH CHECK (public.is_active_staff(ARRAY['admin', 'secretaire', 'entraineur']));
 
+DROP POLICY IF EXISTS "Admin secretaire supprime cartes_acces" ON public.cartes_acces;
 CREATE POLICY "Admin secretaire supprime cartes_acces"
 ON public.cartes_acces FOR DELETE TO authenticated
 USING (public.is_active_staff(ARRAY['admin', 'secretaire']));
@@ -74,11 +80,13 @@ USING (
 );
 
 DROP POLICY IF EXISTS "Staff actif gere club_settings" ON public.club_settings;
+DROP POLICY IF EXISTS "Admin gere tous club_settings" ON public.club_settings;
 CREATE POLICY "Admin gere tous club_settings"
 ON public.club_settings FOR ALL TO authenticated
 USING (public.is_active_staff(ARRAY['admin']))
 WITH CHECK (public.is_active_staff(ARRAY['admin']));
 
+DROP POLICY IF EXISTS "Secretaire gere club_settings non secrets" ON public.club_settings;
 CREATE POLICY "Secretaire gere club_settings non secrets"
 ON public.club_settings FOR ALL TO authenticated
 USING (
@@ -90,6 +98,7 @@ WITH CHECK (
   AND key <> 'scanner_pin'
 );
 
+DROP POLICY IF EXISTS "Entraineur ecrit chronos uniquement" ON public.club_settings;
 CREATE POLICY "Entraineur ecrit chronos uniquement"
 ON public.club_settings FOR ALL TO authenticated
 USING (
@@ -134,11 +143,18 @@ USING (public.is_active_staff(ARRAY['admin', 'secretaire']));
 
 -- ------------------------------------------------------------------------------
 -- 5. DURCISSEMENT rpc_member_upload_document (double facteur token_qr + DOB + validation)
+--    IMPORTANT : supprime les deux surcharges (DATE et TEXT) pour éviter l'erreur
+--    PostgREST PGRST203 (conflit de signature avec v4).
 -- ------------------------------------------------------------------------------
+ALTER TABLE public.athletes ADD COLUMN IF NOT EXISTS documents_updated_at TIMESTAMPTZ;
+
+DROP FUNCTION IF EXISTS public.rpc_member_upload_document(UUID, TEXT, DATE, TEXT, TEXT);
+DROP FUNCTION IF EXISTS public.rpc_member_upload_document(UUID, TEXT, TEXT, TEXT, TEXT);
+
 CREATE OR REPLACE FUNCTION public.rpc_member_upload_document(
   p_athlete_id UUID,
   p_token_qr TEXT,
-  p_date_naissance DATE,
+  p_date_naissance TEXT,
   p_doc_type TEXT,
   p_doc_value TEXT
 )
@@ -148,24 +164,37 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
+  v_dob DATE := NULL;
   v_allowed BOOLEAN := false;
 BEGIN
-  IF p_athlete_id IS NULL OR p_date_naissance IS NULL OR p_token_qr IS NULL OR length(trim(p_token_qr)) < 4 THEN
+  IF p_athlete_id IS NULL OR p_token_qr IS NULL OR length(trim(p_token_qr)) < 4 THEN
     RETURN jsonb_build_object('success', false, 'error', 'Identifiants incomplets');
+  END IF;
+
+  IF p_date_naissance IS NOT NULL AND length(trim(p_date_naissance)) >= 10 THEN
+    BEGIN
+      v_dob := LEFT(trim(p_date_naissance), 10)::DATE;
+    EXCEPTION WHEN OTHERS THEN
+      v_dob := NULL;
+    END;
+  END IF;
+
+  IF v_dob IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Date de naissance invalide ou manquante');
   END IF;
 
   IF p_doc_type NOT IN ('photo', 'certificat_medical', 'extrait_naissance', 'autorisation_parentale') THEN
     RETURN jsonb_build_object('success', false, 'error', 'Type de document non autorisé');
   END IF;
 
-  IF p_doc_value IS NULL OR length(p_doc_value) = 0 OR length(p_doc_value) > 6000000 THEN
-    RETURN jsonb_build_object('success', false, 'error', 'Taille de document invalide');
+  IF p_doc_value IS NULL OR length(p_doc_value) = 0 OR length(p_doc_value) > 8000000 THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Taille de document invalide (max 4 Mo PDF)');
   END IF;
 
   IF NOT (
-    p_doc_value ~ '^https://'
-    OR p_doc_value ~ '^data:image/(jpeg|jpg|png|webp);base64,'
-    OR p_doc_value ~ '^data:application/pdf;base64,'
+    p_doc_value ~* '^https://'
+    OR p_doc_value ~* '^data:image/(jpeg|jpg|png|webp);base64,'
+    OR p_doc_value ~* '^data:application/pdf;base64,'
   ) THEN
     RETURN jsonb_build_object('success', false, 'error', 'Format de document non supporté');
   END IF;
@@ -173,9 +202,9 @@ BEGIN
   SELECT EXISTS (
     SELECT 1 FROM public.athletes
     WHERE id = p_athlete_id
-      AND est_actif = true
-      AND date_naissance = p_date_naissance
-      AND lower(trim(token_qr)) = lower(trim(p_token_qr))
+      AND COALESCE(est_actif, true) = true
+      AND date_naissance = v_dob
+      AND lower(trim(COALESCE(token_qr, ''))) = lower(trim(p_token_qr))
   ) INTO v_allowed;
 
   IF NOT v_allowed THEN
@@ -183,21 +212,24 @@ BEGIN
   END IF;
 
   IF p_doc_type = 'photo' THEN
-    UPDATE public.athletes SET photo = p_doc_value WHERE id = p_athlete_id;
+    UPDATE public.athletes SET photo = p_doc_value, documents_updated_at = NOW() WHERE id = p_athlete_id;
   ELSIF p_doc_type = 'certificat_medical' THEN
-    UPDATE public.athletes SET certificat_medical = p_doc_value WHERE id = p_athlete_id;
+    UPDATE public.athletes SET certificat_medical = p_doc_value, documents_updated_at = NOW() WHERE id = p_athlete_id;
   ELSIF p_doc_type = 'extrait_naissance' THEN
-    UPDATE public.athletes SET extrait_naissance = p_doc_value WHERE id = p_athlete_id;
+    UPDATE public.athletes SET extrait_naissance = p_doc_value, documents_updated_at = NOW() WHERE id = p_athlete_id;
   ELSIF p_doc_type = 'autorisation_parentale' THEN
-    UPDATE public.athletes SET autorisation_parentale = p_doc_value WHERE id = p_athlete_id;
+    UPDATE public.athletes SET autorisation_parentale = p_doc_value, documents_updated_at = NOW() WHERE id = p_athlete_id;
   END IF;
 
   RETURN jsonb_build_object('success', true);
 END;
 $$;
 
-REVOKE EXECUTE ON FUNCTION public.rpc_member_upload_document(UUID, TEXT, DATE, TEXT, TEXT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.rpc_member_upload_document(UUID, TEXT, DATE, TEXT, TEXT) TO anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.rpc_member_upload_document(UUID, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.rpc_member_upload_document(UUID, TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
+
+-- Rechargement immédiat du cache schéma PostgREST
+NOTIFY pgrst, 'reload schema';
 
 -- ------------------------------------------------------------------------------
 -- 6. DURCISSEMENT rpc_record_payment (montant strictement positif)
