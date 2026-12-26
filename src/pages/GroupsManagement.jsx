@@ -202,6 +202,11 @@ export default function GroupsManagement() {
         subtitle="Configurez les catégories d'âge, les entraîneurs référents, les jauges de bassin et les créneaux hebdomadaires."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Link to="/entraineurs" className="no-underline">
+              <Button variant="secondary">
+                <Users size={16} /> Fiches Entraîneurs
+              </Button>
+            </Link>
             <Link to="/planning" className="no-underline">
               <Button variant="secondary">
                 <CalendarDays size={16} /> Emploi du temps

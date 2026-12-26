@@ -18,6 +18,8 @@ import { Card, Button, Badge, Tabs } from '../components/ui';
 import PoolsideCoachMode from '../components/sports/PoolsideCoachMode';
 import CoachSessionLogPanel from '../components/sports/CoachSessionLogPanel';
 import CoachVacationsPanel from '../components/sports/CoachVacationsPanel';
+import CoachProfileModal from '../components/coaches/CoachProfileModal';
+import { computeCoachWorkload } from '../utils/coachProfileHelpers';
 import { useAuth } from '../contexts/AuthContext';
 import { useGroupes } from '../hooks/useGroupes';
 import { useAthletes } from '../hooks/useAthletes';
@@ -43,10 +45,23 @@ export default function CoachDashboard() {
   const [activeTab, setActiveTab] = useState('bassin'); // 'bassin' | 'groupes' | 'cahier' | 'vacations'
   const [selectedGroupId, setSelectedGroupId] = useState('');
   const [presentTodaySet, setPresentTodaySet] = useState(new Set());
+  const [myCoachFiche, setMyCoachFiche] = useState(null);
+  const [showMyFiche, setShowMyFiche] = useState(false);
 
   useEffect(() => {
     fetchAthletes();
-  }, [fetchAthletes]);
+    if (user?.id) {
+      supabase
+        .from('entraineurs')
+        .select('*')
+        .eq('user_id', user.id)
+        .maybeSingle()
+        .then(({ data, error }) => {
+          if (!error && data) setMyCoachFiche(data);
+        })
+        .catch(() => {});
+    }
+  }, [fetchAthletes, user?.id]);
 
   useEffect(() => {
     const loadToday = async () => {
@@ -130,6 +145,15 @@ export default function CoachDashboard() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {myCoachFiche && (
+              <button
+                type="button"
+                onClick={() => setShowMyFiche(true)}
+                className="min-h-[42px] px-3.5 rounded-xl text-xs font-bold border bg-white/10 text-white border-white/25 hover:bg-white/20 transition cursor-pointer"
+              >
+                Ma Fiche Pro
+              </button>
+            )}
             {isEntraineur && assignedGroups.length > 0 && (
               <button
                 type="button"
@@ -327,6 +351,16 @@ export default function CoachDashboard() {
 
       {activeTab === 'vacations' && (
         <CoachVacationsPanel groupes={groupes} readOnly coachUserId={user?.id} />
+      )}
+
+      {myCoachFiche && (
+        <CoachProfileModal
+          isOpen={showMyFiche}
+          coach={myCoachFiche}
+          workload={computeCoachWorkload(myCoachFiche, { groupes, athletes })}
+          onClose={() => setShowMyFiche(false)}
+          readOnly
+        />
       )}
     </div>
   );

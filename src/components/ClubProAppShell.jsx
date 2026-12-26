@@ -180,6 +180,7 @@ export default function ClubProAppShell({ children }) {
     const search = location.search;
     if (path === "/dashboard") return "dashboard";
     if (path === "/coach") return "coach";
+    if (path === "/entraineurs") return "entraineurs";
     if (path === "/scanner") return "smart-access";
     if (path.startsWith("/athletes")) {
       if (search.includes("tab=inscriptions")) return "inscriptions";
@@ -222,6 +223,7 @@ export default function ClubProAppShell({ children }) {
     {
       section: "TECHNIQUE & BASSIN",
       items: [
+        ...(!isEntraineur ? [{ id: "entraineurs", label: "Équipe Entraîneurs", icon: UserCheck, path: "/entraineurs", badge: null }] : []),
         ...(!isEntraineur ? [{ id: "groupes", label: "Groupes & Couloirs", icon: Waves, path: "/groupes", badge: null }] : []),
         { id: "chronos", label: "Chronos & Perfs", icon: Timer, path: "/performances", badge: null },
         { id: "planning", label: "Planning & Bassin", icon: Calendar, path: "/planning", badge: null },

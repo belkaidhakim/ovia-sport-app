@@ -17,6 +17,7 @@ import { WRITE_ROLES, ALL_ADMIN_ROLES } from './config/constants';
 const pageImporters = {
   Dashboard:           () => import('./pages/Dashboard'),
   CoachDashboard:      () => import('./pages/CoachDashboard'),
+  CoachesManagement:   () => import('./pages/CoachesManagement'),
   AthletesList:        () => import('./pages/AthletesList'),
   AthleteForm:         () => import('./pages/AthleteForm'),
   FinancialDashboard:  () => import('./pages/FinancialDashboard'),
@@ -35,6 +36,7 @@ const pageImporters = {
 // lazyRetry évite les erreurs de hash périmé après un déploiement
 const Dashboard            = lazyRetry(pageImporters.Dashboard);
 const CoachDashboard       = lazyRetry(pageImporters.CoachDashboard);
+const CoachesManagement    = lazyRetry(pageImporters.CoachesManagement);
 const AthletesList         = lazyRetry(pageImporters.AthletesList);
 const AthleteForm          = lazyRetry(pageImporters.AthleteForm);
 const FinancialDashboard   = lazyRetry(pageImporters.FinancialDashboard);
@@ -300,6 +302,11 @@ function AppRoutes() {
               {/* Espace Entraîneur dédié */}
               <Route path="/coach" element={
                 <RoleGuard allowedRoles={ALL_ADMIN_ROLES}><CoachDashboard /></RoleGuard>
+              } />
+
+              {/* Répertoire & Fiches Entraîneurs (Direction / Secrétariat) */}
+              <Route path="/entraineurs" element={
+                <RoleGuard allowedRoles={WRITE_ROLES}><CoachesManagement /></RoleGuard>
               } />
 
               {/* Redirections vers onglet inscriptions */}
