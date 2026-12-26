@@ -598,7 +598,7 @@ export default function UsersManagement() {
             <ul className="m-0 pl-4 text-xs sm:text-sm text-slate-600 dark:text-slate-400 space-y-1">
               <li><strong className="text-slate-800 dark:text-slate-200">Administrateur :</strong> Accès total au système, y compris la gestion des utilisateurs et la suppression des athlètes.</li>
               <li><strong className="text-slate-800 dark:text-slate-200">Secrétaire :</strong> Gestion des athlètes et paiements. Pas d'accès à cette page de gestion d'équipe.</li>
-              <li><strong className="text-slate-800 dark:text-slate-200">Entraîneur :</strong> Accès terrain (Scanner QR, Athlètes, Performances, Assurances, Planning, Alertes). Aucune visibilité financière ni gestion des paramètres/utilisateurs.</li>
+              <li><strong className="text-slate-800 dark:text-slate-200">Entraîneur :</strong> Espace Entraîneur dédié (/coach), appel avancé, chrono live, cahier de séances, ENF, Scanner QR, planning lecture seule et consultation de ses propres vacations. Aucune visibilité financière.</li>
             </ul>
           </div>
         </div>

@@ -179,6 +179,7 @@ export default function ClubProAppShell({ children }) {
     const path = location.pathname;
     const search = location.search;
     if (path === "/dashboard") return "dashboard";
+    if (path === "/coach") return "coach";
     if (path === "/scanner") return "smart-access";
     if (path.startsWith("/athletes")) {
       if (search.includes("tab=inscriptions")) return "inscriptions";
@@ -205,6 +206,7 @@ export default function ClubProAppShell({ children }) {
     {
       section: "PILOTAGE",
       items: [
+        ...(isEntraineur ? [{ id: "coach", label: "Espace Entraîneur", icon: Waves, path: "/coach", badge: null }] : []),
         ...(!isEntraineur ? [{ id: "dashboard", label: "Tableau de bord", icon: LayoutDashboard, path: "/dashboard", badge: null }] : []),
         { id: "smart-access", label: "Smart Access (Scan)", icon: QrCode, path: "/scanner", badge: "Live" },
       ],
@@ -220,9 +222,10 @@ export default function ClubProAppShell({ children }) {
     {
       section: "TECHNIQUE & BASSIN",
       items: [
-        { id: "groupes", label: "Groupes & Couloirs", icon: Waves, path: "/groupes", badge: null },
+        ...(!isEntraineur ? [{ id: "groupes", label: "Groupes & Couloirs", icon: Waves, path: "/groupes", badge: null }] : []),
         { id: "chronos", label: "Chronos & Perfs", icon: Timer, path: "/performances", badge: null },
         { id: "planning", label: "Planning & Bassin", icon: Calendar, path: "/planning", badge: null },
+        ...(isEntraineur ? [{ id: "alertes", label: "Alertes Terrain", icon: Bell, path: "/alertes", badge: null }] : []),
       ],
     },
     ...(!isEntraineur ? [{
@@ -276,7 +279,7 @@ export default function ClubProAppShell({ children }) {
         {/* Logo & Bouton Réduire */}
         <div className={`h-16 ${sidebarCollapsed ? "px-3 justify-center" : "px-4 justify-between"} flex items-center border-b border-slate-100 dark:border-slate-800/80`}>
           <Link
-            to={isEntraineur ? "/scanner" : "/dashboard"}
+            to={isEntraineur ? "/coach" : "/dashboard"}
             className="flex items-center gap-2.5 no-underline min-w-0"
             title={`${CLUB_NAME} · ${CLUB_SUBTITLE}`}
           >
@@ -453,7 +456,7 @@ export default function ClubProAppShell({ children }) {
 
               {/* Marque compacte visible uniquement sur mobile */}
               <Link
-                to={isEntraineur ? "/scanner" : "/dashboard"}
+                to={isEntraineur ? "/coach" : "/dashboard"}
                 className="sm:hidden flex items-center gap-2 no-underline min-w-0"
               >
                 <img
@@ -735,26 +738,26 @@ export default function ClubProAppShell({ children }) {
           className="lg:hidden fixed bottom-0 inset-x-0 z-30 safe-bottom bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-slate-800/80 px-1.5 shadow-[0_-4px_20px_rgba(15,23,42,0.06)] dark:shadow-[0_-8px_28px_rgba(0,0,0,0.45)]"
         >
           <div className="h-16 grid grid-cols-5 items-center">
-            {/* 1. Pilotage */}
+            {/* 1. Pilotage / Coach */}
             <Link
-              to={isEntraineur ? "/planning" : "/dashboard"}
+              to={isEntraineur ? "/coach" : "/dashboard"}
               onClick={() => hapticTap()}
               className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl no-underline transition active:scale-95 ${
-                activeMenu === "dashboard" || (isEntraineur && activeMenu === "planning")
+                activeMenu === "dashboard" || (isEntraineur && activeMenu === "coach")
                   ? "text-primary-600 dark:text-primary-400 font-bold"
                   : "text-slate-500 dark:text-slate-400"
               }`}
             >
               <div
                 className={`px-3 py-1 rounded-full transition-colors ${
-                  activeMenu === "dashboard" || (isEntraineur && activeMenu === "planning")
+                  activeMenu === "dashboard" || (isEntraineur && activeMenu === "coach")
                     ? "bg-primary-50 dark:bg-primary-500/15"
                     : ""
                 }`}
               >
-                {isEntraineur ? <Calendar className="w-5 h-5" /> : <LayoutDashboard className="w-5 h-5" />}
+                {isEntraineur ? <Waves className="w-5 h-5" /> : <LayoutDashboard className="w-5 h-5" />}
               </div>
-              <span className="text-[10px] leading-none">{isEntraineur ? "Planning" : "Pilotage"}</span>
+              <span className="text-[10px] leading-none">{isEntraineur ? "Coach" : "Pilotage"}</span>
             </Link>
 
             {/* 2. Athlètes */}
@@ -799,51 +802,51 @@ export default function ClubProAppShell({ children }) {
               </span>
             </Link>
 
-            {/* 3. Bassin */}
+            {/* 3. Bassin (admin) ou Chronos (entraîneur) */}
             <Link
-              to="/groupes"
+              to={isEntraineur ? "/performances" : "/groupes"}
               onClick={() => hapticTap()}
               className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl no-underline transition active:scale-95 ${
-                activeMenu === "groupes" || activeMenu === "planning"
+                (!isEntraineur && (activeMenu === "groupes" || activeMenu === "planning")) || (isEntraineur && activeMenu === "chronos")
                   ? "text-primary-600 dark:text-primary-400 font-bold"
                   : "text-slate-500 dark:text-slate-400"
               }`}
             >
               <div
                 className={`px-3 py-1 rounded-full transition-colors ${
-                  activeMenu === "groupes" || activeMenu === "planning"
+                  (!isEntraineur && (activeMenu === "groupes" || activeMenu === "planning")) || (isEntraineur && activeMenu === "chronos")
                     ? "bg-primary-50 dark:bg-primary-500/15"
                     : ""
                 }`}
               >
-                <Waves className="w-5 h-5" />
+                {isEntraineur ? <Timer className="w-5 h-5" /> : <Waves className="w-5 h-5" />}
               </div>
-              <span className="text-[10px] leading-none">Bassin</span>
+              <span className="text-[10px] leading-none">{isEntraineur ? "Chronos" : "Bassin"}</span>
             </Link>
 
-            {/* 4. Caisse (ou Chronos pour entraîneur) */}
+            {/* 4. Caisse (admin) ou Planning (entraîneur) */}
             <Link
-              to={isEntraineur ? "/performances" : "/finances"}
+              to={isEntraineur ? "/planning" : "/finances"}
               onClick={() => hapticTap()}
               className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl no-underline transition active:scale-95 ${
-                activeMenu === "cotisations" || (isEntraineur && activeMenu === "chronos")
+                activeMenu === "cotisations" || (isEntraineur && activeMenu === "planning")
                   ? "text-primary-600 dark:text-primary-400 font-bold"
                   : "text-slate-500 dark:text-slate-400"
               }`}
             >
               <div
                 className={`relative px-3 py-1 rounded-full transition-colors ${
-                  activeMenu === "cotisations" || (isEntraineur && activeMenu === "chronos")
+                  activeMenu === "cotisations" || (isEntraineur && activeMenu === "planning")
                     ? "bg-primary-50 dark:bg-primary-500/15"
                     : ""
                 }`}
               >
-                {isEntraineur ? <Timer className="w-5 h-5" /> : <CreditCard className="w-5 h-5" />}
+                {isEntraineur ? <Calendar className="w-5 h-5" /> : <CreditCard className="w-5 h-5" />}
                 {!isEntraineur && counts.pendingCotis > 0 && (
                   <span className="w-2 h-2 rounded-full bg-rose-500 absolute top-0.5 right-1.5" />
                 )}
               </div>
-              <span className="text-[10px] leading-none">{isEntraineur ? "Chronos" : "Caisse"}</span>
+              <span className="text-[10px] leading-none">{isEntraineur ? "Planning" : "Caisse"}</span>
             </Link>
           </div>
         </nav>

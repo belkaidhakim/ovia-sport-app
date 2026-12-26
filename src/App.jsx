@@ -16,6 +16,7 @@ import { WRITE_ROLES, ALL_ADMIN_ROLES } from './config/constants';
 // ─── Importeurs réutilisables (lazy + préchargement silencieux) ───────────
 const pageImporters = {
   Dashboard:           () => import('./pages/Dashboard'),
+  CoachDashboard:      () => import('./pages/CoachDashboard'),
   AthletesList:        () => import('./pages/AthletesList'),
   AthleteForm:         () => import('./pages/AthleteForm'),
   FinancialDashboard:  () => import('./pages/FinancialDashboard'),
@@ -33,6 +34,7 @@ const pageImporters = {
 // ─── Lazy loading des pages ────────────────────────────────────────────────
 // lazyRetry évite les erreurs de hash périmé après un déploiement
 const Dashboard            = lazyRetry(pageImporters.Dashboard);
+const CoachDashboard       = lazyRetry(pageImporters.CoachDashboard);
 const AthletesList         = lazyRetry(pageImporters.AthletesList);
 const AthleteForm          = lazyRetry(pageImporters.AthleteForm);
 const FinancialDashboard   = lazyRetry(pageImporters.FinancialDashboard);
@@ -172,7 +174,7 @@ function AndroidBackButtonHandler() {
           }
 
           // 2. Si on n'est pas sur un écran racine, revenir en arrière dans l'historique React
-          const rootPaths = ['/', '/dashboard', '/login'];
+          const rootPaths = ['/', '/dashboard', '/coach', '/login'];
           if (!rootPaths.includes(pathnameRef.current) && (canGoBack || window.history.length > 1)) {
             navigate(-1);
             return;
@@ -293,6 +295,11 @@ function AppRoutes() {
             <Route element={<PersistentAdminShell />}>
               <Route path="/dashboard" element={
                 <RoleGuard allowedRoles={WRITE_ROLES}><Dashboard /></RoleGuard>
+              } />
+
+              {/* Espace Entraîneur dédié */}
+              <Route path="/coach" element={
+                <RoleGuard allowedRoles={ALL_ADMIN_ROLES}><CoachDashboard /></RoleGuard>
               } />
 
               {/* Redirections vers onglet inscriptions */}

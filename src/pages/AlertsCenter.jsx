@@ -18,9 +18,12 @@ import { useAthletes } from '../hooks/useAthletes';
 import { useAssurances, calculateInsuranceStatus } from '../hooks/useAssurances';
 import { evaluateAthleteAccess, isDateCoveredToday } from '../utils/athleteHelpers';
 import { openWhatsAppChat } from '../utils/whatsappHelper';
+import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-hot-toast';
 
 export default function AlertsCenter() {
+  const { role } = useAuth();
+  const isEntraineur = role === 'entraineur';
   const { athletes, loading: loadingAthletes, fetchAthletes } = useAthletes();
   const { assurances, fetchAssurances, getAthleteAssurance } = useAssurances();
   const [loadingInscriptions, setLoadingInscriptions] = useState(false);
@@ -145,24 +148,27 @@ export default function AlertsCenter() {
               : 'Non assuré'
           );
         }
-        if (cotisMotif) motifs.push(cotisMotif);
+        // Masquer les alertes financières pour le rôle entraîneur
+        if (!isEntraineur && cotisMotif) motifs.push(cotisMotif);
 
-        blocked.push({
-          id: `blk-${athlete.id}`,
-          athleteId: athlete.id,
-          nom: athlete.nom,
-          prenom: athlete.prenom,
-          telephone: phone,
-          groupe,
-          type: missingIns && !missingMed && !cotisMotif ? 'blocked_insurance' : 'blocked',
-          priority: 'danger',
-          severityScore: (missingMed ? 3 : 0) + (missingIns ? 3 : 0) + (cotisMotif ? 2 : 0),
-          motif: motifs.join(' · '),
-          targetUrl:
-            missingIns && !missingMed && !cotisMotif
-              ? '/assurances'
-              : `/athletes?search=${encodeURIComponent(athlete.nom || '')}`,
-        });
+        if (motifs.length > 0) {
+          blocked.push({
+            id: `blk-${athlete.id}`,
+            athleteId: athlete.id,
+            nom: athlete.nom,
+            prenom: athlete.prenom,
+            telephone: phone,
+            groupe,
+            type: missingIns && !missingMed && (isEntraineur || !cotisMotif) ? 'blocked_insurance' : 'blocked',
+            priority: 'danger',
+            severityScore: (missingMed ? 3 : 0) + (missingIns ? 3 : 0) + (!isEntraineur && cotisMotif ? 2 : 0),
+            motif: motifs.join(' · '),
+            targetUrl:
+              missingIns && !missingMed && (isEntraineur || !cotisMotif)
+                ? '/assurances'
+                : `/athletes?search=${encodeURIComponent(athlete.nom || '')}`,
+          });
+        }
       }
 
       // Onglet 3 (🟡 Décrochage) vs Onglet 4 (⚪ À activer — Jamais scannés)
@@ -209,32 +215,34 @@ export default function AlertsCenter() {
       }
     });
 
-    // Pré-inscriptions en ligne dans Onglet 4 (⚪ À activer)
-    (inscriptions || []).forEach((ins) => {
-      const rawDate = ins.date_demande || new Date().toISOString();
-      const d = new Date(rawDate);
-      const validDate = isNaN(d.getTime()) ? new Date() : d;
-      activate.unshift({
-        id: `act-insc-${ins.id}`,
-        inscriptionId: ins.id,
-        nom: ins.nom,
-        prenom: ins.prenom,
-        telephone: ins.telephone,
-        groupe: ins.groupe_nom || 'Non précisé',
-        type: 'pending_inscription',
-        priority: 'info',
-        motif: `Pré-inscription web (${validDate.toLocaleDateString('fr-FR')})`,
-        targetUrl: '/athletes?tab=inscriptions',
+    // Pré-inscriptions en ligne dans Onglet 4 (masqué pour l'entraîneur)
+    if (!isEntraineur) {
+      (inscriptions || []).forEach((ins) => {
+        const rawDate = ins.date_demande || new Date().toISOString();
+        const d = new Date(rawDate);
+        const validDate = isNaN(d.getTime()) ? new Date() : d;
+        activate.unshift({
+          id: `act-insc-${ins.id}`,
+          inscriptionId: ins.id,
+          nom: ins.nom,
+          prenom: ins.prenom,
+          telephone: ins.telephone,
+          groupe: ins.groupe_nom || 'Non précisé',
+          type: 'pending_inscription',
+          priority: 'info',
+          motif: `Pré-inscription web (${validDate.toLocaleDateString('fr-FR')})`,
+          targetUrl: '/athletes?tab=inscriptions',
+        });
       });
-    });
+    }
 
     return {
       blockedAlerts: blocked.sort((a, b) => b.severityScore - a.severityScore),
-      renewAlerts: renew.sort((a, b) => (a.daysLeft ?? 99) - (b.daysLeft ?? 99)),
+      renewAlerts: isEntraineur ? [] : renew.sort((a, b) => (a.daysLeft ?? 99) - (b.daysLeft ?? 99)),
       dropoutAlerts: dropouts.sort((a, b) => (b.daysAbsent || 0) - (a.daysAbsent || 0)),
       activateAlerts: activate,
     };
-  }, [athletes, inscriptions, assurances, getAthleteAssurance]);
+  }, [athletes, inscriptions, assurances, getAthleteAssurance, isEntraineur]);
 
   const filteredAlerts = useMemo(() => {
     switch (activeTab) {

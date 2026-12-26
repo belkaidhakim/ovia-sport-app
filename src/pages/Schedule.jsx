@@ -11,6 +11,7 @@ import { supabase } from '../supabaseClient';
 import toast from 'react-hot-toast';
 import ConfirmModal from '../components/ConfirmModal';
 import AnnouncementsClosuresPanel from '../components/schedule/AnnouncementsClosuresPanel';
+import { useAuth } from '../contexts/AuthContext';
 
 const DAYS = [
   { id: 0, label: 'Dimanche', short: 'Dim' },
@@ -23,6 +24,8 @@ const DAYS = [
 ];
 
 export default function Schedule() {
+  const { role } = useAuth();
+  const isReadOnlyCoach = role === 'entraineur';
   const { schedule, addSession, editSession, deleteSession } = useSchedule();
   const { groupes } = useGroupes();
 
@@ -173,21 +176,27 @@ export default function Schedule() {
         title="Planning Hebdomadaire"
         subtitle="Organisez les créneaux d'entraînement, l'affectation des groupes et les lignes d'eau."
         actions={
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <Button 
-              variant="secondary" 
-              onClick={handleSyncToGroups}
-              disabled={syncing}
-              className="flex items-center gap-2 border-sky-500/30 text-sky-600 dark:text-sky-400 hover:bg-sky-500/10"
-              title="Met à jour les créneaux des groupes pour les afficher sur le Dashboard"
-            >
-              <Zap className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
-              {syncing ? 'Synchronisation...' : 'Synchroniser avec le Dashboard'}
-            </Button>
-            <Button onClick={() => handleOpenModal()} className="flex items-center gap-2">
-              <Plus size={18} /> Ajouter un créneau
-            </Button>
-          </div>
+          !isReadOnlyCoach ? (
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <Button 
+                variant="secondary" 
+                onClick={handleSyncToGroups}
+                disabled={syncing}
+                className="flex items-center gap-2 border-sky-500/30 text-sky-600 dark:text-sky-400 hover:bg-sky-500/10"
+                title="Met à jour les créneaux des groupes pour les afficher sur le Dashboard"
+              >
+                <Zap className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
+                {syncing ? 'Synchronisation...' : 'Synchroniser avec le Dashboard'}
+              </Button>
+              <Button onClick={() => handleOpenModal()} className="flex items-center gap-2">
+                <Plus size={18} /> Ajouter un créneau
+              </Button>
+            </div>
+          ) : (
+            <span className="px-3 py-1.5 rounded-full text-xs font-bold bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-500/25">
+              Mode lecture seule (Entraîneur)
+            </span>
+          )
         }
       />
 
@@ -356,14 +365,16 @@ export default function Schedule() {
                           <div className="font-bold text-[var(--text-primary)] leading-tight pr-6">
                             {session.groupName || session.groupId || 'Séance'}
                           </div>
-                          <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1 bg-[var(--bg-card)] rounded-md shadow-sm border border-[var(--border-color)] p-1 z-10">
-                            <button onClick={() => handleOpenModal(session)} className="p-1 hover:bg-sky-500/10 hover:text-sky-500 rounded transition-colors" title="Modifier">
-                              <Edit2 size={14} />
-                            </button>
-                            <button onClick={() => handleDelete(session.id)} className="p-1 hover:bg-rose-500/10 hover:text-rose-500 rounded transition-colors" title="Supprimer">
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
+                          {!isReadOnlyCoach && (
+                            <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1 bg-[var(--bg-card)] rounded-md shadow-sm border border-[var(--border-color)] p-1 z-10">
+                              <button onClick={() => handleOpenModal(session)} className="p-1 hover:bg-sky-500/10 hover:text-sky-500 rounded transition-colors" title="Modifier">
+                                <Edit2 size={14} />
+                              </button>
+                              <button onClick={() => handleDelete(session.id)} className="p-1 hover:bg-rose-500/10 hover:text-rose-500 rounded transition-colors" title="Supprimer">
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          )}
                         </div>
 
                         <div className="space-y-1.5 mt-3">

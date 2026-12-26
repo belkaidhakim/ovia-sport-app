@@ -65,7 +65,7 @@ export default function Login() {
 
       toast.success('Connexion réussie');
       if (check.role === ROLES.ENTRAINEUR) {
-        navigate('/scanner');
+        navigate('/coach');
       } else {
         navigate('/dashboard');
       }

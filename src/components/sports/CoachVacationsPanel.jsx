@@ -5,10 +5,12 @@ import { supabase } from '../../supabaseClient';
 import { formatDA } from '../../utils/formatters';
 import toast from 'react-hot-toast';
 
-export default function CoachVacationsPanel({ groupes = [] }) {
+export default function CoachVacationsPanel({ groupes = [], readOnly = false, coachUserId = null }) {
   const [vacations, setVacations] = useState([]);
+  const [profiles, setProfiles] = useState([]);
   const [tableMissing, setTableMissing] = useState(false);
   const [form, setForm] = useState({
+    coach_id: '',
     coach_nom: '',
     groupe_id: '',
     date_seance: new Date().toISOString().split('T')[0],
@@ -17,13 +19,29 @@ export default function CoachVacationsPanel({ groupes = [] }) {
     notes: '',
   });
 
+  useEffect(() => {
+    if (readOnly) return;
+    supabase
+      .from('profiles')
+      .select('id, email, role')
+      .order('email')
+      .then(({ data }) => {
+        if (Array.isArray(data)) setProfiles(data);
+      })
+      .catch(() => {});
+  }, [readOnly]);
+
   const loadVacations = useCallback(async () => {
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from('vacations_coachs')
         .select('*')
         .order('date_seance', { ascending: false })
         .limit(100);
+      if (readOnly && coachUserId) {
+        query = query.eq('coach_id', coachUserId);
+      }
+      const { data, error } = await query;
       if (error) {
         if (error.code === '42P01' || error.code === 'PGRST205') {
           setTableMissing(true);
@@ -36,7 +54,7 @@ export default function CoachVacationsPanel({ groupes = [] }) {
     } catch (err) {
       console.warn('Vacations load warning:', err);
     }
-  }, []);
+  }, [readOnly, coachUserId]);
 
   useEffect(() => {
     loadVacations();
@@ -60,6 +78,7 @@ export default function CoachVacationsPanel({ groupes = [] }) {
       const { data, error } = await supabase
         .from('vacations_coachs')
         .insert([{
+          coach_id: form.coach_id || null,
           coach_nom: form.coach_nom.trim(),
           groupe_id: form.groupe_id || null,
           date_seance: form.date_seance,
@@ -128,24 +147,42 @@ export default function CoachVacationsPanel({ groupes = [] }) {
         </Card>
       </div>
 
-      <Card>
-        <h3 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 m-0 mb-3">
-          <Clock size={18} className="text-primary-500" /> Pointer une Séance / Vacation Entraîneur
-        </h3>
-        <form onSubmit={handleAdd} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
-          <Input value={form.coach_nom} onChange={(e) => setForm((p) => ({ ...p, coach_nom: e.target.value }))} placeholder="Nom du coach *" required />
-          <Select value={form.groupe_id} onChange={(e) => setForm((p) => ({ ...p, groupe_id: e.target.value }))}>
-            <option value="">Groupe (optionnel)</option>
-            {groupes.map((g) => (
-              <option key={g.id} value={g.id}>{g.nom}</option>
-            ))}
-          </Select>
-          <Input type="date" value={form.date_seance} onChange={(e) => setForm((p) => ({ ...p, date_seance: e.target.value }))} required />
-          <Input type="number" step="0.25" min="0.25" value={form.duree_heures} onChange={(e) => setForm((p) => ({ ...p, duree_heures: e.target.value }))} placeholder="Heures" required />
-          <Input type="number" step="50" min="0" value={form.taux_horaire} onChange={(e) => setForm((p) => ({ ...p, taux_horaire: e.target.value }))} placeholder="Taux DA/h" required />
-          <Button type="submit" variant="primary" className="w-full min-h-[40px]"><Plus size={15} /> Pointer</Button>
-        </form>
-      </Card>
+      {!readOnly && (
+        <Card>
+          <h3 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 m-0 mb-3">
+            <Clock size={18} className="text-primary-500" /> Pointer une Séance / Vacation Entraîneur
+          </h3>
+          <form onSubmit={handleAdd} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5 items-end">
+            <Select
+              value={form.coach_id}
+              onChange={(e) => {
+                const prof = profiles.find((pr) => pr.id === e.target.value);
+                setForm((p) => ({
+                  ...p,
+                  coach_id: e.target.value,
+                  coach_nom: prof ? prof.email.split('@')[0] : p.coach_nom,
+                }));
+              }}
+            >
+              <option value="">Compte coach (lié)</option>
+              {profiles.map((pr) => (
+                <option key={pr.id} value={pr.id}>{pr.email} ({pr.role})</option>
+              ))}
+            </Select>
+            <Input value={form.coach_nom} onChange={(e) => setForm((p) => ({ ...p, coach_nom: e.target.value }))} placeholder="Nom du coach *" required />
+            <Select value={form.groupe_id} onChange={(e) => setForm((p) => ({ ...p, groupe_id: e.target.value }))}>
+              <option value="">Groupe (optionnel)</option>
+              {groupes.map((g) => (
+                <option key={g.id} value={g.id}>{g.nom}</option>
+              ))}
+            </Select>
+            <Input type="date" value={form.date_seance} onChange={(e) => setForm((p) => ({ ...p, date_seance: e.target.value }))} required />
+            <Input type="number" step="0.25" min="0.25" value={form.duree_heures} onChange={(e) => setForm((p) => ({ ...p, duree_heures: e.target.value }))} placeholder="Heures" required />
+            <Input type="number" step="50" min="0" value={form.taux_horaire} onChange={(e) => setForm((p) => ({ ...p, taux_horaire: e.target.value }))} placeholder="Taux DA/h" required />
+            <Button type="submit" variant="primary" className="w-full min-h-[40px]"><Plus size={15} /> Pointer</Button>
+          </form>
+        </Card>
+      )}
 
       <Card noPadding className="overflow-hidden">
         {vacations.length === 0 ? (
@@ -161,7 +198,7 @@ export default function CoachVacationsPanel({ groupes = [] }) {
                   <th className="py-2.5 px-4">Durée</th>
                   <th className="py-2.5 px-4">Montant</th>
                   <th className="py-2.5 px-4">Statut</th>
-                  <th className="py-2.5 px-4 text-right">Actions</th>
+                  {!readOnly && <th className="py-2.5 px-4 text-right">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
@@ -180,28 +217,30 @@ export default function CoachVacationsPanel({ groupes = [] }) {
                           {v.statut === 'PAYE' ? 'Payé' : 'À payer'}
                         </Badge>
                       </td>
-                      <td className="py-2.5 px-4 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          {v.statut !== 'PAYE' && (
+                      {!readOnly && (
+                        <td className="py-2.5 px-4 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            {v.statut !== 'PAYE' && (
+                              <button
+                                type="button"
+                                onClick={() => handleMarkPaid(v.id)}
+                                className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-500/10 border-0 bg-transparent cursor-pointer"
+                                title="Marquer comme payé"
+                              >
+                                <CheckCircle2 size={15} />
+                              </button>
+                            )}
                             <button
                               type="button"
-                              onClick={() => handleMarkPaid(v.id)}
-                              className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-500/10 border-0 bg-transparent cursor-pointer"
-                              title="Marquer comme payé"
+                              onClick={() => handleDelete(v.id)}
+                              className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 border-0 bg-transparent cursor-pointer"
+                              title="Supprimer"
                             >
-                              <CheckCircle2 size={15} />
+                              <Trash2 size={14} />
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(v.id)}
-                            className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 border-0 bg-transparent cursor-pointer"
-                            title="Supprimer"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </td>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

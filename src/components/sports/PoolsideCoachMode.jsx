@@ -14,7 +14,8 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '../../supabaseClient';
-import { evaluateAthleteAccess } from '../../utils/athleteHelpers';
+import { evaluateAthleteAccess, getMedicalStatus } from '../../utils/athleteHelpers';
+import { ATTENDANCE_STATUSES } from '../../utils/coachHelpers';
 import {
   SWIMMING_EVENTS,
   formatSecondsToChrono,
@@ -35,8 +36,9 @@ export default function PoolsideCoachMode({
   const [selectedEventId, setSelectedEventId] = useState(SWIMMING_EVENTS[0]?.id || '50_NL');
   const [bassin, setBassin] = useState('25m');
 
-  // ── 1. Appel Rapide Tactile (Présences du jour) ───────────────────────────
+  // ── 1. Appel Rapide Tactile (Présences du jour + statuts ABSENT/EXCUSE/MALADE) ─
   const [presentTodayIds, setPresentTodayIds] = useState(new Set());
+  const [todayStatusMap, setTodayStatusMap] = useState({});
   const [markingId, setMarkingId] = useState(null);
 
   useEffect(() => {
@@ -44,12 +46,26 @@ export default function PoolsideCoachMode({
       try {
         const startOfDay = new Date();
         startOfDay.setHours(0, 0, 0, 0);
-        const { data } = await supabase
+        let res = await supabase
           .from('presences')
-          .select('athlete_id')
+          .select('athlete_id, statut')
           .gte('date_scan', startOfDay.toISOString());
-        if (Array.isArray(data)) {
-          setPresentTodayIds(new Set(data.map(p => p.athlete_id)));
+        if (res.error && (res.error.code === '42703' || res.error.message?.includes('statut'))) {
+          res = await supabase
+            .from('presences')
+            .select('athlete_id')
+            .gte('date_scan', startOfDay.toISOString());
+        }
+        if (Array.isArray(res.data)) {
+          const ids = new Set();
+          const map = {};
+          res.data.forEach((p) => {
+            const st = p.statut || 'PRESENT';
+            map[p.athlete_id] = st;
+            if (st === 'PRESENT') ids.add(p.athlete_id);
+          });
+          setPresentTodayIds(ids);
+          setTodayStatusMap(map);
         }
       } catch {}
     };
@@ -66,59 +82,73 @@ export default function PoolsideCoachMode({
     });
   }, [athletes, groupes, selectedGroupId]);
 
-  const handleToggleAttendance = async (athlete) => {
+  const handleRecordStatus = async (athlete, statut = 'PRESENT') => {
     if (!athlete?.id || markingId === athlete.id) return;
-    if (presentTodayIds.has(athlete.id)) {
-      toast('Déjà pointé présent aujourd\'hui', { icon: '✅' });
+    if (todayStatusMap[athlete.id] === statut) {
+      toast(`Déjà marqué « ${statut} » aujourd'hui`, { icon: 'ℹ️' });
       return;
     }
 
-    const access = evaluateAthleteAccess(athlete);
-    if (access.code === 'BLOQUE') {
-      const proceed = window.confirm(
-        `ATTENTION — ${athlete.prenom || ''} ${athlete.nom?.toUpperCase() || ''}\n` +
-        `Accès bloqué : ${access.blockReason || access.label}.\n\n` +
-        `Confirmer malgré tout la présence à la séance ?`
-      );
-      if (!proceed) {
-        toast.error(`Pointage annulé (${access.sublabel || 'Accès bloqué'})`);
-        return;
+    if (statut === 'PRESENT') {
+      const access = evaluateAthleteAccess(athlete);
+      if (access.code === 'BLOQUE') {
+        const proceed = window.confirm(
+          `ATTENTION — ${athlete.prenom || ''} ${athlete.nom?.toUpperCase() || ''}\n` +
+          `Accès bloqué : ${access.blockReason || access.label}.\n\n` +
+          `Confirmer malgré tout la présence à la séance ?`
+        );
+        if (!proceed) {
+          toast.error(`Pointage annulé (${access.sublabel || 'Accès bloqué'})`);
+          return;
+        }
       }
     }
 
     try {
       setMarkingId(athlete.id);
-      const { error } = await supabase.from('presences').insert([{
+      let payload = {
         athlete_id: athlete.id,
-        date_scan: new Date().toISOString()
-      }]);
+        date_scan: new Date().toISOString(),
+        statut,
+      };
+      let { error } = await supabase.from('presences').insert([payload]);
+      if (error && (error.code === '42703' || error.code === 'PGRST204' || error.message?.includes('statut'))) {
+        if (statut !== 'PRESENT') {
+          toast.error('Exécutez le script SQL v10 pour enregistrer ABSENT / EXCUSÉ / MALADE.');
+          return;
+        }
+        const retry = await supabase.from('presences').insert([{
+          athlete_id: athlete.id,
+          date_scan: payload.date_scan,
+        }]);
+        error = retry.error;
+      }
       if (error) {
         if (error.code === '23505') {
-          setPresentTodayIds(prev => {
-            const next = new Set(prev);
-            next.add(athlete.id);
-            return next;
-          });
-          toast('Déjà pointé présent aujourd\'hui', { icon: '✅' });
+          setTodayStatusMap(prev => ({ ...prev, [athlete.id]: statut }));
+          if (statut === 'PRESENT') setPresentTodayIds(prev => new Set(prev).add(athlete.id));
+          toast('Déjà pointé aujourd\'hui', { icon: '✅' });
           return;
         }
         throw error;
       }
 
-      setPresentTodayIds(prev => {
-        const next = new Set(prev);
-        next.add(athlete.id);
-        return next;
-      });
+      setTodayStatusMap(prev => ({ ...prev, [athlete.id]: statut }));
+      if (statut === 'PRESENT') {
+        setPresentTodayIds(prev => new Set(prev).add(athlete.id));
+      }
       emitAthletesUpdated();
       hapticSuccess();
-      toast.success(`${athlete.prenom} ${athlete.nom?.toUpperCase()} — Présent !`, { icon: '🏊‍♂️', duration: 1800 });
+      const labelObj = ATTENDANCE_STATUSES.find(s => s.id === statut);
+      toast.success(`${athlete.prenom} ${athlete.nom?.toUpperCase()} — ${labelObj?.label || statut} !`, { icon: statut === 'PRESENT' ? '🏊‍♂️' : '📝', duration: 1800 });
     } catch (err) {
       toast.error('Erreur pointage : ' + (err.message || 'Vérifiez la connexion'));
     } finally {
       setMarkingId(null);
     }
   };
+
+  const handleToggleAttendance = (athlete) => handleRecordStatus(athlete, 'PRESENT');
 
   // ── 2. Chronomètre Multi-Nageurs en Direct (Live Stopwatch) ───────────────
   const [isRunning, setIsRunning] = useState(false);
@@ -321,36 +351,79 @@ export default function PoolsideCoachMode({
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {groupAthletes.map(ath => {
-                const isPresent = presentTodayIds.has(ath.id);
+                const currentStatus = todayStatusMap[ath.id] || null;
+                const isPresent = currentStatus === 'PRESENT' || presentTodayIds.has(ath.id);
                 const isBusy = markingId === ath.id;
+                const medStatus = getMedicalStatus(ath);
+                const cardCls = isPresent
+                  ? 'bg-emerald-500/15 border-emerald-500 text-emerald-950 dark:text-emerald-100 shadow-sm'
+                  : currentStatus === 'ABSENT'
+                  ? 'bg-rose-500/10 border-rose-500/60 text-slate-900 dark:text-white'
+                  : currentStatus === 'EXCUSE'
+                  ? 'bg-amber-500/10 border-amber-500/60 text-slate-900 dark:text-white'
+                  : currentStatus === 'MALADE'
+                  ? 'bg-sky-500/10 border-sky-500/60 text-slate-900 dark:text-white'
+                  : 'bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 hover:border-sky-500 text-slate-900 dark:text-white';
                 return (
-                  <button
+                  <div
                     key={ath.id}
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => handleToggleAttendance(ath)}
-                    className={`min-h-[76px] p-4 rounded-2xl border-2 text-left flex items-center justify-between gap-3 transition active:scale-[0.98] cursor-pointer ${
-                      isPresent
-                        ? 'bg-emerald-500/15 border-emerald-500 text-emerald-950 dark:text-emerald-100 shadow-sm'
-                        : 'bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 hover:border-sky-500 text-slate-900 dark:text-white'
-                    }`}
+                    className={`rounded-2xl border-2 p-3.5 flex flex-col gap-2.5 transition ${cardCls}`}
                   >
-                    <div className="min-w-0">
-                      <div className="text-base font-black truncate">
-                        {ath.nom?.toUpperCase()} {ath.prenom}
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleToggleAttendance(ath)}
+                      className="w-full text-left flex items-center justify-between gap-3 bg-transparent border-0 p-0 cursor-pointer active:scale-[0.98]"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-base font-black truncate flex items-center gap-1.5">
+                          <span className="truncate">{ath.nom?.toUpperCase()} {ath.prenom}</span>
+                          {medStatus.status !== 'VALIDE' && (
+                            <span
+                              className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-rose-500/15 text-rose-600 dark:text-rose-400 shrink-0"
+                              title={medStatus.label}
+                            >
+                              Med!
+                            </span>
+                          )}
+                        </div>
+                        <div className={`text-xs font-semibold mt-0.5 ${isPresent ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500'}`}>
+                          {isPresent
+                            ? 'Présence validée ✓'
+                            : currentStatus
+                            ? `Marqué : ${ATTENDANCE_STATUSES.find(s => s.id === currentStatus)?.label || currentStatus}`
+                            : 'Toucher pour pointer présent'}
+                        </div>
                       </div>
-                      <div className={`text-xs font-semibold mt-0.5 ${isPresent ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500'}`}>
-                        {isPresent ? 'Présence validée ✓' : 'Toucher pour pointer présent'}
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                        isPresent
+                          ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/30'
+                          : 'bg-slate-200 dark:bg-slate-800 text-slate-500'
+                      }`}>
+                        <CheckCircle2 className="w-5 h-5" />
                       </div>
+                    </button>
+                    <div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-slate-200/70 dark:border-slate-800/70">
+                      {ATTENDANCE_STATUSES.filter((st) => st.id !== 'PRESENT').map((st) => {
+                        const active = currentStatus === st.id;
+                        return (
+                          <button
+                            key={st.id}
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleRecordStatus(ath, st.id)}
+                            className={`min-h-[30px] rounded-lg text-[10px] font-extrabold border transition cursor-pointer ${
+                              active
+                                ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-950 border-slate-900 dark:border-white'
+                                : 'bg-white/70 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-sky-400'
+                            }`}
+                          >
+                            {st.label}
+                          </button>
+                        );
+                      })}
                     </div>
-                    <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
-                      isPresent
-                        ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/30'
-                        : 'bg-slate-200 dark:bg-slate-800 text-slate-500'
-                    }`}>
-                      <CheckCircle2 className="w-6 h-6" />
-                    </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>
